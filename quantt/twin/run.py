@@ -58,7 +58,7 @@ from quantt.session import records as rec
 from quantt.session.run import (EXIT_DRY, EXIT_FAIL, EXIT_IDLE, EXIT_NAMES, EXIT_NOTHING, EXIT_REFUSED,
                                 EXIT_SENT, asof_for)
 from quantt.sleeves import ledger
-from quantt.twin import books, combine, config, guard, residues, status
+from quantt.twin import books, combine, config, guard, quarantine, residues, status
 from quantt.twin.books import LEGACY, TwinRefused
 
 # The send's exit: a run refused only by these is DRY (10), any other refusal REFUSED (11). Unchanged.
@@ -554,8 +554,19 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
     try:
         status.update(state, "gateway", {"logged_in": True, "why": f"{mode} connected"}, deps.utcnow().isoformat())
         try:
-            pos = client.positions()
+            # Raw rows, so that two rows under a QUARANTINED name (quantt/twin/quarantine.py) can be
+            # set aside by name; two rows under any other name still refuse, as positions() did.
+            from quantt.broker.ibkr import position_rows
+            q_held = quarantine.load(state)
+            pos, conflicts = position_rows(client.raw_positions())
+            bad = sorted(set(conflicts) - set(q_held))
+            if bad:
+                raise UnexpectedReply(f"two position rows for {bad[0]}")
             summary = client.account_summary()
+        except quarantine.QuarantineError as e:
+            record["refusals"].append({"gate": "quarantine", "detail": str(e)})
+            print(f"  REFUSED [quarantine] {e}", file=out)
+            return _finish(deps, state, day, record, EXIT_REFUSED, scheduled=not dry)
         except IBKRError as e:
             # Review finding 13: a failed read still leaves a send record saying why.
             record["refusals"].append({"gate": "ibkr_read", "detail": f"{type(e).__name__}: {e}"})
@@ -587,6 +598,12 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
             print(f"  REFUSED [residues] {e}", file=out)
             return _finish(deps, state, day, record, EXIT_REFUSED, scheduled=not dry)
         record["residues"] = resid
+        # QUARANTINE (quantt/twin/quarantine.py; team lead 2026-12-03): a quarantined name is out of
+        # IBKR's positions and the ledger's for the check below, and no order is sent in it. Every
+        # other name is compared as strictly as before.
+        Q = set(q_held)
+        pos = {s: q for s, q in pos.items() if s not in Q}
+        record["quarantine"] = {s: {"since": e["since"], "why": e.get("why")} for s, e in sorted(q_held.items())}
         if epoch_simulated:
             led = ledger.empty()
             if pos:
@@ -594,7 +611,7 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
         record.update(positions_n=len(pos), account={k: summary[k] for k in ("base_currency",)},
                       epoch_simulated=epoch_simulated)
         try:
-            ledger.check_against_broker(led, pos)
+            ledger.check_against_broker(quarantine.without(led, Q), pos)
         except ledger.LedgerError as e:
             record["refusals"].append({"gate": "ledger", "detail": str(e)})
 
@@ -619,7 +636,7 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
         prices, priced_by = _prices(reads)
         tgt_all = combine.combined(plans)
         need_px = sorted(s for s in set(tgt_all) | set(pos)
-                         if tgt_all.get(s, 0) != pos.get(s, 0) and s not in prices)
+                         if s not in Q and tgt_all.get(s, 0) != pos.get(s, 0) and s not in prices)
         if need_px:
             got = deps.market.daily_closes(need_px, asof, deps.utcnow())
             for s, p in got.items():
@@ -627,7 +644,11 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
                 priced_by.setdefault(s, {})["alpaca_daily_bar"] = p
         plans, small = combine.apply_events_minimum(plans, shares, prices, events_min_usd(bclone))
         record["events_below_minimum"] = small
-        orders, tgt = combine.make_orders(plans, pos, F, prices)
+        plans = quarantine.hold_targets(plans, led, Q)
+        # A quarantined name's combined target is the ledger's holding, and IBKR's figure for it is
+        # not used: for the order arithmetic only, it stands at that target, so no order is made.
+        q_tgt = combine.combined(plans)
+        orders, tgt = combine.make_orders(plans, {**pos, **{s: q_tgt.get(s, 0) for s in Q}}, F, prices)
         sha = combine.plan_sha(orders)
         # Review finding 3: every symbol resolved to one US stock BEFORE any gate is judged, on the
         # dry path too (`reqContractDetails` is a read). An unresolved one is a named refusal.

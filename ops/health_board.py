@@ -459,6 +459,18 @@ def build(raw: str, now: dt.datetime, d0: dt.date, d1: dt.date) -> dict:
                                    f"before this board moves to it at {DUE['verify']:%H:%M}): {str(lv.get('reason'))[:200]}")
         else:
             twin["verify"] = _by_clock(now, at(d0, DUE["verify"]), f"newest verify is {lv.get('session_date')}, not {d0}")
+        # The quarantine (quantt/twin/quarantine.py, 2026-12-03): a name the twin holds back books and
+        # trades nothing until it is released, so it is a WATCH every morning it stands, and a FAIL
+        # when no corporate action explains it or a person must book its held-back fills. A twin
+        # release before the quarantine writes no such key, and no name can be held back there.
+        qs = tw.get("quarantine")
+        if qs is not None:
+            held = qs.get("symbols") or {}
+            bad = sorted(s for s, e in held.items() if e.get("unexplained") or e.get("needs_a_person"))
+            twin["quarantine"] = _step(FAIL if bad else WATCH if held else PASS,
+                                       (f"held back since: " + ", ".join(f"{s} {e.get('since')}" for s, e in sorted(held.items()))
+                                        + (f"; a person looks at {', '.join(bad)}" if bad else ""))
+                                       if held else f"nothing held back (verify of {qs.get('session_date')})")
     jobs = {n: explain(n, u, chains, got, missing, d0, d1, now) for n, u in sorted(us.items()) if n not in RETIRED}
     releases = {}
     for u in us.values():

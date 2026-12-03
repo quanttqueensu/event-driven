@@ -219,7 +219,8 @@ check_layout() {
   done
   [ -x "${PY}" ] || die "${PY} is not an executable interpreter"
   for f in quantt/twin/run.py quantt/broker/ibkr.py quantt/deploy/ibc_config.py quantt/deploy/vm/ibgw_run.sh ops/twin/ibkr_twin.json \
-           quantt/twin/feed.py quantt/broker/ibkr_market.py ops/twin/ibkr_feed.json; do
+           quantt/twin/feed.py quantt/broker/ibkr_market.py ops/twin/ibkr_feed.json \
+           quantt/twin/residues.py ops/twin/residues.json quantt/twin/quarantine.py; do
     [ -f "${CODE}/${f}" ] || die "${CODE}/${f} is missing"
   done
   # The books the twin reads, and the variable naming each one's state directory, from the twin's

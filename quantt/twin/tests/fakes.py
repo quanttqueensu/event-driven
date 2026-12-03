@@ -109,27 +109,43 @@ class World:
         self.sync_error = None          # e.g. "positions request timed out": the connect's initial sync fails
         self.connect_kwargs: list = []  # what each connect asked of ib_async
         self.warn = {}                  # symbol -> (warning code, "absent" | "open" | a later status)
+        self.extra_position_rows = []   # (symbol, qty, conId): a second row under one ticker, as PBT's
+                                        # old contract was listed beside its new one on 2026-12-02
 
-    def fill_all_at(self, prices: dict, when: dt.datetime) -> None:
-        """The close: every resting MOC fills in full at `prices`, as IBKR paper did in September."""
+    def fill_all_at(self, prices: dict, when: dt.datetime, *, split: dict | None = None,
+                    no_reports: bool = False, step: dt.timedelta = dt.timedelta(0)) -> None:
+        """The close: every resting MOC fills at `prices`, in full, as IBKR paper did in September.
+
+        `split` {symbol: [q1, q2, ...]} fills that order in several executions, which may sum to less
+        than the order (filled in part); `step` spaces each execution after `when`; `no_reports` gives
+        every execution the library's default commission report (execId ''), as on 2026-11-30, when
+        IBKR paper filled 223 orders in 228 executions from 15:59:30 to 16:04:25, three in part, and
+        sent no commission report (E-2026-11-30-67)."""
+        k = 0
         for t in list(self.open):
             o = t.order
             sym = t.contract.symbol
-            q = o.totalQuantity if o.action == "BUY" else -o.totalQuantity
-            self.positions[sym] = self.positions.get(sym, 0) + q
-            if self.positions[sym] == 0:
-                del self.positions[sym]
-            n = len(self.executions) + 1
-            ex = types.SimpleNamespace(execId=f"E{n}", side="BOT" if o.action == "BUY" else "SLD",
-                                       shares=float(o.totalQuantity), price=prices[sym], permId=o.permId,
-                                       orderId=o.orderId, clientId=o.clientId, orderRef=o.orderRef,
-                                       acctNumber=ACCOUNT, time=when)
-            cr = types.SimpleNamespace(execId=f"E{n}", commission=0.35, currency="USD")
-            self.executions.append(types.SimpleNamespace(
-                execution=ex, contract=types.SimpleNamespace(symbol=sym, localSymbol=sym, secType="STK",
-                                                             currency="USD"),
-                commissionReport=cr, time=when))
-            t.orderStatus.status = "Filled"
+            sign = 1 if o.action == "BUY" else -1
+            parts = (split or {}).get(sym) or [int(o.totalQuantity)]
+            assert sum(parts) <= o.totalQuantity, (sym, parts)
+            for q in parts:
+                self.positions[sym] = self.positions.get(sym, 0) + sign * q
+                if self.positions[sym] == 0:
+                    del self.positions[sym]
+                n = len(self.executions) + 1
+                at = when + k * step
+                k += 1
+                ex = types.SimpleNamespace(execId=f"E{n}", side="BOT" if o.action == "BUY" else "SLD",
+                                           shares=float(q), price=prices[sym], permId=o.permId,
+                                           orderId=o.orderId, clientId=o.clientId, orderRef=o.orderRef,
+                                           acctNumber=ACCOUNT, time=at)
+                cr = types.SimpleNamespace(execId="" if no_reports else f"E{n}", commission=0.0 if no_reports else 0.35,
+                                           currency="" if no_reports else "USD")
+                self.executions.append(types.SimpleNamespace(
+                    execution=ex, contract=types.SimpleNamespace(symbol=sym, localSymbol=sym, secType="STK",
+                                                                 currency="USD"),
+                    commissionReport=cr, time=at))
+            t.orderStatus.status = "Filled" if sum(parts) == o.totalQuantity else "Cancelled"
         self.open = []
 
 
@@ -204,10 +220,14 @@ def stub_module(world: World):
             return [types.SimpleNamespace(account=ACCOUNT, tag="ExchangeRate", value=str(world.usd_rate), currency="USD")]
 
         def positions(self, account=""):
-            return [types.SimpleNamespace(account=ACCOUNT, position=float(q),
+            return [types.SimpleNamespace(account=ACCOUNT, position=float(q), avgCost=10.0,
                                           contract=types.SimpleNamespace(symbol=s, localSymbol=s, secType="STK",
-                                                                         currency="USD"))
-                    for s, q in world.positions.items()]
+                                                                         currency="USD", conId=abs(hash(s)) % 100000 + 1))
+                    for s, q in world.positions.items()] + [
+                types.SimpleNamespace(account=ACCOUNT, position=float(q), avgCost=10.0,
+                                      contract=types.SimpleNamespace(symbol=s, localSymbol=s, secType="STK",
+                                                                     currency="USD", conId=cid))
+                for s, q, cid in world.extra_position_rows]
 
         def reqAllOpenOrders(self):
             if world.requery_error is not None:

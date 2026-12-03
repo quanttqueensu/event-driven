@@ -271,3 +271,21 @@ def test_the_next_sessions_verify_before_the_board_moves_to_it_is_not_a_fail():
     st_bad = json.dumps({"gateway": {"logged_in": True, "at": "x"},
                          "last_verify": {"session_date": D1.isoformat(), "ok": False, "reason": "x"}})
     assert board(t(D1, 17, 47), status=st_bad)["twin"]["verify"]["verdict"] == hb.FAIL
+
+
+def _q_status(symbols):
+    return json.dumps({"gateway": {"logged_in": True, "at": "x"},
+                       "last_verify": {"session_date": D0.isoformat(), "ok": True, "reason": "sent"},
+                       "quarantine": {"session_date": D0.isoformat(), "symbols": symbols}})
+
+
+def test_a_quarantined_name_is_a_watch_and_one_a_person_must_see_is_a_fail():
+    """quantt/twin/quarantine.py (2026-12-03): a name held back is named every morning it stands."""
+    b = board(t(D1, 9), status=_q_status({"PBT": {"since": "2026-12-02", "unexplained": False,
+                                                   "needs_a_person": False}}))
+    assert b["twin"]["quarantine"]["verdict"] == hb.WATCH and "PBT 2026-12-02" in b["twin"]["quarantine"]["text"]
+    b = board(t(D1, 9), status=_q_status({"MHD": {"since": "2026-12-02", "unexplained": True,
+                                                   "needs_a_person": False}}))
+    assert b["twin"]["quarantine"]["verdict"] == hb.FAIL and "a person looks at MHD" in b["twin"]["quarantine"]["text"]
+    assert board(t(D1, 9), status=_q_status({}))["twin"]["quarantine"]["verdict"] == hb.PASS
+    assert "quarantine" not in board(t(D1, 9))["twin"]       # a twin release before the quarantine
