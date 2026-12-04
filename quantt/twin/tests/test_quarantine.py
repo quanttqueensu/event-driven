@@ -7,7 +7,13 @@ rows, saved nothing, and the whole account went unbooked; that test fails on 7c8
 The fakes are synthetic: these tests are about the twin's code, never about the market. The shape of
 the replay (two rows under one ticker, the old conId 10931, the residue at -119, Alpaca's
 reorganization e08d3698 effective the day before it was processed) is from ops/twin/residues.json and
-the ops tab's account of the evening, not from a fetched IBKR record."""
+the ops tab's account of the evening, not from a fetched IBKR record. Its dates (effective 2026-12-01,
+processed 2026-12-02) are moved to the fixture's session (11-26 and 11-27), keeping that relation.
+Whether Alpaca's feed lists such a row by the evening of its process date is not measured [U]; if
+it does not, the name is held as unexplained (a FAIL for a person) and the rest still books, which
+`test_one_unexplained_name_is_quarantined_and_flagged_and_the_rest_books` covers. Neither Alpaca source
+lists a pending reorganization ahead of it (the ops tab, 2026-12-03 [V]): the feed explains a
+broken name after the fact here, and cannot screen one before a trade."""
 from __future__ import annotations
 
 import datetime as dt
