@@ -6784,7 +6784,7 @@ that adds it does not exist when it is written.
   - the morning health board's twin `quarantine` line: WATCH while a name is held back, FAIL when no corporate action explains it or its held-back fills stood [V]
   - IBKR Flex (`quantt/broker/ibkr_flex.py`, `quantt/twin/flex.py`, RUNBOOK §9.9): the request flow, the 1019 retry and the limit of one request a second and ten a minute per token are from IBKR's guides [V]; whether the Flex Web Service answers for a paper account, whether orderReference is filled there, the time zone of `dateTime`, and that `ibExecID` equals the API's execId are not documented [U], so nothing books from Flex until `flex-check` has matched a statement against a day the twin read itself; the token and query are the team lead's to create [S]
   - folded in from the ops session: the residue note's path (`quantt/twin/residues.py`, data in `ops/twin/residues.json`); the installer's layout check lists residues and quarantine [V]
-  - full pytest on the branch (based on 06d471a): exit 0; doc audit 0 DRIFT [V]
+  - full pytest on the branch (based on 06d471a): exit 0; doc audit 0 DRIFT; again after the rebase onto main 9d08d53 (2026-12-04, the two conflicts kept both sides): exit 0, 0 DRIFT [V]
   - not installed: the live system is frozen through 2026-12-04, and this goes in the planned release after it on the team lead's go [S]
 - source: `quantt/twin/verify.py` @ `7c8ad6a` (`_read_ibkr`, the version this replaces); `quantt/broker/ibkr.py` @ `7c8ad6a` (`positions`, `executions_today`, the versions this replaces); `quantt/twin/run.py` @ `7c8ad6a` (`_send`)
 - supports: §5
@@ -6800,6 +6800,6 @@ that adds it does not exist when it is written.
   - `install_twin_vm.sh` check_layout runs the new twin's `python3 -m quantt.twin check-books-clone` on the books' clone; the core's `install_vm.py`, before the checkout that moves the shared clone, runs the INSTALLED twin's python and tree (read from its send unit) on the tag's copies of the three files, through `events_min_usd` and `books.ca_mode`, which every twin release since 2026-11-26 has; a refusal refuses the install, naming the key [V]
   - with no twin send unit loaded the plan is line for line the plan before (the byte-identical installer tests pass unchanged); the refusal test fails with the check disabled (the old installer checks the release out); full pytest on the branch: exit 0; doc audit 0 DRIFT [V]
   - not installed: the planned release after the freeze, on the team lead's go [S]
-- source: `quantt/deploy/install_vm.py` @ `51cc3c1` (`build_plan`, the version this changes); `quantt/twin/run.py` @ `51cc3c1` (`events_min_usd`)
+- source: `quantt/deploy/install_vm.py` @ `ee87c81` (`build_plan`, the version this changes); `quantt/twin/run.py` @ `ee87c81` (`events_min_usd`)
 - supports: §5
 - status: current (branch `twin-hardening`, local)
