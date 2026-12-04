@@ -1940,7 +1940,10 @@ the rest. It does so as expected (PASS, named) when an Alpaca corporate action n
 between the ledger's last session and the day, and as a FAIL for a person when none does (at most
 one such name held at a time; two or more still leave the day unbooked). The send then orders
 nothing in it and leaves it out of the ledger check, and every slug holding it has no measured P&L
-(the book's P&L of record has a gap) while it is held. It is released by itself at a verify where
+(the book's P&L of record has a gap) while it is held. **Every book holding it stops trading while
+it is held:** the book's decide refuses ("holds a name the twin has quarantined"), because its
+equity would mark the ledger's old share count at the new close, and the twin's send holds that
+book at its holdings as well. The books that do not hold it trade. It is released by itself at a verify where
 IBKR lists it on one row at the ledger's figure; one still held at the next booked session is a
 FAIL every day until a person settles it. If IBKR instead comes to agree with the ledger plus the held-back
 executions (the entry's note says so), those fills stood: book them by hand from the raw read of

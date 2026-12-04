@@ -6803,3 +6803,20 @@ that adds it does not exist when it is written.
 - source: `quantt/deploy/install_vm.py` @ `ee87c81` (`build_plan`, the version this changes); `quantt/twin/run.py` @ `ee87c81` (`events_min_usd`)
 - supports: §5
 - status: current (branch `twin-hardening`, local)
+
+### E-2026-12-04-02 · Release check: f6c4a01 (the IBKR twin hardening, rebased on main 9d08d53) NO-GO; a quarantined name left its books sizing on the ledger's old count; fixed on the branch
+- kind: release
+- era: ALPACA
+- date: 2026-12-04
+- figures:
+  - release check wf_8b9af32e-a12 of f6c4a01 against release-20261204-1 (8 commits): NO-GO; pytest 6146 passed, 2 skipped; doc audit 0 DRIFT; orient exit 0, as the check reported them [S]
+  - both reviewers (quant-reviewer, execution-engineer) found the same defect on the order path, a regression of this build: a quarantined name's session is written `ledger_applied` true, the slugs holding it keep the ledger's count, and `switch.booked_through`, `twin.ledger_view` and both books' ledger reads did not know the quarantine, so a book holding the name was sized on equity that marks the old count at the new close; before the build the day stayed unbooked and every book refused [V]
+  - the fix: every book holding a quarantined name is held. Its decide refuses (`quantt.session.switch.refuse_quarantined`, called by the core's and the events book's ledger reads), and the twin's send holds that book at its holdings (`quantt.twin.quarantine.books_holding`), so a books' clone older than the twin cannot trade on it; the books that do not hold the name trade [V]
+  - four new tests fail on f6c4a01 and pass with the fix: the send holds c4 (holding a reverse-split MHD) and sends cef's PDI buy, not c4's NAD buy; the helper names each book by slug and leaves `legacy` out; the core's and the events book's decides refuse naming the name; an unreadable quarantine file refuses [V]
+  - the review's second finding, two lines of `quantt/twin/verify.py`'s docstring (the Flex path "not built"; "nothing is written" with no quarantine), corrected [V]
+  - the full suite caught a first version of the helper that imported the twin's books module: through switch.py it gave the P&L reports an import path to order code (scripts/ops/tests/test_report_no_order_path.py); the helper spells the slug names itself, pinned to the twin's map by a test, and an unknown slug is a named send refusal; full pytest exit 0, doc audit 0 DRIFT [V]
+  - the preview step refused on the check's set-up, not the code: the run was at 16:52 ET, before the twin's 17:45 verify of 2026-12-04, and the laptop's panels end 2026-10-15; it is to be re-run after the verify on a fresh copy of the twin's state [S]
+- source: `quantt/twin/verify.py` @ `f6c4a01` (the booking this corrects); `quantt/session/switch.py` @ `f6c4a01` (`booked_through`); `quantt/twin/run.py` @ `f6c4a01` (`send`)
+- supports: §5
+- status: current (branch `twin-hardening`, local)
+

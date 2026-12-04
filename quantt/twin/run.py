@@ -646,6 +646,22 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
             if refusal and r.status == "decided":
                 reads[name] = books.hold(name, refusal)
         record["corporate_actions"] = ca
+        # A book holding a quarantined name is held (quantt/twin/quarantine.py, WHAT A QUARANTINED
+        # NAME MEANS; release check of f6c4a01): its equity values the name at a count IBKR no
+        # longer shows. Its decide refuses too (quantt.session.switch.refuse_quarantined); holding it
+        # here as well keeps a books' clone older than this twin from trading on that equity.
+        try:
+            q_books = quarantine.books_holding(led, Q)
+        except quarantine.QuarantineError as e:
+            record["refusals"].append({"gate": "quarantine", "detail": str(e)})
+            print(f"  REFUSED [quarantine] {e}", file=out)
+            return _finish(deps, state, day, record, EXIT_REFUSED, scheduled=not dry)
+        for name, syms in q_books.items():
+            if reads[name].status == "decided":
+                reads[name] = books.hold(name, f"the book holds the quarantined {', '.join(syms)}: its "
+                                         "equity is not measured while the name is held, so nothing it "
+                                         "sized on that equity is sent (quantt/twin/quarantine.py)")
+        record["quarantine_holds"] = q_books
 
         # 6. the orders
         plans = combine.slug_plans(reads, shares)

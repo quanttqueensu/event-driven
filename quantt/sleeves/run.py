@@ -256,11 +256,13 @@ def _at_ibkr_ledger(deps: "Deps", state: Path, setting, D: dt.date, F: dt.date) 
     """PLAN's holdings for a book that trades at IBKR (module docstring, THE SWITCH TO IBKR): the twin ledger's
     `events/<slug>` rows, read through `quantt.twin.ledger_view`, in this runner's ledger shape
     ({slug: shares, cash, stale_sessions}), with the stale counts of `_previous_stale`.
-    ALIGNMENT: the twin's ledger must be booked through the as-of D (`switch.booked_through`)."""
+    ALIGNMENT: the twin's ledger must be booked through the as-of D (`switch.booked_through`), and
+    no sleeve may hold a name the twin has quarantined (`switch.refuse_quarantined`)."""
     from quantt.twin import ledger_view
     twin = sw.twin_state_dir(deps.env)
     booked = sw.booked_through(twin, D)
     bview = sw.book_view(ledger_view(twin), "events")
+    sw.refuse_quarantined(twin, "events", bview)   # a quarantined name's count may be wrong at IBKR
     stale = _previous_stale(state, F)
     led = {"version": 1, "session": D.isoformat(), "sleeves": {
         slug: {"shares": dict(r["shares"]), "cash": r["cash"], "stale_sessions": stale.get(slug, 0)}

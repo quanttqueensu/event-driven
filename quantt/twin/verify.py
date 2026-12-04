@@ -6,8 +6,8 @@ that way. So the first verify slot that reaches the Gateway writes the raw read 
 commission reports, positions, open orders, account summary; no credential) to
 `<day>/ibkr_read.json` before it does anything else, and the slots after it (17:45, 18:30, 20:30,
 23:00) and any later run book from that file when the Gateway is down. The official closes are
-saved the same way (`prints.json`). With no read saved, a session that STARTED cannot be booked
-on a later date (Flex statement; not built). A crossed share with no official close waits for the
+saved the same way (`prints.json`). With no read saved, a session that STARTED is booked on a later
+date only from IBKR's Flex statement, once a flex-check has passed (quantt/twin/flex.py). A crossed share with no official close waits for the
 next slot; after 23:00 the session is UNBOOKED (`UNBOOKED.json`) for a person, never priced on a
 guess, and the send refuses until it is repaired.
 
@@ -17,7 +17,8 @@ order the twin's own log says it placed (by permId, else client id and order id)
 not is a FOREIGN execution and the day FAILs unbooked. Then `quantt/sleeves/ledger.apply` books the
 fills to the slugs, a symbol crossed completely inside the account books at the official close,
 and the new ledger must sum to IBKR's positions on every symbol (contract §2 line 4) or nothing is
-written.
+written, except a QUARANTINED name (quantt/twin/quarantine.py): held back, out of that sum, and
+every book holding it held until it is released.
 
 THE SCORE (contract §4.6, §2 line 3; B6). Every fill is scored against the primary exchange's
 official close (condition M, `quantt.session.verify.fetch_prints`), signed so + is worse

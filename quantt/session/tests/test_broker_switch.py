@@ -264,6 +264,24 @@ def test_no_decide_on_a_ledger_not_booked_through_the_as_of(tmp_path):
     assert rn.run_session(BOOK, SPEC, deps) == rn.EXIT_PLANNED, text(out)
 
 
+def test_no_decide_while_the_book_holds_a_name_the_twin_has_quarantined(tmp_path):
+    """Release check of f6c4a01 (2026-12-04, both reviewers): the twin books a session around a
+    quarantined name and leaves the ledger's count, which after a split IBKR no longer holds, so the
+    book's equity would mark it at the new close. Fails on f6c4a01, which decides on it."""
+    twin = twin_dir(tmp_path)
+    q = twin / "quarantine.json"
+    q.write_text(json.dumps({"symbols": {"AAA": {"since": ASOF.isoformat(), "why": "fixture"}}}))
+    c, deps, state, _, out = switched(tmp_path, twin=twin)
+    assert rn.run_session(BOOK, SPEC, deps) == rn.EXIT_FAIL
+    assert "book 'cef' holds a name the twin has quarantined: AAA (since" in text(out), text(out)
+    assert not (state / D.isoformat() / "plan.json").exists()
+    q.write_text("{")                                          # unreadable: refuses, never ignored
+    assert rn.run_session(BOOK, SPEC, deps) == rn.EXIT_FAIL
+    assert "quarantine file cannot be read" in text(out)
+    q.write_text(json.dumps({"symbols": {"ZZZ": {"since": ASOF.isoformat()}}}))   # c4's name only
+    assert rn.run_session(BOOK, SPEC, deps) == rn.EXIT_PLANNED, text(out)
+
+
 def test_no_decide_when_an_earlier_session_that_went_is_not_booked(tmp_path):
     """The D-1 case (independent review, 2026-11-26): the as-of's own record reads booked, and
     the session before it sent a set the twin never booked. The ledger lacks D-1's fills."""

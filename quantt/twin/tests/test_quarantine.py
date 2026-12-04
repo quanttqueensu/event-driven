@@ -344,6 +344,52 @@ def test_a_reverse_split_is_held_back_unmarked_and_fails_until_a_person_settles_
     assert json.loads((st["twin"] / "status.json").read_text())["quarantine"]["symbols"]["MHD"]["needs_a_person"]
 
 
+def test_a_book_holding_a_quarantined_name_is_held_at_the_send_and_the_others_trade(tmp_path):
+    """Release check of f6c4a01 (2026-12-04, both reviewers): c4 holds MHD, quarantined after a 1:2
+    reverse split. c4's equity marks the ledger's 30 at the doubled close, so nothing c4 sized on it
+    may go, even from a books' clone older than this twin, whose decide does not refuse. cef and
+    events still trade. Fails on f6c4a01, which sends c4's buy of 10 NAD."""
+    st, w, mk, d, out = sent_filled(tmp_path)
+    assert verify.verify(d) == 0
+    plans_for(st, mk, d, MON, S, 110)
+    assert run.send(d) == run.EXIT_SENT, d.out.getvalue()
+    w.fill_all_at(FILLS, F.et(2026, 11, 30, 15, 59, 50))
+    w.positions["MHD"] = 15
+    mk.prints["MHD"] = 22.04
+    mk.ca_events = [{"id": "rs1", "type": "reverse_split", "date": MON, "date_field": "ex_date", "process_date": MON,
+                     "parties": [("MHD", "subject")]}]
+    mk.now = F.et(2026, 11, 30, 17, 45, 5)
+    d.out = io.StringIO()
+    assert verify.verify(d) == 0, d.out.getvalue()
+    assert set(quarantine.load(st["twin"])) == {"MHD"}
+    tue = dt.date(2026, 12, 1)
+    plans_for(st, mk, d, tue, MON, 120)                  # cef buys 10 PDI
+    F.write_core_plan(st["c4"], "c4", tue, MON, {"MHD": 30, "NAD": 30}, {"MHD": 30, "NAD": 20},
+                      {"MHD": 11.0, "NAD": 12.1})       # c4 would buy 10 NAD
+    n = len(w.placed)
+    assert run.send(d) == run.EXIT_SENT, d.out.getvalue()
+    sent = {(s, o.action, o.totalQuantity) for _, s, o in w.placed[n:]}
+    assert ("PDI", "BUY", 10) in sent, sent
+    assert not any(s in ("MHD", "NAD") for s, _, _ in sent), sent
+    r = run.latest_send_record(st["twin"] / tue.isoformat())
+    assert r["quarantine_holds"] == {"c4": ["MHD"]} and not r["refusals"], r["refusals"]
+    assert r["books"]["c4"]["status"] == "hold" and "quarantined MHD" in r["books"]["c4"]["why"]
+    assert r["books"]["cef"]["status"] == "decided" and r["books"]["events"]["status"] == "decided"
+
+
+def test_books_holding_names_each_book_by_slug_and_leaves_legacy_out():
+    led = {"sleeves": {"cef": {"shares": {"PDI": 10}}, "c4": {"shares": {"MHD": 0}},
+                       "events/a": {"shares": {"PDI": 5}}, "events/b": {"shares": {"PDI": -5}},
+                       "legacy": {"shares": {"PBT": -119}}}}
+    assert quarantine.books_holding(led, {"PDI", "MHD", "PBT"}) == {"cef": ["PDI"], "events": ["PDI"]}
+    assert quarantine.books_holding(led, set()) == {}
+    from quantt.twin.books import LEGACY, slug_book       # the same names as the twin's own map
+    assert LEGACY == "legacy" and [slug_book(s) for s in ("cef", "c4", "events/a")] == ["cef", "c4", "events"]
+    import pytest
+    with pytest.raises(quarantine.QuarantineError, match="belongs to no book"):
+        quarantine.books_holding({"sleeves": {"zzz": {"shares": {"PDI": 1}}}}, {"PDI"})
+
+
 def test_an_api_execution_with_the_twins_ref_but_another_order_is_foreign(tmp_path):
     """Finding 2: a second set sending the same plan carries the same deterministic refs. On an API
     read it must stay FOREIGN (the ref match is for a Flex read only)."""

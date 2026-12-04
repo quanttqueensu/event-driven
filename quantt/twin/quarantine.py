@@ -19,6 +19,14 @@ WHAT A QUARANTINED NAME MEANS, at the verify and at the send:
     Its slugs keep the holdings they had, and it is left out of the reconcile and the ledger check;
   * the send takes it out of IBKR's positions and the ledger's before `check_against_broker`, and
     sends no order in it, so every other name is compared as strictly as before;
+  * EVERY BOOK HOLDING IT IS HELD, at its decide and at the send (`books_holding`; release check
+    of f6c4a01, 2026-12-04, both reviewers). A book sizes on its equity from the ledger, which
+    values the name at a share count IBKR no longer shows: after a split, a merger ratio or a
+    spin-off every other target of that book would be sized on a wrong equity, every session
+    until a person settles the name. So the book's decide refuses (`quantt.session.switch.
+    refuse_quarantined`) and the send holds the book at its holdings as well, for a books' clone
+    older than this twin. Before the quarantine the whole account stopped; now the books that do
+    not hold the name trade;
   * the record names it every day.
 
 WHICH NAMES ARE QUARANTINED, and which still stop the account:
@@ -203,3 +211,33 @@ def hold_targets(plans: list, before: dict, symbols) -> list:
                 t.pop(s, None)
         out.append(dataclasses.replace(p, targets=dict(sorted(t.items()))))
     return out
+
+
+
+def books_holding(led: dict, symbols) -> dict:
+    """{book: [quarantined symbols]} for every book one of whose slugs holds a quantity other than
+    zero of a name in `symbols` in the ledger `led` (module docstring: such a book is held). The
+    account's `legacy` slug belongs to no book: it is flattened by its own plan, in which
+    `hold_targets` already keeps the quarantined name. Per slug, not summed: two events sleeves
+    long and short the same count each carry the name at a wrong count.
+
+    The slug names are `quantt.twin.books.slug_book`'s, spelled here and pinned to it by a test:
+    this module stays free of imports, because the books' reads (quantt/session/switch.py) import
+    it, and the P&L reports that read switch.py may reach no order code
+    (scripts/ops/tests/test_report_no_order_path.py)."""
+    if not symbols:
+        return {}
+    out: dict = {}
+    for slug, sl in sorted((led.get("sleeves") or {}).items()):
+        if slug == "legacy":
+            continue
+        if slug in ("cef", "c4"):
+            b = slug
+        elif slug.startswith("events/") and len(slug) > len("events/"):
+            b = "events"
+        else:
+            raise QuarantineError(f"ledger slug {slug!r} belongs to no book this twin trades")
+        held = {s for s in symbols if (sl.get("shares") or {}).get(s, 0)}
+        if held:
+            out.setdefault(b, set()).update(held)
+    return {b: sorted(v) for b, v in sorted(out.items())}
