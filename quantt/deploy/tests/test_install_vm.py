@@ -234,6 +234,9 @@ class FakeSystemd:
                     if k == "ExecStart":
                         lines.append(f"ExecStart={{ path={v.split()[0]} ; argv[]={v} ; "
                                      f"ignore_errors=no ; start_time=[n/a] ; pid=0 }}")
+            elif prop == "WorkingDirectory":
+                lines.append("WorkingDirectory=" + next((v for k, v in (u or {}).get("Service", [])
+                                                         if k == "WorkingDirectory"), ""))
             elif prop == "ActiveState":
                 if unit.endswith(".timer"):
                     state = "active" if unit in self.timer_active else "inactive"

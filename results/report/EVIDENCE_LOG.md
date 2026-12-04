@@ -6789,3 +6789,17 @@ that adds it does not exist when it is written.
 - source: `quantt/twin/verify.py` @ `7c8ad6a` (`_read_ibkr`, the version this replaces); `quantt/broker/ibkr.py` @ `7c8ad6a` (`positions`, `executions_today`, the versions this replaces); `quantt/twin/run.py` @ `7c8ad6a` (`_send`)
 - supports: §5
 - status: current (branch `twin-hardening`, local)
+
+### E-2026-12-04-01 · Build: both installers refuse a release whose book files the IBKR twin's loader cannot read; on branch `twin-hardening`, not installed
+- kind: release
+- era: ALPACA
+- date: 2026-12-04
+- figures:
+  - the hazard, from the ops tab (2026-12-04): the twin reads `ops/sleeves/events_sleeves.json` and the two core book files from the books' clone, the first through `quantt.sleeves.config.load`, which refuses a top-level key it does not know; a books release adding one (the deal screen's `deal_screen`, branch `events-reorg-screen`) while the twin's clone is older would make every twin send refuse, so no book would trade [V]
+  - the twin's own loader at this tree refuses a copy of the released events file with `deal_screen` added ("unknown key(s) ['deal_screen']") and reads the released one (events minimum 25.0, both core books' corporate-action mode `report`) [V]
+  - `install_twin_vm.sh` check_layout runs the new twin's `python3 -m quantt.twin check-books-clone` on the books' clone; the core's `install_vm.py`, before the checkout that moves the shared clone, runs the INSTALLED twin's python and tree (read from its send unit) on the tag's copies of the three files, through `events_min_usd` and `books.ca_mode`, which every twin release since 2026-11-26 has; a refusal refuses the install, naming the key [V]
+  - with no twin send unit loaded the plan is line for line the plan before (the byte-identical installer tests pass unchanged); the refusal test fails with the check disabled (the old installer checks the release out); full pytest on the branch: exit 0; doc audit 0 DRIFT [V]
+  - not installed: the planned release after the freeze, on the team lead's go [S]
+- source: `quantt/deploy/install_vm.py` @ `51cc3c1` (`build_plan`, the version this changes); `quantt/twin/run.py` @ `51cc3c1` (`events_min_usd`)
+- supports: §5
+- status: current (branch `twin-hardening`, local)

@@ -190,6 +190,22 @@ def events_min_usd(books_clone: Path) -> float:
     return float(scfg.load(Path(books_clone) / "ops" / "sleeves" / "events_sleeves.json").min_order_usd)
 
 
+def check_books_clone(clone: Path) -> dict:
+    """Every book-file setting the send reads from the BOOKS' clone, read by the same readers
+    (`events_min_usd`, `books.ca_mode`); raises as the send would.
+
+    WHY (the ops tab, 2026-12-04): the twin and the books run from two clones at two releases, and
+    the events runner's loader refuses a top-level key it does not know. A books release that adds
+    one (the deal screen's `deal_screen`) while the twin's clone is older makes every twin send
+    refuse, so no book trades at all. Both installers run this before they switch a clone
+    (quantt/deploy/install_twin_vm.sh check_layout; quantt/deploy/install_vm.py
+    `_refuse_if_twin_refuses_book_files`, which runs the same two readers from the installed twin's
+    tree, so it works with twin releases older than this function)."""
+    clone = Path(clone)
+    return {"events_min_order_usd": events_min_usd(clone),
+            "ca_mode": {n: books.ca_mode(n, clone) for n in ("cef", "c4")}}
+
+
 # ------------------------------------------------------------------ the ledger
 
 def read_ledger(state: Path) -> tuple:

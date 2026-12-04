@@ -1855,6 +1855,15 @@ port 4002 on 127.0.0.1; trusted IPs 127.0.0.1 only; **Master Client ID** = the s
 connection is restored" OFF**; Auto restart 03:00 (IBC sets it); "Never lock". IBC sets the port,
 trading mode, read-only flags, precautions and auto-restart at every start.
 
+**Book files across the two clones (2026-12-04).** The twin reads three book files from the books'
+clone (`quantt/twin/books.py` `BOOKS_CLONE_FILES`), the events one through the events runner's
+loader, which refuses a top-level key it does not know. Both installers check this before they
+switch a clone: `install_twin_vm.sh` runs the new twin's `python3 -m quantt.twin check-books-clone`
+on the books' clone, and the core's `install_vm.py` runs the installed twin's own readers on the
+new tag's copies before its checkout. Either refuses, naming the key. A books release that adds a
+key therefore goes out in two releases: first a twin release whose loader knows the key, then
+the books release that writes it.
+
 ### 9.4 The first session (agent, read-only, then TL)
 
 1. `sudo sh <code>/quantt/deploy/vm/run_twin.sh probe`: logged in, base currency, NLV, counts.
