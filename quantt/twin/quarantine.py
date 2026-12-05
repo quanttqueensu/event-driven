@@ -56,12 +56,17 @@ execution-engineer, release check of bdf576c). Two consequences, both failing cl
   * on a day with nothing to send (every book that would trade is held, say) a quarantined name is
     not released, and the books that answer for it stay held.
 
-LIFTING IT. A quarantined name is released at a verify where IBKR lists it on one row at the
-ledger's own figure: IBKR settled the event, as it did with PBT by the next morning, when the
-3 shares bought on the old contract were gone and not converted. If IBKR instead comes to agree with
-the ledger PLUS the held-back executions, those executions stood. The quarantine then stays, and
-the record says so: booking a past day's fill onto today's ledger is a person's repair, from that
-day's raw read (docs/RUNBOOK.md section 9.7), never this module's.
+LIFTING IT. A quarantined name is released by itself only at a verify where IBKR lists it on one
+row at the ledger's own figure AND no execution in it was held back: then IBKR settled the event
+and nothing went unbooked. A name with held-back executions is never released by this module
+(release check of 95651d2, the quant-reviewer): IBKR back at the ledger's figure may mean the
+executions were undone, or that they stood and a corporate action folded them into IBKR's count
+(bought, then reverse-split), and only the second spent cash the ledger never booked. Whether
+IBKR comes to agree with the ledger, or with the ledger PLUS the held-back executions, the
+quarantine stays and the record says which: booking a past day's fill onto today's ledger, or
+writing it off, is a person's repair, from that day's raw read (docs/RUNBOOK.md section 9.7). On
+2026-12-02 the PBT buy-back landed on the old contract's row, which was gone the next morning,
+not converted: a person's case.
 
 The file is `<twin state>/quarantine.json`, written only by the verify, after the ledger it
 belongs with. Absent means no name has ever been quarantined (it is not a default for a missing
@@ -99,7 +104,10 @@ def load(state: Path) -> dict:
     for s, e in q.items():
         if not isinstance(e, dict) or not isinstance(e.get("since"), str):
             raise QuarantineError(f"{p}: entry {s!r} has no 'since' date: {e!r}")
-        dt.date.fromisoformat(e["since"])
+        try:
+            dt.date.fromisoformat(e["since"])
+        except ValueError as x:
+            raise QuarantineError(f"{p}: entry {s!r} has a 'since' that is not a date: {x}") from None
         if not isinstance(e.get("parties"), list) or not all(isinstance(x, str) for x in e["parties"]):
             raise QuarantineError(f"{p}: entry {s!r} has no 'parties' list (the other names of the actions "
                                   f"that explain it; [] for none): {e!r}")
@@ -161,13 +169,24 @@ def decide(*, held: dict, disagree: dict, conflicts: dict, pos: dict, totals: di
     the account holds back at once, not on what one day adds (review of the build, 2026-12-03, 3)."""
     keep, new, released, refuse = {}, {}, {}, []
     for s, e in sorted(held.items()):
-        if s not in conflicts and pos.get(s, 0) == totals.get(s, 0):
-            released[s] = (f"IBKR lists {s} on one row at {pos.get(s, 0):+d}, the ledger's own figure: the "
-                           f"event that quarantined it on {e['since']} is settled")
+        held_back = e.get("held_back_executions") or []
+        if s not in conflicts and pos.get(s, 0) == totals.get(s, 0) and not held_back:
+            released[s] = (f"IBKR lists {s} on one row at {pos.get(s, 0):+d}, the ledger's own figure, and no "
+                           f"execution was held back: the event that quarantined it on {e['since']} is settled")
             continue
         e = dict(e)
-        hb = sum((x["qty"] if x["side"] == "buy" else -x["qty"]) for x in e.get("held_back_executions") or [])
-        if hb and s not in conflicts and pos.get(s, 0) == totals.get(s, 0) + hb:
+        hb = sum((x["qty"] if x["side"] == "buy" else -x["qty"]) for x in held_back)
+        if held_back and s not in conflicts and pos.get(s, 0) == totals.get(s, 0):
+            # Release check of 95651d2 (the quant-reviewer): IBKR back at the ledger's figure says nothing
+            # about the held-back executions. Bought, then folded into a reverse split, they show as no
+            # change in shares while their cost was paid; released, they would be dropped unbooked and
+            # the book sized on equity that never paid for them. A person settles them.
+            e["note"] = (f"IBKR lists {s} at {pos.get(s, 0):+d}, the ledger's own figure, but {len(held_back)} "
+                         f"execution(s) ({hb:+d} shares) were held back on {e['since']} and never booked: whether "
+                         "they stood (folded into IBKR's count by the corporate action) or were undone, a person "
+                         f"books them or writes them off from the raw read of {e['since']} (docs/RUNBOOK.md "
+                         "section 9.7); the quarantine stays until then")
+        elif hb and s not in conflicts and pos.get(s, 0) == totals.get(s, 0) + hb:
             e["note"] = (f"IBKR now holds {pos.get(s, 0):+d}: the ledger's {totals.get(s, 0):+d} plus the held-back "
                          f"executions ({hb:+d}), which therefore stood. A person books them from the raw read of "
                          f"{e['since']} (docs/RUNBOOK.md section 9.7); the quarantine stays until then")

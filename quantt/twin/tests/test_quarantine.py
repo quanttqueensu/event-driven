@@ -109,8 +109,11 @@ def test_replay_2026_12_02_two_pbt_rows_quarantine_pbt_and_book_everything_else(
     assert not (day / verify.UNBOOKED_FILE).exists()
 
 
-def test_the_next_session_sends_nothing_in_the_quarantined_name_even_on_two_rows_then_releases_it(
+def test_the_next_session_sends_nothing_in_the_quarantined_name_even_on_two_rows_then_waits_for_a_person(
         tmp_path, _no_residues):
+    """The old row and the buy on it are gone the next morning, IBKR is back at the ledger's -119,
+    and the buy-back's cost was paid: released, the buy would be dropped unbooked (release check of
+    95651d2). It stays for a person. Fails on 95651d2, which releases it."""
     st, w, mk, d, out = pbt_evening(tmp_path, _no_residues)
     assert verify.verify(d) == 0, out.getvalue()
     n_before = len(w.placed)
@@ -125,11 +128,31 @@ def test_the_next_session_sends_nothing_in_the_quarantined_name_even_on_two_rows
     w.extra_position_rows = []
     mk.now = F.et(2026, 11, 30, 17, 45, 5)
     d.out = io.StringIO()
-    assert verify.verify(d) == 0, d.out.getvalue()
+    assert verify.verify(d) == 1, d.out.getvalue()
     v = vjson(st, MON.isoformat())
-    assert v["ok"] and v["ledger_applied"] and "PBT" in v["quarantine"]["released"]
-    assert quarantine.load(st["twin"]) == {}
-    assert ledger_totals(st)["PBT"] == -119
+    assert v["ledger_applied"] and not v["ok"] and "PBT" in v["quarantine"]["kept"]
+    assert not v["quarantine"]["released"]
+    assert any("never booked" in f and "raw read" in f for f in v["fails"]), v["fails"]
+    assert set(quarantine.load(st["twin"])) == {"PBT"} and ledger_totals(st)["PBT"] == -119
+
+
+def test_a_name_is_released_only_when_ibkr_is_back_at_the_ledger_and_nothing_was_held_back():
+    """quarantine.decide on its own (release check of 95651d2, scenario A): MHD, 30 in the ledger, a
+    buy of 30 held back, then a 1:2 reverse split. IBKR shows 30, the ledger's figure, and the buy's
+    cost was paid: it is kept for a person. With nothing held back, the same reading releases it."""
+    buy = {"side": "buy", "qty": 30, "price": 11.02}
+    common = dict(disagree={}, conflicts={}, pos={"MHD": 30}, totals={"MHD": 30}, actions=[],
+                  actions_error=None, start=dt.date(2026, 11, 27), F=MON)
+    q = quarantine.decide(held={"MHD": {"since": DAY, "parties": [], "held_back_executions": [buy]}}, **common)
+    assert q["released"] == {} and "never booked" in q["keep"]["MHD"]["note"] and not q["refuse"]
+    q = quarantine.decide(held={"MHD": {"since": DAY, "parties": [], "held_back_executions": []}}, **common)
+    assert list(q["released"]) == ["MHD"] and q["keep"] == {}
+
+
+def test_a_since_that_is_not_a_date_is_a_named_refusal(tmp_path):
+    (tmp_path / quarantine.QUARANTINE_FILE).write_text(json.dumps({"symbols": {"MHD": {"since": "soon", "parties": []}}}))
+    with pytest.raises(quarantine.QuarantineError, match="not a date"):
+        quarantine.load(tmp_path)
 
 
 def test_a_quarantined_name_whose_held_back_buy_stood_stays_quarantined_and_fails_for_a_person(

@@ -6836,3 +6836,19 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current (branch `twin-hardening`, local)
 
+### E-2026-12-05-01 · Release check: 95651d2 NO-GO; a quarantine with held-back executions was released when IBKR came back to the ledger's figure, dropping them unbooked; fixed on the branch
+- kind: release
+- era: ALPACA
+- date: 2026-12-05
+- figures:
+  - release check wf_ce322323-baa of 95651d2 against release-20261204-1: NO-GO on one quant-reviewer finding; pytest exit 0 (6154 passed, 2 skipped); doc audit 0 DRIFT; orient exit 0; the cef preview printed the AT IBKR sizing line and stopped at the laptop's panels (closes 2026-10-15); the execution-engineer GO on its lens, as the check reported them [S]
+  - the finding, reproduced by the check: `quarantine.decide` released a held name whenever IBKR listed it on one row at the ledger's figure, whatever its held-back executions; bought and then folded into a reverse split, they show no change in shares while their cost was paid, so the release lifted the book's hold on equity that never paid for them [S]
+  - the fix: a name is released by itself only when IBKR is back at the ledger's figure and no execution in it was held back; otherwise it stays, with a note, for a person who books or writes off the executions from that day's raw read (`quantt/twin/quarantine.py`, RUNBOOK 9.7); the 2026-12-02 PBT replay now waits for a person, since its buy-back landed on the old contract's row and its cost was paid [V]
+  - in the same pass: `ops/repair_twin_slug_pnl.py` leaves a slug in `slug_pnl_unmeasured` unmeasured (its None is the quarantine's, not a missing close's), and a quarantine entry whose `since` is not a date is a named refusal [V]
+  - new or changed tests, each failing on 95651d2: the PBT next session keeps PBT for a person; `decide` keeps a name with a held-back buy at the ledger's figure and releases one with none; the repair tool keeps a quarantined slug's None; a bad `since` is refused by name [V]
+  - full pytest on the branch with the fix: exit 0; doc audit 0 DRIFT [V]
+  - not changed, reported by the check as not blocking: a held-back fill is scored as unfilled in the fill-rate figures; a target the quarantine sets back is not named in the send record [S]
+- source: `quantt/twin/quarantine.py` @ `95651d2` (`decide`, `load`); `ops/repair_twin_slug_pnl.py` @ `95651d2` (`plan_repair`)
+- supports: §5
+- status: current (branch `twin-hardening`, local)
+

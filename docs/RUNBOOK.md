@@ -1949,12 +1949,15 @@ book at its holdings as well. A quarantined name that no slug answers for stops 
 before the quarantine. The books that do not answer for it trade. A quarantine starts and ends
 only at the verify of a session whose orders went: a change IBKR shows first at a send (an
 overnight split, say) makes that send refuse for every book until the ledger is repaired, as
-before, and on a day with nothing to send a held name is not released. It is released by itself at a verify where
-IBKR lists it on one row at the ledger's figure; one still held at the next booked session is a
-FAIL every day until a person settles it. If IBKR instead comes to agree with the ledger plus the held-back
-executions (the entry's note says so), those fills stood: book them by hand from the raw read of
-the day the entry names (`raw_read`), as above, then delete the entry. Never re-read IBKR for
-them. The morning health board shows every held-back name (twin `quarantine`: WATCH, or FAIL
+before, and on a day with nothing to send a held name is not released. It is released by itself only at a verify where
+IBKR lists it on one row at the ledger's figure and no execution in it was held back; one still
+held at the next booked session is a FAIL every day until a person settles it. A name with
+held-back executions always waits for a person, whatever IBKR shows (the entry's note says what it
+shows): if IBKR agrees with the ledger plus the held-back executions, those fills stood; if it
+agrees with the ledger alone, they were undone, or they stood and the corporate action folded them
+into IBKR's count (bought, then reverse-split), and only the account's cash tells which. Book them
+by hand from the raw read of the day the entry names (`raw_read`), as above, or write them off,
+then delete the entry. Never re-read IBKR for them. The morning health board shows every held-back name (twin `quarantine`: WATCH, or FAIL
 when a person must look).
 
 ### 9.8 The IBKR market-data feed for the shadow books (B10)
