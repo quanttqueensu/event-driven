@@ -3153,8 +3153,9 @@ def _at_ibkr_read(deps, book: Book, p: dict, asof: dt.date, closes: dict) -> dic
     Nothing here falls back to the Alpaca account."""
     from quantt.twin import ledger_view
     booked = sw.booked_through(deps.twin_state, asof)
-    bview = sw.book_view(ledger_view(deps.twin_state), book.name)
-    sw.refuse_quarantined(deps.twin_state, book.name, bview)
+    view = ledger_view(deps.twin_state)
+    bview = sw.book_view(view, book.name)
+    sw.refuse_quarantined(deps.twin_state, book.name, view)
     eq = sw.ledger_equity(p["capital_usd"], bview, closes)
     return {"positions": sw.holdings(bview), "equity": eq["equity"], "record": {
         "twin_state": str(deps.twin_state), "ledger_booked_through": booked,

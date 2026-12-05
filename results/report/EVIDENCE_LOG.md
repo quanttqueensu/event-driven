@@ -6820,3 +6820,18 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current (branch `twin-hardening`, local)
 
+### E-2026-12-04-03 · Release check: bdf576c NO-GO; a spin-off's child, which no slug holds, left the parent's book trading on a wrong equity; fixed on the branch
+- kind: release
+- era: ALPACA
+- date: 2026-12-04
+- figures:
+  - release check wf_0fbfc000-21c of bdf576c against release-20261204-1, on a read-only copy of the twin's state taken after the 2026-12-04 verify (ok, booked through 2026-12-04): NO-GO; pytest exit 0; doc audit 0 DRIFT; orient exit 0; the cef preview printed the AT IBKR sizing line and stopped at the laptop's panels (closes 2026-10-15), as the check reported them [S]
+  - the quant-reviewer's probe on the suite's fakes: c4 holds 30 MHD, MHD spins off SPN one for two; the verify quarantined SPN, explained by the action, but bdf576c held only books holding SPN, which none did: c4's P&L was booked as measured and the next send sent c4's NAD buy, sized on equity missing the child's value [S]
+  - the fix: each quarantine entry records the other stocks the explaining actions name (`parties`), and a slug answers for a quarantined name when it holds the name or one of them (`quantt.twin.quarantine.affected`); the verify's P&L, the books' refusal and the send's hold read that one rule; a name no slug answers for holds every book, as before the build [V]
+  - new tests, each failing on bdf576c: the spin-off holds c4 and leaves its P&L unmeasured while cef trades; a name no slug answers for holds every book and leaves every slug unmeasured; the books' refusals name a spin-off's child through its parent's slug; an entry without its parties is malformed; the unexplained-name cap test now strays in the epoch's legacy name, since a name no slug answers for stops every send [V]
+  - full pytest on the branch with the fix: exit 0; doc audit 0 DRIFT [V]
+  - documented, not changed (the execution-engineer's two findings): a quarantine starts and ends only at the verify of a session whose orders went, so a change IBKR shows first at a send refuses every book until a person repairs the ledger, as before the build, and a held name is not released on a day with nothing to send (quantt/twin/quarantine.py, RUNBOOK 9.7) [V]
+- source: `quantt/twin/quarantine.py` @ `bdf576c` (`books_holding`, which this replaces); `quantt/twin/verify.py` @ `bdf576c` (`quarantined_pnl`); `quantt/session/switch.py` @ `bdf576c` (`refuse_quarantined`)
+- supports: §5
+- status: current (branch `twin-hardening`, local)
+

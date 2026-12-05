@@ -261,8 +261,9 @@ def _at_ibkr_ledger(deps: "Deps", state: Path, setting, D: dt.date, F: dt.date) 
     from quantt.twin import ledger_view
     twin = sw.twin_state_dir(deps.env)
     booked = sw.booked_through(twin, D)
-    bview = sw.book_view(ledger_view(twin), "events")
-    sw.refuse_quarantined(twin, "events", bview)   # a quarantined name's count may be wrong at IBKR
+    view = ledger_view(twin)
+    bview = sw.book_view(view, "events")
+    sw.refuse_quarantined(twin, "events", view)    # a quarantined name may leave the ledger's value wrong
     stale = _previous_stale(state, F)
     led = {"version": 1, "session": D.isoformat(), "sleeves": {
         slug: {"shares": dict(r["shares"]), "cash": r["cash"], "stale_sessions": stale.get(slug, 0)}

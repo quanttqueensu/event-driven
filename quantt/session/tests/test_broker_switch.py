@@ -270,15 +270,24 @@ def test_no_decide_while_the_book_holds_a_name_the_twin_has_quarantined(tmp_path
     book's equity would mark it at the new close. Fails on f6c4a01, which decides on it."""
     twin = twin_dir(tmp_path)
     q = twin / "quarantine.json"
-    q.write_text(json.dumps({"symbols": {"AAA": {"since": ASOF.isoformat(), "why": "fixture"}}}))
+    q.write_text(json.dumps({"symbols": {"AAA": {"since": ASOF.isoformat(), "why": "fixture", "parties": []}}}))
     c, deps, state, _, out = switched(tmp_path, twin=twin)
     assert rn.run_session(BOOK, SPEC, deps) == rn.EXIT_FAIL
-    assert "book 'cef' holds a name the twin has quarantined: AAA (since" in text(out), text(out)
+    assert "book 'cef' holds a name the twin has quarantined, or a party" in text(out), text(out)
+    assert f"AAA (since {ASOF.isoformat()}, through cef)" in text(out)
     assert not (state / D.isoformat() / "plan.json").exists()
+    # a spin-off's child, which no slug holds: the parent's book refuses (release check of bdf576c)
+    q.write_text(json.dumps({"symbols": {"SPN": {"since": ASOF.isoformat(), "parties": ["AAA"]}}}))
+    assert rn.run_session(BOOK, SPEC, deps) == rn.EXIT_FAIL
+    assert "SPN (since" in text(out) and "through cef" in text(out)
+    # a name no slug answers for: every book refuses
+    q.write_text(json.dumps({"symbols": {"QQQ": {"since": ASOF.isoformat(), "parties": []}}}))
+    assert rn.run_session(BOOK, SPEC, deps) == rn.EXIT_FAIL
+    assert "which book it belongs to is unknown" in text(out)
     q.write_text("{")                                          # unreadable: refuses, never ignored
     assert rn.run_session(BOOK, SPEC, deps) == rn.EXIT_FAIL
     assert "quarantine file cannot be read" in text(out)
-    q.write_text(json.dumps({"symbols": {"ZZZ": {"since": ASOF.isoformat()}}}))   # c4's name only
+    q.write_text(json.dumps({"symbols": {"ZZZ": {"since": ASOF.isoformat(), "parties": []}}}))   # c4's only
     assert rn.run_session(BOOK, SPEC, deps) == rn.EXIT_PLANNED, text(out)
 
 

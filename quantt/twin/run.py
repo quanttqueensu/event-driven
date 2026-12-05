@@ -651,16 +651,19 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
         # longer shows. Its decide refuses too (quantt.session.switch.refuse_quarantined); holding it
         # here as well keeps a books' clone older than this twin from trading on that equity.
         try:
-            q_books = quarantine.books_holding(led, Q)
+            q_books, q_orphans = quarantine.held_books(led, q_held)
         except quarantine.QuarantineError as e:
             record["refusals"].append({"gate": "quarantine", "detail": str(e)})
             print(f"  REFUSED [quarantine] {e}", file=out)
             return _finish(deps, state, day, record, EXIT_REFUSED, scheduled=not dry)
         for name, syms in q_books.items():
             if reads[name].status == "decided":
-                reads[name] = books.hold(name, f"the book holds the quarantined {', '.join(syms)}: its "
-                                         "equity is not measured while the name is held, so nothing it "
-                                         "sized on that equity is sent (quantt/twin/quarantine.py)")
+                why = (f"the twin has quarantined {', '.join(q_orphans)}, which no slug holds, nor a party of "
+                       "an action that explains it: which book it belongs to is unknown" if q_orphans else
+                       f"the book holds the quarantined {', '.join(syms)}, or a party of the action that "
+                       "explains it")
+                reads[name] = books.hold(name, f"{why}; its equity is not measured while the name is held, "
+                                         "so nothing it sized on that equity is sent (quantt/twin/quarantine.py)")
         record["quarantine_holds"] = q_books
 
         # 6. the orders

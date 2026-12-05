@@ -1940,10 +1940,16 @@ the rest. It does so as expected (PASS, named) when an Alpaca corporate action n
 between the ledger's last session and the day, and as a FAIL for a person when none does (at most
 one such name held at a time; two or more still leave the day unbooked). The send then orders
 nothing in it and leaves it out of the ledger check, and every slug holding it has no measured P&L
-(the book's P&L of record has a gap) while it is held. **Every book holding it stops trading while
-it is held:** the book's decide refuses ("holds a name the twin has quarantined"), because its
-equity would mark the ledger's old share count at the new close, and the twin's send holds that
-book at its holdings as well. The books that do not hold it trade. It is released by itself at a verify where
+(the book's P&L of record has a gap) while it is held. **Every book that answers for it stops
+trading while it is held:** a book answers for it when one of its slugs holds the name, or another
+stock named by the corporate action that explains it (a spin-off's parent, when the quarantined
+name is the new child). Its decide refuses ("holds a name the twin has quarantined"), because its
+equity would value the ledger's old holdings at the new closes, and the twin's send holds that
+book at its holdings as well. A quarantined name that no slug answers for stops every book, as
+before the quarantine. The books that do not answer for it trade. A quarantine starts and ends
+only at the verify of a session whose orders went: a change IBKR shows first at a send (an
+overnight split, say) makes that send refuse for every book until the ledger is repaired, as
+before, and on a day with nothing to send a held name is not released. It is released by itself at a verify where
 IBKR lists it on one row at the ledger's figure; one still held at the next booked session is a
 FAIL every day until a person settles it. If IBKR instead comes to agree with the ledger plus the held-back
 executions (the entry's note says so), those fills stood: book them by hand from the raw read of

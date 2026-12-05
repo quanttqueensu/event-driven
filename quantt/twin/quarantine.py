@@ -9,7 +9,7 @@ orders in 83 other names could not be booked for a day. A quarantine holds back 
 books the rest.
 
 WHAT A QUARANTINED NAME MEANS, at the verify and at the send:
-  * every slug holding it has an UNMEASURED P&L (None) while it is held: the ticker's close is not
+  * every slug that answers for it (below) has an UNMEASURED P&L (None) while it is held: the ticker's close is not
     the holding's value across a corporate action (a 1:2 reverse split marks the ledger's old share
     count at the doubled price; review of the build, 2026-12-03, 1), so the book's P&L of record
     has a gap those days rather than a wrong number;
@@ -19,14 +19,17 @@ WHAT A QUARANTINED NAME MEANS, at the verify and at the send:
     Its slugs keep the holdings they had, and it is left out of the reconcile and the ledger check;
   * the send takes it out of IBKR's positions and the ledger's before `check_against_broker`, and
     sends no order in it, so every other name is compared as strictly as before;
-  * EVERY BOOK HOLDING IT IS HELD, at its decide and at the send (`books_holding`; release check
-    of f6c4a01, 2026-12-04, both reviewers). A book sizes on its equity from the ledger, which
-    values the name at a share count IBKR no longer shows: after a split, a merger ratio or a
-    spin-off every other target of that book would be sized on a wrong equity, every session
-    until a person settles the name. So the book's decide refuses (`quantt.session.switch.
-    refuse_quarantined`) and the send holds the book at its holdings as well, for a books' clone
-    older than this twin. Before the quarantine the whole account stopped; now the books that do
-    not hold the name trade;
+  * EVERY BOOK THAT ANSWERS FOR IT IS HELD, at its decide and at the send (`held_books`; release
+    checks of f6c4a01 and bdf576c, 2026-12-04). A book answers for it when one of its slugs holds
+    the name or another party of the action that explains it (a spin-off's parent: the
+    quarantined name is then the child, which no slug holds); a name no slug answers for holds
+    every book. A book sizes on its equity from the ledger, which values those names at counts
+    and closes that no longer belong together: after a split, a merger ratio or a spin-off every
+    other target of that book would be sized on a wrong equity, every session until a person
+    settles the name. So the book's decide refuses (`quantt.session.switch.refuse_quarantined`)
+    and the send holds the book at its holdings as well, for a books' clone older than this
+    twin. Before the quarantine the whole account stopped; now the books that do not answer for
+    the name trade;
   * the record names it every day.
 
 WHICH NAMES ARE QUARANTINED, and which still stop the account:
@@ -43,6 +46,15 @@ WHICH NAMES ARE QUARANTINED, and which still stop the account:
 
 A quarantine is meant to last one session. One still held at a later booked session is a FAIL every
 day until a person settles it (docs/RUNBOOK.md 9.7), explained or not.
+
+WHERE IT CAN START AND END: only at the verify of a session whose set went (STARTED). The verify of
+a session with nothing sent reads no IBKR position, so it neither starts nor releases one (the
+execution-engineer, release check of bdf576c). Two consequences, both failing closed:
+  * a change IBKR shows first at a SEND, before any verify has seen it (an overnight split, say),
+    makes that send refuse on the ledger check for every book, as before this build, and every
+    send after it, until a person repairs the ledger (docs/RUNBOOK.md 9.7);
+  * on a day with nothing to send (every book that would trade is held, say) a quarantined name is
+    not released, and the books that answer for it stay held.
 
 LIFTING IT. A quarantined name is released at a verify where IBKR lists it on one row at the
 ledger's own figure: IBKR settled the event, as it did with PBT by the next morning, when the
@@ -88,6 +100,9 @@ def load(state: Path) -> dict:
         if not isinstance(e, dict) or not isinstance(e.get("since"), str):
             raise QuarantineError(f"{p}: entry {s!r} has no 'since' date: {e!r}")
         dt.date.fromisoformat(e["since"])
+        if not isinstance(e.get("parties"), list) or not all(isinstance(x, str) for x in e["parties"]):
+            raise QuarantineError(f"{p}: entry {s!r} has no 'parties' list (the other names of the actions "
+                                  f"that explain it; [] for none): {e!r}")
     return q
 
 
@@ -161,7 +176,8 @@ def decide(*, held: dict, disagree: dict, conflicts: dict, pos: dict, totals: di
     for s in sorted((set(disagree) | set(conflicts)) - set(held)):
         why = disagree.get(s) or f"IBKR lists {s} on {len(conflicts[s])} rows"
         ids = naming(s, actions, start, F)
-        entry = {"since": F.isoformat(), "why": why, "explained_by": ids,
+        parties = sorted({x[0] for a in actions if a["id"] in ids for x in a["parties"]} - {s})
+        entry = {"since": F.isoformat(), "why": why, "explained_by": ids, "parties": parties,
                  "ibkr_rows": conflicts.get(s), "ibkr_position": None if s in conflicts else pos.get(s, 0),
                  "ledger_shares": totals.get(s, 0)}
         if not ids:
@@ -213,31 +229,61 @@ def hold_targets(plans: list, before: dict, symbols) -> list:
     return out
 
 
+BOOKS = ("cef", "c4", "events")
 
-def books_holding(led: dict, symbols) -> dict:
-    """{book: [quarantined symbols]} for every book one of whose slugs holds a quantity other than
-    zero of a name in `symbols` in the ledger `led` (module docstring: such a book is held). The
-    account's `legacy` slug belongs to no book: it is flattened by its own plan, in which
-    `hold_targets` already keeps the quarantined name. Per slug, not summed: two events sleeves
-    long and short the same count each carry the name at a wrong count.
 
-    The slug names are `quantt.twin.books.slug_book`'s, spelled here and pinned to it by a test:
-    this module stays free of imports, because the books' reads (quantt/session/switch.py) import
-    it, and the P&L reports that read switch.py may reach no order code
-    (scripts/ops/tests/test_report_no_order_path.py)."""
-    if not symbols:
-        return {}
+def _book_of(slug: str) -> str | None:
+    """`quantt.twin.books.slug_book`'s map, spelled here and pinned to it by a test: this module
+    stays free of imports, because the books' reads (quantt/session/switch.py) import it, and the
+    P&L reports that read switch.py may reach no order code
+    (scripts/ops/tests/test_report_no_order_path.py). None for `legacy`, which belongs to no book."""
+    if slug == "legacy":
+        return None
+    if slug in ("cef", "c4"):
+        return slug
+    if slug.startswith("events/") and len(slug) > len("events/"):
+        return "events"
+    raise QuarantineError(f"ledger slug {slug!r} belongs to no book this twin trades")
+
+
+def affected(sleeves: dict, entries: dict) -> tuple:
+    """({slug: [quarantined names]}, [names no slug answers for]) for the ledger's `sleeves` (the
+    ledger's table, or `quantt.twin.ledger_view`'s: each row has `shares`) and the quarantine
+    `entries` ({name: entry}, from `load`).
+
+    A slug answers for a quarantined name when it holds a quantity other than zero of the name, or
+    of a PARTY of a corporate action that explains it (`entry["parties"]`): in a spin-off the name
+    is the new child, which no slug holds, and the slug holding the parent is the one whose value
+    is wrong (the parent's close drops by the child's value; release check of bdf576c, 2026-12-04,
+    the quant-reviewer's probe). Per slug, not summed: two events sleeves long and short the same
+    count each carry the name at a wrong count. A name no slug answers for (unexplained, or
+    explained by an action whose parties no slug holds) cannot be placed in a book, so every book
+    answers for it (`held_books`)."""
+    by_slug: dict = {}
+    orphans = []
+    for name, e in sorted(entries.items()):
+        syms = {name} | set(e["parties"])
+        hit = [slug for slug, r in sorted(sleeves.items()) if any((r.get("shares") or {}).get(x, 0) for x in syms)]
+        for slug in hit:
+            by_slug.setdefault(slug, []).append(name)
+        if not hit:
+            orphans.append(name)
+    return by_slug, orphans
+
+
+def held_books(led: dict, entries: dict) -> tuple:
+    """({book: [quarantined names]}, orphans): every book one of whose slugs answers for a
+    quarantined name (`affected`), and every book for a name no slug answers for. Such a book is
+    held (module docstring, WHAT A QUARANTINED NAME MEANS). `legacy` answers for its own names and
+    holds no book: it is flattened by its own plan, in which `hold_targets` keeps the name."""
+    if not entries:
+        return {}, []
+    by_slug, orphans = affected(led.get("sleeves") or {}, entries)
     out: dict = {}
-    for slug, sl in sorted((led.get("sleeves") or {}).items()):
-        if slug == "legacy":
-            continue
-        if slug in ("cef", "c4"):
-            b = slug
-        elif slug.startswith("events/") and len(slug) > len("events/"):
-            b = "events"
-        else:
-            raise QuarantineError(f"ledger slug {slug!r} belongs to no book this twin trades")
-        held = {s for s in symbols if (sl.get("shares") or {}).get(s, 0)}
-        if held:
-            out.setdefault(b, set()).update(held)
-    return {b: sorted(v) for b, v in sorted(out.items())}
+    for slug, names in by_slug.items():
+        b = _book_of(slug)
+        if b is not None:
+            out.setdefault(b, set()).update(names)
+    for b in (BOOKS if orphans else ()):
+        out.setdefault(b, set()).update(orphans)
+    return {b: sorted(v) for b, v in sorted(out.items())}, orphans

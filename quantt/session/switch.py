@@ -246,35 +246,44 @@ def sleeve_shares(bview: dict) -> dict:
     return {s[len(EVENTS_PREFIX):]: dict(r["shares"]) for s, r in bview.items()}
 
 
-def refuse_quarantined(twin_state: Path, book: str, bview: dict) -> None:
-    """Raises (SwitchError), naming the names, when one of the book's slugs holds a name the twin
-    has quarantined (`<twin>/quarantine.json`, read through `quantt.twin.quarantine.load`).
+def refuse_quarantined(twin_state: Path, book: str, view: dict) -> None:
+    """Raises (SwitchError), naming the names, when the book answers for a name the twin has
+    quarantined (`<twin>/quarantine.json`, read through `quantt.twin.quarantine.load`): one of its
+    slugs in `view` (the whole `quantt.twin.ledger_view`) holds the name, or another party of the
+    corporate action that explains it, or no slug answers for the name at all
+    (`quantt.twin.quarantine.affected`).
 
-    WHY (release check of f6c4a01, 2026-12-04, both reviewers). The twin books a session around a
-    quarantined name and leaves the name at the share count the ledger had. After a split, a
-    merger ratio or a spin-off that count is not what IBKR holds, and `ledger_equity` would mark
-    it at the new close: every other target of the book sized on that equity, every session
-    until a person settles the name. Before the quarantine the session stayed unbooked and
-    `booked_through` refused for every book; now only the books holding the name refuse, and the
-    twin's send holds them too (quantt/twin/run.py). A quarantine file that cannot be read
-    refuses, as the twin's send does."""
+    WHY (release checks of f6c4a01 and bdf576c, 2026-12-04). The twin books a session around a
+    quarantined name and leaves the ledger as it was in that name. After a split or a merger ratio
+    the ledger's count is not what IBKR holds; after a spin-off the parent's close has dropped by
+    the child's value and the child is in no slug. Either way `ledger_equity` is wrong, and every
+    other target of the book would be sized on it, every session until a person settles the name.
+    Before the quarantine the session stayed unbooked and `booked_through` refused for every
+    book; now only the books that answer for the name refuse, and the twin's send holds them too
+    (quantt/twin/run.py). A quarantine file that cannot be read refuses, as the twin's send does."""
     from quantt.twin import quarantine
     try:
         q = quarantine.load(twin_state)
+        by_slug, orphans = quarantine.affected(view, q)
     except quarantine.QuarantineError as e:
         raise SwitchError(f"the twin's quarantine file cannot be read ({e}): this book is not decided "
                           "until it can") from None
-    held = {}
-    for slug, r in sorted(bview.items()):
-        for s in sorted(q):
-            if r["shares"].get(s, 0):
-                held.setdefault(s, []).append(slug)
-    if held:
-        names = "; ".join(f"{s} (since {q[s]['since']}, held by {', '.join(v)})" for s, v in sorted(held.items()))
-        raise SwitchError(f"book {book!r} holds a name the twin has quarantined: {names}. The ledger "
-                          "values it at a share count IBKR may no longer show, so this book is not "
-                          "sized on it until the name is released or a person settles it "
-                          "(docs/RUNBOOK.md 9.7)")
+    if orphans:
+        raise SwitchError(f"the twin has quarantined {', '.join(orphans)}, which no slug of its ledger holds, "
+                          "nor a party of a corporate action that explains it: which book it belongs to is "
+                          f"unknown, so book {book!r} is not sized on the ledger until the name is released or "
+                          "a person settles it (docs/RUNBOOK.md 9.7)")
+    mine = {}
+    for slug, names in by_slug.items():
+        if is_book_slug(book, slug):
+            for n in names:
+                mine.setdefault(n, []).append(slug)
+    if mine:
+        names = "; ".join(f"{n} (since {q[n]['since']}, through {', '.join(v)})" for n, v in sorted(mine.items()))
+        raise SwitchError(f"book {book!r} holds a name the twin has quarantined, or a party of the corporate "
+                          f"action that explains it: {names}. The ledger values it on counts and closes "
+                          "that no longer belong together, so this book is not sized on it until the name is "
+                          "released or a person settles it (docs/RUNBOOK.md 9.7)")
 
 
 def ledger_equity(capital: float, bview: dict, marks: dict) -> dict:

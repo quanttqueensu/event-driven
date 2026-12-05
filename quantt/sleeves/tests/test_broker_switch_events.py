@@ -91,17 +91,17 @@ def test_plan_refuses_while_a_sleeve_holds_a_name_the_twin_has_quarantined(w):
     Fails on f6c4a01, which plans on the ledger's count."""
     switch_on(w)
     t = twin(w)
-    (t / "quarantine.json").write_text(json.dumps({"symbols": {"AAA": {"since": str(D)}}}))
+    (t / "quarantine.json").write_text(json.dumps({"symbols": {"AAA": {"since": str(D), "parties": []}}}))
     assert do_plan(w) == core.EXIT_REFUSED
-    assert "book 'events' holds a name the twin has quarantined: AAA (since" in w.out.getvalue()
-    assert "held by events/a" in w.out.getvalue()
+    assert "book 'events' holds a name the twin has quarantined, or a party" in w.out.getvalue()
+    assert "AAA (since" in w.out.getvalue() and "through events/a" in w.out.getvalue()
     assert not (w.day / "plan.json").exists() and account_reads(w) == []
 
 
 def test_a_name_only_another_book_holds_does_not_stop_the_events_book(w):
     switch_on(w)
     t = twin(w)
-    (t / "quarantine.json").write_text(json.dumps({"symbols": {"XYZ": {"since": str(D)}}}))   # cef's
+    (t / "quarantine.json").write_text(json.dumps({"symbols": {"XYZ": {"since": str(D), "parties": []}}}))
     assert do_plan(w) == core.EXIT_PLANNED, w.out.getvalue()
 
 

@@ -20,6 +20,8 @@ import datetime as dt
 import io
 import json
 
+import pytest
+
 from quantt.twin import quarantine, run, verify
 from quantt.twin.tests import fakes as F
 from quantt.twin.tests.test_send import S, armed, world_and_books
@@ -377,17 +379,95 @@ def test_a_book_holding_a_quarantined_name_is_held_at_the_send_and_the_others_tr
     assert r["books"]["cef"]["status"] == "decided" and r["books"]["events"]["status"] == "decided"
 
 
-def test_books_holding_names_each_book_by_slug_and_leaves_legacy_out():
-    led = {"sleeves": {"cef": {"shares": {"PDI": 10}}, "c4": {"shares": {"MHD": 0}},
+def test_held_books_follow_the_name_its_parties_and_every_book_for_a_name_no_slug_answers_for():
+    def e(*parties):
+        return {"since": DAY, "parties": list(parties)}
+    led = {"sleeves": {"cef": {"shares": {"PDI": 10}}, "c4": {"shares": {"MHD": 0, "PAR": 3}},
                        "events/a": {"shares": {"PDI": 5}}, "events/b": {"shares": {"PDI": -5}},
                        "legacy": {"shares": {"PBT": -119}}}}
-    assert quarantine.books_holding(led, {"PDI", "MHD", "PBT"}) == {"cef": ["PDI"], "events": ["PDI"]}
-    assert quarantine.books_holding(led, set()) == {}
-    from quantt.twin.books import LEGACY, slug_book       # the same names as the twin's own map
-    assert LEGACY == "legacy" and [slug_book(s) for s in ("cef", "c4", "events/a")] == ["cef", "c4", "events"]
-    import pytest
+    assert quarantine.held_books(led, {"PDI": e(), "PBT": e()}) == ({"cef": ["PDI"], "events": ["PDI"]}, [])
+    assert quarantine.held_books(led, {"SPN": e("PAR")}) == ({"c4": ["SPN"]}, [])   # a spin-off's child
+    assert quarantine.held_books(led, {"MHD": e()}) == ({b: ["MHD"] for b in ("c4", "cef", "events")}, ["MHD"])
+    assert quarantine.held_books(led, {}) == ({}, [])
+    from quantt.twin.books import slug_book                 # the same map as the twin's own
+    assert [quarantine._book_of(s) for s in ("cef", "c4", "events/a", "legacy")] == \
+        [slug_book(s) for s in ("cef", "c4", "events/a")] + [None]
     with pytest.raises(quarantine.QuarantineError, match="belongs to no book"):
-        quarantine.books_holding({"sleeves": {"zzz": {"shares": {"PDI": 1}}}}, {"PDI"})
+        quarantine.held_books({"sleeves": {"zzz": {"shares": {"PDI": 1}}}}, {"PDI": e()})
+
+
+def test_an_entry_without_its_parties_is_malformed(tmp_path):
+    (tmp_path / quarantine.QUARANTINE_FILE).write_text(json.dumps({"symbols": {"MHD": {"since": DAY}}}))
+    with pytest.raises(quarantine.QuarantineError, match="no 'parties' list"):
+        quarantine.load(tmp_path)
+
+
+def spin_off(tmp_path):
+    """c4 holds 30 MHD; on Monday MHD spins off SPN, one for two (the quant-reviewer's probe, release
+    check of bdf576c). IBKR keeps 30 MHD and adds 15 SPN; MHD's close drops by the child's value."""
+    st, w, mk, d, out = sent_filled(tmp_path)
+    assert verify.verify(d) == 0
+    plans_for(st, mk, d, MON, S, 110)
+    assert run.send(d) == run.EXIT_SENT, d.out.getvalue()
+    w.fill_all_at(FILLS, F.et(2026, 11, 30, 15, 59, 50))
+    w.positions["SPN"] = 15
+    mk.prints["MHD"] = 8.0
+    mk.prints["SPN"] = 6.0
+    mk.ca_events = [{"id": "spin1", "type": "spin_off", "date": MON, "date_field": "ex_date", "process_date": MON,
+                     "parties": [("MHD", "source"), ("SPN", "new")]}]
+    mk.now = F.et(2026, 11, 30, 17, 45, 5)
+    d.out = io.StringIO()
+    return st, w, mk, d, out
+
+
+def test_a_spin_offs_child_holds_the_parents_book_and_leaves_its_pnl_unmeasured(tmp_path):
+    """Release check of bdf576c (the quant-reviewer): the quarantined name is the child, which no slug
+    holds, and the parent's book was sized and booked as if nothing had happened. Fails on bdf576c,
+    which measures c4's P&L and sends c4's buy of 10 NAD."""
+    st, w, mk, d, out = spin_off(tmp_path)
+    assert verify.verify(d) == 0, d.out.getvalue()
+    v = vjson(st, MON.isoformat())
+    assert v["quarantine"]["new"]["SPN"]["explained_by"] == ["spin1"]
+    assert v["quarantine"]["new"]["SPN"]["parties"] == ["MHD"]
+    assert v["slug_pnl"]["c4"] is None and v["slug_pnl_unmeasured"] == {"c4": ["SPN"]}
+    assert v["slug_pnl"]["cef"] is not None
+    from quantt.session import switch as sw
+    from quantt.twin import ledger_view
+    with pytest.raises(sw.SwitchError, match=r"book 'c4' holds .*SPN \(since 2026-11-30, through c4\)"):
+        sw.refuse_quarantined(st["twin"], "c4", ledger_view(st["twin"]))
+    sw.refuse_quarantined(st["twin"], "cef", ledger_view(st["twin"]))      # cef answers for nothing
+    tue = dt.date(2026, 12, 1)
+    plans_for(st, mk, d, tue, MON, 120)                  # cef buys 10 PDI
+    F.write_core_plan(st["c4"], "c4", tue, MON, {"MHD": 30, "NAD": 30}, {"MHD": 30, "NAD": 20},
+                      {"MHD": 8.0, "NAD": 12.1})        # c4 would buy 10 NAD
+    n = len(w.placed)
+    assert run.send(d) == run.EXIT_SENT, d.out.getvalue()
+    sent = {(s, o.action, o.totalQuantity) for _, s, o in w.placed[n:]}
+    assert ("PDI", "BUY", 10) in sent and not any(s in ("NAD", "SPN", "MHD") for s, _, _ in sent), sent
+    r = run.latest_send_record(st["twin"] / tue.isoformat())
+    assert r["quarantine_holds"] == {"c4": ["SPN"]} and r["books"]["c4"]["status"] == "hold"
+
+
+def test_a_name_no_slug_answers_for_holds_every_book(tmp_path):
+    """An unexplained name the ledger does not hold (here a buy held back, so no slug holds it) cannot
+    be placed in a book, so no book is sized on the ledger and none trades, as before the build."""
+    st, w, mk, d, out = sent_filled(tmp_path)
+    w.positions["MHD"] += 1                               # one stray share, no corporate action
+    assert verify.verify(d) == 1
+    v = vjson(st)
+    assert v["ledger_applied"] and "MHD" not in ledger_totals(st)
+    assert all(x is None for x in v["slug_pnl"].values()), v["slug_pnl"]
+    from quantt.session import switch as sw
+    from quantt.twin import ledger_view
+    for book in ("cef", "c4", "events"):
+        with pytest.raises(sw.SwitchError, match="which book it belongs to is unknown"):
+            sw.refuse_quarantined(st["twin"], book, ledger_view(st["twin"]))
+    n = len(w.placed)
+    monday(st, mk, d)
+    run.send(d)
+    r = run.latest_send_record(st["twin"] / MON.isoformat())
+    assert {b["status"] for b in r["books"].values()} == {"hold"} and len(w.placed) == n, d.out.getvalue()
+    assert r["quarantine_holds"] == {b: ["MHD"] for b in ("c4", "cef", "events")}
 
 
 def test_an_api_execution_with_the_twins_ref_but_another_order_is_foreign(tmp_path):
@@ -408,10 +488,13 @@ def test_an_api_execution_with_the_twins_ref_but_another_order_is_foreign(tmp_pa
 
 
 def test_the_one_unexplained_name_cap_counts_names_already_held(tmp_path):
-    """Finding 3: one stray name a day must not pile up."""
+    """Finding 3: one stray name a day must not pile up. The first stray share is in the epoch's
+    `legacy` name, which `legacy` answers for, so no book is held and Monday sends (a name no slug
+    answers for holds every book: test_a_name_no_slug_answers_for_holds_every_book)."""
     st, w, mk, d, out = sent_filled(tmp_path)
-    w.positions["MHD"] += 1
+    w.positions["OLD"] = w.positions.get("OLD", 0) + 1
     assert verify.verify(d) == 1 and vjson(st)["ledger_applied"]
+    assert vjson(st)["quarantine"]["unexplained"] == ["OLD"]
     monday(st, mk, d)
     assert run.send(d) == run.EXIT_SENT, d.out.getvalue()
     w.fill_all_at(FILLS, F.et(2026, 11, 30, 15, 59, 50))

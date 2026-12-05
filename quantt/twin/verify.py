@@ -157,13 +157,15 @@ def score_twin(name: str, slugs: list, before: dict, bookings: list, prices: dic
             "refused_shorts": refused}
 
 
-def quarantined_pnl(pnl: dict, led: dict, symbols) -> tuple:
-    """(pnl, {slug: [quarantined symbols it holds]}): a slug holding a quarantined name has no
-    measured P&L (None) while it is held (quantt/twin/quarantine.py, WHAT A QUARANTINED NAME MEANS)."""
-    hit = {slug: sorted(s for s, q in (r.get("shares") or {}).items() if q and s in symbols)
-           for slug, r in led["sleeves"].items()}
-    hit = {k: v for k, v in hit.items() if v}
-    return {k: (None if k in hit else v) for k, v in pnl.items()}, hit
+def quarantined_pnl(pnl: dict, led: dict, entries: dict) -> tuple:
+    """(pnl, {slug: [quarantined names it answers for]}): a slug answering for a quarantined name
+    (it holds the name, or a party of the action that explains it, as a spin-off's parent) has no
+    measured P&L (None) while it is held; a name no slug answers for leaves every slug unmeasured
+    (quantt/twin/quarantine.py, WHAT A QUARANTINED NAME MEANS, `affected`)."""
+    by_slug, orphans = quarantine.affected(led["sleeves"], entries)
+    if orphans:
+        by_slug = {slug: sorted(set(by_slug.get(slug, [])) | set(orphans)) for slug in led["sleeves"]}
+    return {k: (None if k in by_slug else v) for k, v in pnl.items()}, by_slug
 
 
 def slug_pnl(led: dict, marks: dict) -> dict:
@@ -430,7 +432,7 @@ def _verify(deps, date, scheduled: bool = False) -> int:
                                  + "; ".join(r["detail"] for r in send_d.get("refusals") or [])[:600])
         syms = sorted(set(held_syms) | {f.symbol for a in alp.values() for f in a.get("fills", [])})
         prices, _gaps = _prints(deps, day, syms, F)
-        pnl, pnl_q = quarantined_pnl(slug_pnl(before, prices), before, set(quarantine.load(state)))
+        pnl, pnl_q = quarantined_pnl(slug_pnl(before, prices), before, quarantine.load(state))
         prev = _prev_pnl(state, F)
         rows = []
         for n in books.BOOK_NAMES:
@@ -609,7 +611,7 @@ def _verify(deps, date, scheduled: bool = False) -> int:
         return fail_unbooked(f"{e} | the ledger was NOT booked")
 
     scores = {n: score_twin(n, slugs, before, bookings, prices, rejected, orders, fills) for n in books.BOOK_NAMES}
-    pnl, pnl_q = quarantined_pnl(slug_pnl(new, prices), new, Q)
+    pnl, pnl_q = quarantined_pnl(slug_pnl(new, prices), new, {**qd["keep"], **qd["new"]})
     prev = _prev_pnl(state, F)
     nlv = _nlv(state, summ, new, pnl, comm, comm_missing, F, prices=prices)
     rows = []
