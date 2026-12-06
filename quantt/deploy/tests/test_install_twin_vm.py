@@ -424,3 +424,14 @@ def test_the_ibkr_feed_hides_every_runtime_folder_an_installer_can_make():
     missing = sorted(f"/run/{n}" for n in named if f"/run/{n}" not in fixed)
     assert not missing, missing
     assert "/run/quantt" not in fixed
+
+
+def test_the_layout_check_reads_the_books_clones_book_files_with_this_releases_loader():
+    """BOOK FILES ACROSS TWO CLONES (quantt/twin/run.py check_books_clone, 2026-12-04): before a twin
+    release is installed, its own loader reads the book files in the books' clone, as the send will;
+    a refusal stops the install (quantt/deploy/install_vm.py runs the other direction)."""
+    c = code_lines(INSTALL)
+    lay = c[c.index("check_layout() {"):]
+    lay = lay[:lay.index("\n}\n")]
+    assert '(cd "${CODE}" && as_quantt "${PY}" -B -m quantt.twin check-books-clone --clone "${PROD}")' in lay
+    assert 'refuses the book files in the books\' clone ${PROD}' in lay

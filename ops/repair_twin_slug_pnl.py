@@ -73,9 +73,16 @@ def plan_repair(rec: dict, led: dict, prev: dict, fetched: dict, day: str, slug_
     recorded = rec.get("slug_pnl")
     if not isinstance(recorded, dict):
         raise RepairRefused(f"slug_pnl is {recorded!r}")
-    null = sorted(s for s, v in recorded.items() if v is None)
+    # A slug that answers for a quarantined name (quantt/twin/quarantine.py) is None for that, not
+    # for a missing close: its ledger values the name on counts and closes that no longer belong
+    # together, so no close fills it (release check of 95651d2, the quant-reviewer). It stays None.
+    unmeasured = rec.get("slug_pnl_unmeasured") or {}
+    held = sorted(s for s, v in recorded.items() if v is None and s in unmeasured)
+    null = sorted(s for s, v in recorded.items() if v is None and s not in unmeasured)
     if not null:
-        raise RepairRefused("no slug has a null P&L: nothing to repair")
+        raise RepairRefused("no slug has a null P&L from a missing close: nothing to repair"
+                            + (f" ({held} answer for a quarantined name, {unmeasured}, and stay unmeasured)"
+                               if held else ""))
     gaps = dict(rec.get("official_close_gaps") or {})
     closes = dict(rec.get("official_closes") or {})
     added = {s: fetched[s] for s in sorted(gaps) if s in fetched}
@@ -96,7 +103,7 @@ def plan_repair(rec: dict, led: dict, prev: dict, fetched: dict, day: str, slug_
         raise RepairRefused(f"still no official close for {held}, held by {still}: nothing is priced on a guess")
     change = day_change(pnl, prev)
     new = dict(rec)
-    new["slug_pnl"] = {s: (recorded[s] if recorded[s] is not None else pnl[s]) for s in recorded}
+    new["slug_pnl"] = {s: (recorded[s] if recorded[s] is not None or s in held else pnl[s]) for s in recorded}
     old_change = dict(rec.get("slug_day_change") or {})
     new["slug_day_change"] = {**old_change, **{s: change.get(s) for s in null}}
     new["official_closes"] = dict(sorted(prices.items()))

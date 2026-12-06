@@ -3148,10 +3148,14 @@ def _at_ibkr_read(deps, book: Book, p: dict, asof: dt.date, closes: dict) -> dic
     D, before the 22:00 decide), and it is valued at the as-of closes `closes`, the same
     numbers the sleeve and decide read. A ledger not booked through D, a book with no slug in
     it, or a held name with no as-of close raises, naming it: the session FAILs and the next
-    slot retries. Nothing here falls back to the Alpaca account."""
+    slot retries. So does a book holding a name the twin has quarantined
+    (`switch.refuse_quarantined`): the ledger values it at a count IBKR may no longer show.
+    Nothing here falls back to the Alpaca account."""
     from quantt.twin import ledger_view
     booked = sw.booked_through(deps.twin_state, asof)
-    bview = sw.book_view(ledger_view(deps.twin_state), book.name)
+    view = ledger_view(deps.twin_state)
+    bview = sw.book_view(view, book.name)
+    sw.refuse_quarantined(deps.twin_state, book.name, view)
     eq = sw.ledger_equity(p["capital_usd"], bview, closes)
     return {"positions": sw.holdings(bview), "equity": eq["equity"], "record": {
         "twin_state": str(deps.twin_state), "ledger_booked_through": booked,

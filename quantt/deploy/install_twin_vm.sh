@@ -219,7 +219,8 @@ check_layout() {
   done
   [ -x "${PY}" ] || die "${PY} is not an executable interpreter"
   for f in quantt/twin/run.py quantt/broker/ibkr.py quantt/deploy/ibc_config.py quantt/deploy/vm/ibgw_run.sh ops/twin/ibkr_twin.json \
-           quantt/twin/feed.py quantt/broker/ibkr_market.py ops/twin/ibkr_feed.json; do
+           quantt/twin/feed.py quantt/broker/ibkr_market.py ops/twin/ibkr_feed.json \
+           quantt/twin/residues.py ops/twin/residues.json quantt/twin/quarantine.py; do
     [ -f "${CODE}/${f}" ] || die "${CODE}/${f} is missing"
   done
   # The books the twin reads, and the variable naming each one's state directory, from the twin's
@@ -236,6 +237,11 @@ check_layout() {
   done
   (cd "${CODE}" && as_quantt "${PY}" -B -c 'import ib_async, sys; v = ib_async.__version__; sys.exit(0 if v == "2.1.0" else "ib_async is " + v + ", not the pinned 2.1.0")') \
     || die "${PY} cannot import ib_async 2.1.0 (rebuild the venv from ${CODE}/requirements.txt)"
+  # BOOK FILES ACROSS TWO CLONES (quantt/twin/run.py check_books_clone, 2026-12-04): this release's
+  # loader must read the books' clone's book files as its send will. A key it does not know makes
+  # every twin send refuse, and then no book trades.
+  (cd "${CODE}" && as_quantt "${PY}" -B -m quantt.twin check-books-clone --clone "${PROD}") \
+    || die "the twin at ${CODE} refuses the book files in the books' clone ${PROD}; every send would refuse (quantt/twin/run.py check_books_clone)"
   command -v Xvfb >/dev/null 2>&1 || die "Xvfb not installed; the team lead runs quantt/deploy/vm/bootstrap_ibgw.sh first"
   command -v x11vnc >/dev/null 2>&1 || die "x11vnc not installed; run bootstrap_ibgw.sh first"
   command -v xauth >/dev/null 2>&1 || die "xauth not installed (the display's cookie); run bootstrap_ibgw.sh first"

@@ -1,4 +1,5 @@
-"""`python3 -m quantt.twin {probe,epoch,send,approve,verify,compare,cancel-open,feed}` (quantt/twin/__init__.py).
+"""`python3 -m quantt.twin {probe,epoch,send,approve,verify,compare,cancel-open,feed,flex-check,flex-read,check-books-clone}`
+(quantt/twin/__init__.py).
 
 Environment (every one required where the phase reads it; none has a default):
   QUANTT_STATE_DIR                the twin's state directory, named `twin`
@@ -6,6 +7,7 @@ Environment (every one required where the phase reads it; none has a default):
   QUANTT_ENV_FILE, QUANTT_TWIN_ALPACA_DATA_BOOK       Alpaca keys for market data only
   QUANTT_IBKR_HOST / _PORT / _CLIENT_ID / _ACCOUNT    the Gateway and the expected paper account
   QUANTT_IBKR_FEED_DIR            feed only: the feed directory the shadow user reads (quantt/twin/feed.py)
+  QUANTT_IBKR_FLEX_TOKEN / _QUERY_ID   flex-check and flex-read only (quantt/twin/flex.py; never printed)
   DRY_RUN                         transmits only when exactly "0" (rule 4); the feed sends nothing
   QUANTT_TWIN_STAGING             set to anything: nothing can transmit
 """
@@ -67,6 +69,12 @@ def main(argv=None) -> int:
     c.add_argument("--aggregates", action="store_true")
     x = sub.add_parser("cancel-open")
     x.add_argument("--confirm", type=int, default=None, metavar="N")
+    for name in ("flex-check", "flex-read"):
+        f = sub.add_parser(name, help="IBKR's Flex statement for one day (quantt/twin/flex.py); read-only")
+        f.add_argument("--date", type=dt.date.fromisoformat, required=True)
+    cb = sub.add_parser("check-books-clone", help="read the books' clone's book files as the send does "
+                        "(run.check_books_clone); read-only, no network, no state; the twin installer's check")
+    cb.add_argument("--clone", required=True)
     fd = sub.add_parser("feed", help="B10: read-only IBKR bars (and intraday quotes) into the feed directory")
     fd.add_argument("--slot", required=True, choices=("after-close", "evening", "intraday"))
     fd.add_argument("--require-sandbox", action="store_true", help="refuse unless inside its systemd sandbox")
@@ -85,6 +93,25 @@ def main(argv=None) -> int:
             return 20
         from quantt.twin import feed
         return feed.run(fdeps, slot=args.slot, require_sandbox=args.require_sandbox)
+    if args.cmd == "check-books-clone":
+        from pathlib import Path
+        from quantt.twin import run as trun
+        try:
+            got = trun.check_books_clone(Path(args.clone))
+        except Exception as e:           # any refusal: named, exit 1 (the installer dies on it)
+            print(f"FAIL check-books-clone {args.clone}: {type(e).__name__}: {e}")
+            return 1
+        print(f"PASS check-books-clone {args.clone}: {got}")
+        return 0
+    if args.cmd in ("flex-check", "flex-read"):
+        from quantt.session import records as rec
+        from quantt.twin import flex
+        try:
+            fn = flex.check if args.cmd == "flex-check" else flex.read
+            return fn(env, rec.state_dir_from_env(env), args.date, out=sys.stdout)
+        except Exception as e:  # noqa: BLE001 -- named, exit FAIL; the message never holds the token
+            print(f"{args.date} FAIL {args.cmd}: {type(e).__name__}: {e}")
+            return 20
     if args.cmd == "compare":
         from quantt.session import records as rec
         from quantt.twin import compare

@@ -481,6 +481,91 @@ def _whole(v, what: str) -> int:
     return int(x)
 
 
+def _plain(v):
+    """A value from the library as JSON can hold it, unchanged when it already is one (a raw row keeps
+    what IBKR sent; it is judged later, by the parsers below)."""
+    if v is None or isinstance(v, (bool, int, float, str)):
+        return v
+    return str(v)
+
+
+def position_rows(rows: list) -> tuple:
+    """({symbol: signed whole shares}, {symbol: [raw rows]}) from `IBKRClient.raw_positions` rows,
+    zero rows left out. The second holds every symbol IBKR lists on more than one row, apart.
+
+    A position that is not a USD stock, or a fractional one, raises naming the symbol: the twin
+    trades US stocks in whole shares, and a position it cannot describe is one it cannot reconcile
+    (the September account may still hold things; contract step 5). Two rows under one symbol are
+    not added up: on the evening of 2026-12-02 PBT's old contract (+3, a buy that IBKR voided
+    overnight) and its new one (-119) summed to the ledger's figure by coincidence. Which is the
+    book's cannot be told from the rows, so they are handed back apart, for the caller to refuse
+    (`positions_from_raw`) or to hold back by name (quantt/twin/quarantine.py)."""
+    single: dict = {}
+    multi: dict = {}
+    for r in rows:
+        sym = r.get("local_symbol") or r.get("symbol") or ""
+        if r.get("sec_type") != "STK" or r.get("currency") != "USD":
+            raise UnexpectedReply(f"position in {sym!r} is {r.get('sec_type') or '?'} "
+                                  f"{r.get('currency') or '?'}, not a USD stock")
+        q = _whole(r.get("position"), f"position {sym}")
+        if q:
+            multi.setdefault(from_ib_symbol(sym), []).append(r)
+    for s_, rs in list(multi.items()):
+        if len(rs) == 1:
+            single[s_] = _whole(rs[0].get("position"), f"position {s_}")
+            del multi[s_]
+    return dict(sorted(single.items())), dict(sorted(multi.items()))
+
+
+def positions_from_raw(rows: list) -> dict:
+    """{symbol: signed whole shares} from `IBKRClient.raw_positions` rows, zero rows left out;
+    raises on two rows under one symbol (`position_rows`, WHY)."""
+    pos, multi = position_rows(rows)
+    if multi:
+        raise UnexpectedReply(f"two position rows for {sorted(multi)[0]}")
+    return pos
+
+
+def executions_from_raw(rows: list, since: dt.datetime) -> list:
+    """The executions at or after `since` from `IBKRClient.raw_executions` rows, validated.
+
+    IBKR's "day" is not documented as New York's, so every row is filtered by its own time, and a
+    row with no aware time raises rather than being counted on a guess (review of the build, 11).
+    A commission report whose `execId` is '' is the library's default, not a report: its commission
+    is None, never zero (archived ibkr.py, "a defaulted report has execId == ''")."""
+    if not isinstance(since, dt.datetime) or since.tzinfo is None:
+        raise ValueError("since must be an aware datetime (midnight ET of the session)")
+    out = []
+    for r in rows:
+        xid = r.get("exec_id")
+        if not r.get("time_aware"):
+            raise UnexpectedReply(f"execution {xid if xid is not None else '?'} has no aware time; it cannot be "
+                                  "placed on a session")
+        t0 = dt.datetime.fromisoformat(r["time"])
+        if t0 < since:
+            continue
+        side = {"BOT": "buy", "SLD": "sell"}.get(str(r.get("side")))
+        if side is None:
+            raise UnexpectedReply(f"execution {xid}: side {r.get('side')!r} is not BOT|SLD")
+        if r.get("sec_type") != "STK" or r.get("currency") != "USD":
+            raise UnexpectedReply(f"execution {xid} is not a USD stock")
+        qty = _whole(r.get("shares"), f"execution {xid} shares")
+        if qty <= 0:
+            raise UnexpectedReply(f"execution {xid}: shares {r.get('shares')!r} is not positive")
+        price = _num(r.get("price"), f"execution {xid} price")
+        if price <= 0:
+            raise UnexpectedReply(f"execution {xid}: price {r.get('price')!r} is not positive")
+        cr = r.get("commission_report")
+        have_cr = cr is not None and str(cr.get("exec_id", "")) == str(xid)
+        out.append({"exec_id": str(xid), "symbol": from_ib_symbol(r.get("local_symbol") or r.get("symbol")),
+                    "side": side, "qty": qty, "price": price, "time": t0.isoformat(),
+                    "perm_id": r.get("perm_id") or 0, "order_id": r.get("order_id"), "client_id": r.get("client_id"),
+                    "order_ref": r.get("order_ref") or "",
+                    "commission": _num(cr["commission"], "commission") if have_cr else None,
+                    "commission_currency": str(cr.get("currency", "")) if have_cr else None})
+    return out
+
+
 class IBKRClient:
     """One IBKR paper account through one Gateway session. `mode` is "read" or "trade".
 
@@ -731,29 +816,34 @@ class IBKRClient:
         return {"source": f"ibkr_fx_bar:{pair}:MIDPOINT", "pair": pair, "bar_date": d.isoformat(),
                 "value": _num(getattr(newest, "close", None), f"{pair} close")}
 
-    def positions(self) -> dict:
-        """{symbol: signed whole shares} in the expected account, zero rows left out.
+    def raw_positions(self) -> list:
+        """The expected account's position rows AS IBKR GAVE THEM, not validated: one plain dict per
+        row (contract id, symbol, security type, currency, quantity, average cost), no account id.
 
-        A position that is not a USD stock, or a fractional one, raises naming the symbol: the
-        twin trades US stocks in whole shares, and a position it cannot describe is one it cannot
-        reconcile (the September account may still hold things; contract step 5)."""
+        WHY (2026-12-03; team lead, "implement these"). `positions()` validated as it read, so on the
+        evening of 2026-12-02 two rows for PBT (the old contract, conId 10931, and the new one after the
+        trust's reorganization) raised before anything was written, and that session's read was lost:
+        IBKR returns only the current day's executions, and the next morning it no longer listed the
+        old row. The verify now saves these rows first (quantt/twin/verify.py RAW_FILE) and validates
+        them after, from the file, so a refusal never costs the data a repair needs."""
         ib = self._need()
-        out: dict = {}
+        out = []
         for p in ib.positions(self.config.account) or []:
             if getattr(p, "account", self.config.account) != self.config.account:
                 continue
             c = p.contract
-            sym = getattr(c, "localSymbol", "") or getattr(c, "symbol", "")
-            if getattr(c, "secType", "") != "STK" or getattr(c, "currency", "") != "USD":
-                raise UnexpectedReply(f"position in {sym!r} is {getattr(c, 'secType', '?')} "
-                                      f"{getattr(c, 'currency', '?')}, not a USD stock")
-            q = _whole(p.position, f"position {sym}")
-            if q:
-                s = from_ib_symbol(sym)
-                if s in out:
-                    raise UnexpectedReply(f"two position rows for {s}")
-                out[s] = q
-        return dict(sorted(out.items()))
+            out.append({"con_id": _plain(getattr(c, "conId", None)),
+                        "local_symbol": _plain(getattr(c, "localSymbol", None)),
+                        "symbol": _plain(getattr(c, "symbol", None)),
+                        "sec_type": _plain(getattr(c, "secType", None)),
+                        "currency": _plain(getattr(c, "currency", None)),
+                        "position": _plain(p.position), "avg_cost": _plain(getattr(p, "avgCost", None))})
+        return out
+
+    def positions(self) -> dict:
+        """{symbol: signed whole shares} in the expected account, zero rows left out
+        (`positions_from_raw` over `raw_positions`)."""
+        return positions_from_raw(self.raw_positions())
 
     def open_orders(self) -> list:
         """Every order not in a done state, from ANY client id, as plain dicts.
@@ -796,16 +886,11 @@ class IBKRClient:
                         "perm_id": perm, "order_ref": str(getattr(o, "orderRef", "") or "")})
         return out
 
-    def executions_today(self, since: dt.datetime) -> list:
-        """The expected account's executions at or after `since` (aware: the caller passes
-        midnight ET of the session), each with its commission report. `reqExecutions` returns
-        the current day's only [V, October §2.13], so verify runs the same day; IBKR's "day" is
-        not documented as New York's, so every row is also filtered here by its own time, and a
-        row with no time raises rather than being counted on a guess (review of the build, 11).
-
-        A commission report whose `execId` is '' is the library's default, not a report: its
-        commission is None, never zero (archived ibkr.py, "a defaulted report has execId == ''").
-        """
+    def raw_executions(self, since: dt.datetime) -> list:
+        """The expected account's executions at or after `since` AS IBKR GAVE THEM, not validated: one
+        plain dict per execution with its commission report, no account id (`raw_positions`, WHY).
+        `reqExecutions` returns the current day's only [V, October §2.13], so these rows are
+        irreplaceable once the day has passed."""
         if not isinstance(since, dt.datetime) or since.tzinfo is None:
             raise ValueError("since must be an aware datetime (midnight ET of the session)")
         ib = self._need()
@@ -817,35 +902,26 @@ class IBKRClient:
             if getattr(ex, "acctNumber", self.config.account) != self.config.account:
                 continue
             t0 = getattr(f, "time", None) or getattr(ex, "time", None)
-            if not isinstance(t0, dt.datetime) or t0.tzinfo is None:
-                raise UnexpectedReply(f"execution {getattr(ex, 'execId', '?')} has no aware time; it cannot be "
-                                      "placed on a session")
-            if t0 < since:
-                continue
-            side = {"BOT": "buy", "SLD": "sell"}.get(str(ex.side))
-            if side is None:
-                raise UnexpectedReply(f"execution {ex.execId}: side {ex.side!r} is not BOT|SLD")
-            if getattr(c, "secType", "") != "STK" or getattr(c, "currency", "") != "USD":
-                raise UnexpectedReply(f"execution {ex.execId} is not a USD stock")
-            qty = _whole(ex.shares, f"execution {ex.execId} shares")
-            if qty <= 0:
-                raise UnexpectedReply(f"execution {ex.execId}: shares {ex.shares!r} is not positive")
-            price = _num(ex.price, f"execution {ex.execId} price")
-            if price <= 0:
-                raise UnexpectedReply(f"execution {ex.execId}: price {ex.price!r} is not positive")
             cr = getattr(f, "commissionReport", None)
-            have_cr = cr is not None and str(getattr(cr, "execId", "")) == str(ex.execId)
-            t = getattr(f, "time", None) or getattr(ex, "time", None)
-            out.append({"exec_id": str(ex.execId),
-                        "symbol": from_ib_symbol(getattr(c, "localSymbol", "") or c.symbol),
-                        "side": side, "qty": qty, "price": price,
-                        "time": t.isoformat() if isinstance(t, dt.datetime) else None,
-                        "perm_id": getattr(ex, "permId", 0) or 0, "order_id": getattr(ex, "orderId", None),
-                        "client_id": getattr(ex, "clientId", None),
+            out.append({"exec_id": _plain(getattr(ex, "execId", None)), "con_id": _plain(getattr(c, "conId", None)),
+                        "local_symbol": _plain(getattr(c, "localSymbol", None)), "symbol": _plain(getattr(c, "symbol", None)),
+                        "sec_type": _plain(getattr(c, "secType", None)), "currency": _plain(getattr(c, "currency", None)),
+                        "side": _plain(getattr(ex, "side", None)), "shares": _plain(getattr(ex, "shares", None)),
+                        "price": _plain(getattr(ex, "price", None)),
+                        "time": t0.isoformat() if isinstance(t0, dt.datetime) else _plain(t0),
+                        "time_aware": isinstance(t0, dt.datetime) and t0.tzinfo is not None,
+                        "perm_id": _plain(getattr(ex, "permId", 0) or 0), "order_id": _plain(getattr(ex, "orderId", None)),
+                        "client_id": _plain(getattr(ex, "clientId", None)),
                         "order_ref": str(getattr(ex, "orderRef", "") or ""),
-                        "commission": _num(cr.commission, "commission") if have_cr else None,
-                        "commission_currency": str(getattr(cr, "currency", "")) if have_cr else None})
+                        "commission_report": None if cr is None else {
+                            "exec_id": str(getattr(cr, "execId", "")), "commission": _plain(getattr(cr, "commission", None)),
+                            "currency": str(getattr(cr, "currency", ""))}})
         return out
+
+    def executions_today(self, since: dt.datetime) -> list:
+        """The expected account's executions at or after `since` (aware: the caller passes midnight ET
+        of the session), each with its commission report (`executions_from_raw` over `raw_executions`)."""
+        return executions_from_raw(self.raw_executions(since), since)
 
     # ---------------------------------------------------------- contracts
 

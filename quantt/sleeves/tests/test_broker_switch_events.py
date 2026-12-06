@@ -86,6 +86,25 @@ def test_plan_refuses_on_a_twin_ledger_not_booked_through_the_as_of(w):
     assert not (w.day / "plan.json").exists() and account_reads(w) == []
 
 
+def test_plan_refuses_while_a_sleeve_holds_a_name_the_twin_has_quarantined(w):
+    """Release check of f6c4a01 (2026-12-04), as the core's (quantt/session/tests/test_broker_switch.py).
+    Fails on f6c4a01, which plans on the ledger's count."""
+    switch_on(w)
+    t = twin(w)
+    (t / "quarantine.json").write_text(json.dumps({"symbols": {"AAA": {"since": str(D), "parties": []}}}))
+    assert do_plan(w) == core.EXIT_REFUSED
+    assert "book 'events' holds a name the twin has quarantined, or a party" in w.out.getvalue()
+    assert "AAA (since" in w.out.getvalue() and "through events/a" in w.out.getvalue()
+    assert not (w.day / "plan.json").exists() and account_reads(w) == []
+
+
+def test_a_name_only_another_book_holds_does_not_stop_the_events_book(w):
+    switch_on(w)
+    t = twin(w)
+    (t / "quarantine.json").write_text(json.dumps({"symbols": {"XYZ": {"since": str(D), "parties": []}}}))
+    assert do_plan(w) == core.EXIT_PLANNED, w.out.getvalue()
+
+
 def test_the_stale_counts_carry_from_the_previous_plan(w):
     """The events ledger kept each sleeve's sessions without a decision; switched, its verify
     stands down and the twin keeps no count, so the newest earlier plan carries it."""

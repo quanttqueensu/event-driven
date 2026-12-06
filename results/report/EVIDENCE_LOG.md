@@ -6769,3 +6769,86 @@ that adds it does not exist when it is written.
 - source: `dashboard/export.py` @ `e210983`; `dashboard/tests/test_export_ibkr.py` @ `e210983`
 - supports: §5
 - status: current
+
+### E-2026-12-03-03 · Build: the IBKR twin hardened after 2026-12-02 (the raw read saved first, corporate actions read before booking, one name quarantined, replays) and IBKR Flex built as a second source; on branch `twin-hardening`, not installed
+- kind: release
+- era: ALPACA
+- date: 2026-12-03
+- figures:
+  - the team lead's instruction, after the session's account of why the twin keeps failing at IBKR: "Yes implement these" (2026-12-03), on five items: save IBKR's raw read before any check, IBKR Flex statements as a second source, corporate actions read before booking, quarantine of one name that will not reconcile, and replay tests of the incidents already hit [S]
+  - the raw read: `IBKRClient.raw_positions` and `raw_executions` keep IBKR's rows unvalidated, and the verify saves them to `<day>/ibkr_raw.json` (the open orders and account summary to `<day>/ibkr_raw_rest.json`) before the parsers `position_rows` and `executions_from_raw` judge them; a later run books from the file without asking IBKR, which returns the current day's executions only [V]
+  - the quarantine (`quantt/twin/quarantine.py`): a name that does not reconcile, or that IBKR lists on two rows, is held back (its executions kept, not booked; its slugs at their holdings; out of the reconcile and the send's ledger check; no order in it) when an Alpaca corporate action names it between the ledger's last session and the day (PASS, named), or as a FAIL for a person when none does, for at most one such name; two or more unexplained names, a foreign execution, a residue at another quantity or an order still open still leave the day unbooked; released by itself when IBKR lists it on one row at the ledger's figure; while held, every slug holding it has no measured P&L, and one still held at the next booked session is a FAIL [V]
+  - the replay of 2026-12-02 on the fakes (two PBT rows, the old contract's conId 10931, PBT.ESC at -119, Alpaca reorganization e08d3698): PBT held back, every other name booked, released the next session when the old row is gone (the action's dates moved to the fixture's session, effective the day before processing as in the real record; whether Alpaca lists such a row by the evening of its process date is not measured [U], and without it the name is held as unexplained, a FAIL, while the rest books); it fails on 7c8ad6a with "UnexpectedReply: two position rows for PBT", as on the evening of 2026-12-02; the first 11 quarantine and raw-read tests: 10 fail on 7c8ad6a, and the eleventh (two rows under a name not quarantined still refuse the send) passes on both by design [V]
+  - the replay of 2026-11-30 (E-2026-11-30-67: split and partial fills after the close, no commission reports) passes on 7c8ad6a too: it pins behaviour that already worked; the other incidents (2026-11-27 silent first order, 2026-11-30 refusals read as live, 2026-12-01 ARCA and TXSE closes) already had tests that fail on the code they fixed [V]
+  - an independent review of the build (quant-reviewer, read-only, probes on the fakes) found five defects, each fixed with a test before the commit: a held name was marked at its ticker's close (a 1:2 reverse split booked +100% of the position as PASS), so every slug holding a quarantined name now has no measured P&L and a quarantine still held at the next booked session is a FAIL; the order-reference match meant for Flex also matched API executions, so a second set carrying the twin's deterministic refs could be booked (now Flex rows only, and the test keeps it FOREIGN); the one-unexplained-name cap counted one day's names only (now every name held); rows an earlier slot saved were labelled "fresh"; flex-check did not compare the commission, the statement's dates or the query (now all three, and a Flex-booked day's commissions are UNMEASURED until one was compared) [V]
+  - the morning health board's twin `quarantine` line: WATCH while a name is held back, FAIL when no corporate action explains it or its held-back fills stood [V]
+  - IBKR Flex (`quantt/broker/ibkr_flex.py`, `quantt/twin/flex.py`, RUNBOOK §9.9): the request flow, the 1019 retry and the limit of one request a second and ten a minute per token are from IBKR's guides [V]; whether the Flex Web Service answers for a paper account, whether orderReference is filled there, the time zone of `dateTime`, and that `ibExecID` equals the API's execId are not documented [U], so nothing books from Flex until `flex-check` has matched a statement against a day the twin read itself; the token and query are the team lead's to create [S]
+  - folded in from the ops session: the residue note's path (`quantt/twin/residues.py`, data in `ops/twin/residues.json`); the installer's layout check lists residues and quarantine [V]
+  - full pytest on the branch (based on 06d471a): exit 0; doc audit 0 DRIFT; again after the rebase onto main 9d08d53 (2026-12-04, the two conflicts kept both sides): exit 0, 0 DRIFT [V]
+  - not installed: the live system is frozen through 2026-12-04, and this goes in the planned release after it on the team lead's go [S]
+- source: `quantt/twin/verify.py` @ `7c8ad6a` (`_read_ibkr`, the version this replaces); `quantt/broker/ibkr.py` @ `7c8ad6a` (`positions`, `executions_today`, the versions this replaces); `quantt/twin/run.py` @ `7c8ad6a` (`_send`)
+- supports: §5
+- status: current (branch `twin-hardening`, local)
+
+### E-2026-12-04-01 · Build: both installers refuse a release whose book files the IBKR twin's loader cannot read; on branch `twin-hardening`, not installed
+- kind: release
+- era: ALPACA
+- date: 2026-12-04
+- figures:
+  - the hazard, from the ops tab (2026-12-04): the twin reads `ops/sleeves/events_sleeves.json` and the two core book files from the books' clone, the first through `quantt.sleeves.config.load`, which refuses a top-level key it does not know; a books release adding one (the deal screen's `deal_screen`, branch `events-reorg-screen`) while the twin's clone is older would make every twin send refuse, so no book would trade [V]
+  - the twin's own loader at this tree refuses a copy of the released events file with `deal_screen` added ("unknown key(s) ['deal_screen']") and reads the released one (events minimum 25.0, both core books' corporate-action mode `report`) [V]
+  - `install_twin_vm.sh` check_layout runs the new twin's `python3 -m quantt.twin check-books-clone` on the books' clone; the core's `install_vm.py`, before the checkout that moves the shared clone, runs the INSTALLED twin's python and tree (read from its send unit) on the tag's copies of the three files, through `events_min_usd` and `books.ca_mode`, which every twin release since 2026-11-26 has; a refusal refuses the install, naming the key [V]
+  - with no twin send unit loaded the plan is line for line the plan before (the byte-identical installer tests pass unchanged); the refusal test fails with the check disabled (the old installer checks the release out); full pytest on the branch: exit 0; doc audit 0 DRIFT [V]
+  - not installed: the planned release after the freeze, on the team lead's go [S]
+- source: `quantt/deploy/install_vm.py` @ `ee87c81` (`build_plan`, the version this changes); `quantt/twin/run.py` @ `ee87c81` (`events_min_usd`)
+- supports: §5
+- status: current (branch `twin-hardening`, local)
+
+### E-2026-12-04-02 · Release check: f6c4a01 (the IBKR twin hardening, rebased on main 9d08d53) NO-GO; a quarantined name left its books sizing on the ledger's old count; fixed on the branch
+- kind: release
+- era: ALPACA
+- date: 2026-12-04
+- figures:
+  - release check wf_8b9af32e-a12 of f6c4a01 against release-20261204-1 (8 commits): NO-GO; pytest 6146 passed, 2 skipped; doc audit 0 DRIFT; orient exit 0, as the check reported them [S]
+  - both reviewers (quant-reviewer, execution-engineer) found the same defect on the order path, a regression of this build: a quarantined name's session is written `ledger_applied` true, the slugs holding it keep the ledger's count, and `switch.booked_through`, `twin.ledger_view` and both books' ledger reads did not know the quarantine, so a book holding the name was sized on equity that marks the old count at the new close; before the build the day stayed unbooked and every book refused [V]
+  - the fix: every book holding a quarantined name is held. Its decide refuses (`quantt.session.switch.refuse_quarantined`, called by the core's and the events book's ledger reads), and the twin's send holds that book at its holdings (`quantt.twin.quarantine.books_holding`), so a books' clone older than the twin cannot trade on it; the books that do not hold the name trade [V]
+  - four new tests fail on f6c4a01 and pass with the fix: the send holds c4 (holding a reverse-split MHD) and sends cef's PDI buy, not c4's NAD buy; the helper names each book by slug and leaves `legacy` out; the core's and the events book's decides refuse naming the name; an unreadable quarantine file refuses [V]
+  - the review's second finding, two lines of `quantt/twin/verify.py`'s docstring (the Flex path "not built"; "nothing is written" with no quarantine), corrected [V]
+  - the full suite caught a first version of the helper that imported the twin's books module: through switch.py it gave the P&L reports an import path to order code (scripts/ops/tests/test_report_no_order_path.py); the helper spells the slug names itself, pinned to the twin's map by a test, and an unknown slug is a named send refusal; full pytest exit 0, doc audit 0 DRIFT [V]
+  - the preview step refused on the check's set-up, not the code: the run was at 16:52 ET, before the twin's 17:45 verify of 2026-12-04, and the laptop's panels end 2026-10-15; it is to be re-run after the verify on a fresh copy of the twin's state [S]
+- source: `quantt/twin/verify.py` @ `f6c4a01` (the booking this corrects); `quantt/session/switch.py` @ `f6c4a01` (`booked_through`); `quantt/twin/run.py` @ `f6c4a01` (`send`)
+- supports: §5
+- status: current (branch `twin-hardening`, local)
+
+### E-2026-12-04-03 · Release check: bdf576c NO-GO; a spin-off's child, which no slug holds, left the parent's book trading on a wrong equity; fixed on the branch
+- kind: release
+- era: ALPACA
+- date: 2026-12-04
+- figures:
+  - release check wf_0fbfc000-21c of bdf576c against release-20261204-1, on a read-only copy of the twin's state taken after the 2026-12-04 verify (ok, booked through 2026-12-04): NO-GO; pytest exit 0; doc audit 0 DRIFT; orient exit 0; the cef preview printed the AT IBKR sizing line and stopped at the laptop's panels (closes 2026-10-15), as the check reported them [S]
+  - the quant-reviewer's probe on the suite's fakes: c4 holds 30 MHD, MHD spins off SPN one for two; the verify quarantined SPN, explained by the action, but bdf576c held only books holding SPN, which none did: c4's P&L was booked as measured and the next send sent c4's NAD buy, sized on equity missing the child's value [S]
+  - the fix: each quarantine entry records the other stocks the explaining actions name (`parties`), and a slug answers for a quarantined name when it holds the name or one of them (`quantt.twin.quarantine.affected`); the verify's P&L, the books' refusal and the send's hold read that one rule; a name no slug answers for holds every book, as before the build [V]
+  - new tests, each failing on bdf576c: the spin-off holds c4 and leaves its P&L unmeasured while cef trades; a name no slug answers for holds every book and leaves every slug unmeasured; the books' refusals name a spin-off's child through its parent's slug; an entry without its parties is malformed; the unexplained-name cap test now strays in the epoch's legacy name, since a name no slug answers for stops every send [V]
+  - full pytest on the branch with the fix: exit 0; doc audit 0 DRIFT [V]
+  - the team lead, asked whether to release the quarantine with that limit or extend it first (2026-12-05): "Release as is"; the extension (a quarantine started at the verify of a session whose send refused) is a follow-up after the release, ROADMAP 9.11 [V]
+  - documented, not changed (the execution-engineer's two findings): a quarantine starts and ends only at the verify of a session whose orders went, so a change IBKR shows first at a send refuses every book until a person repairs the ledger, as before the build, and a held name is not released on a day with nothing to send (quantt/twin/quarantine.py, RUNBOOK 9.7) [V]
+- source: `quantt/twin/quarantine.py` @ `bdf576c` (`books_holding`, which this replaces); `quantt/twin/verify.py` @ `bdf576c` (`quarantined_pnl`); `quantt/session/switch.py` @ `bdf576c` (`refuse_quarantined`)
+- supports: §5
+- status: current (branch `twin-hardening`, local)
+
+### E-2026-12-05-01 · Release check: 95651d2 NO-GO; a quarantine with held-back executions was released when IBKR came back to the ledger's figure, dropping them unbooked; fixed on the branch
+- kind: release
+- era: ALPACA
+- date: 2026-12-05
+- figures:
+  - release check wf_ce322323-baa of 95651d2 against release-20261204-1: NO-GO on one quant-reviewer finding; pytest exit 0 (6154 passed, 2 skipped); doc audit 0 DRIFT; orient exit 0; the cef preview printed the AT IBKR sizing line and stopped at the laptop's panels (closes 2026-10-15); the execution-engineer GO on its lens, as the check reported them [S]
+  - the finding, reproduced by the check: `quarantine.decide` released a held name whenever IBKR listed it on one row at the ledger's figure, whatever its held-back executions; bought and then folded into a reverse split, they show no change in shares while their cost was paid, so the release lifted the book's hold on equity that never paid for them [S]
+  - the fix: a name is released by itself only when IBKR is back at the ledger's figure and no execution in it was held back; otherwise it stays, with a note, for a person who books or writes off the executions from that day's raw read (`quantt/twin/quarantine.py`, RUNBOOK 9.7); the 2026-12-02 PBT replay now waits for a person, since its buy-back landed on the old contract's row and its cost was paid [V]
+  - in the same pass: `ops/repair_twin_slug_pnl.py` leaves a slug in `slug_pnl_unmeasured` unmeasured (its None is the quarantine's, not a missing close's), and a quarantine entry whose `since` is not a date is a named refusal [V]
+  - new or changed tests, each failing on 95651d2: the PBT next session keeps PBT for a person; `decide` keeps a name with a held-back buy at the ledger's figure and releases one with none; the repair tool keeps a quarantined slug's None; a bad `since` is refused by name [V]
+  - full pytest on the branch with the fix: exit 0; doc audit 0 DRIFT [V]
+  - not changed, reported by the check as not blocking: a held-back fill is scored as unfilled in the fill-rate figures; a target the quarantine sets back is not named in the send record [S]
+- source: `quantt/twin/quarantine.py` @ `95651d2` (`decide`, `load`); `ops/repair_twin_slug_pnl.py` @ `95651d2` (`plan_repair`)
+- supports: §5
+- status: current (branch `twin-hardening`, local)
+

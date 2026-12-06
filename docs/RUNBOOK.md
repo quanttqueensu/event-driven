@@ -1855,6 +1855,15 @@ port 4002 on 127.0.0.1; trusted IPs 127.0.0.1 only; **Master Client ID** = the s
 connection is restored" OFF**; Auto restart 03:00 (IBC sets it); "Never lock". IBC sets the port,
 trading mode, read-only flags, precautions and auto-restart at every start.
 
+**Book files across the two clones (2026-12-04).** The twin reads three book files from the books'
+clone (`quantt/twin/books.py` `BOOKS_CLONE_FILES`), the events one through the events runner's
+loader, which refuses a top-level key it does not know. Both installers check this before they
+switch a clone: `install_twin_vm.sh` runs the new twin's `python3 -m quantt.twin check-books-clone`
+on the books' clone, and the core's `install_vm.py` runs the installed twin's own readers on the
+new tag's copies before its checkout. Either refuses, naming the key. A books release that adds a
+key therefore goes out in two releases: first a twin release whose loader knows the key, then
+the books release that writes it.
+
 ### 9.4 The first session (agent, read-only, then TL)
 
 1. `sudo sh <code>/quantt/deploy/vm/run_twin.sh probe`: logged in, base currency, NLV, counts.
@@ -1917,6 +1926,40 @@ closes with `quantt/sleeves/ledger.py` `apply`, exactly as verify would; check t
 IBKR's positions; write `ledger.json`, `<day>/ledger_before.json` and `<day>/verify.json` with
 `ledger_applied: true`; then delete `UNBOOKED.json`. Never price a crossed share from a bar.
 
+**The raw read (2026-12-03).** The verify saves IBKR's executions and positions as IBKR gave them,
+in `<day>/ibkr_raw.json`, before any check, and the open orders and account summary beside them in
+`<day>/ibkr_raw_rest.json`; `<day>/ibkr_read.json` is written only once those rows pass the parsers.
+A read the parsers refused keeps its rows, and a later verify (a fixed parser, a recorded residue)
+books the day from them without asking IBKR, which never returns a past day's executions. Repair
+from `ibkr_raw.json` when `ibkr_read.json` is absent. If neither exists and the day's executions
+were lost, fetch IBKR's Flex statement for the day (§9.9) and run the verify again.
+
+**A quarantined name (`<state>/twin/quarantine.json`, `quantt/twin/quarantine.py`).** When one
+name will not reconcile, or IBKR lists it on two rows, the verify holds that name back and books
+the rest. It does so as expected (PASS, named) when an Alpaca corporate action names the name
+between the ledger's last session and the day, and as a FAIL for a person when none does (at most
+one such name held at a time; two or more still leave the day unbooked). The send then orders
+nothing in it and leaves it out of the ledger check, and every slug holding it has no measured P&L
+(the book's P&L of record has a gap) while it is held. **Every book that answers for it stops
+trading while it is held:** a book answers for it when one of its slugs holds the name, or another
+stock named by the corporate action that explains it (a spin-off's parent, when the quarantined
+name is the new child). Its decide refuses ("holds a name the twin has quarantined"), because its
+equity would value the ledger's old holdings at the new closes, and the twin's send holds that
+book at its holdings as well. A quarantined name that no slug answers for stops every book, as
+before the quarantine. The books that do not answer for it trade. A quarantine starts and ends
+only at the verify of a session whose orders went: a change IBKR shows first at a send (an
+overnight split, say) makes that send refuse for every book until the ledger is repaired, as
+before, and on a day with nothing to send a held name is not released. It is released by itself only at a verify where
+IBKR lists it on one row at the ledger's figure and no execution in it was held back; one still
+held at the next booked session is a FAIL every day until a person settles it. A name with
+held-back executions always waits for a person, whatever IBKR shows (the entry's note says what it
+shows): if IBKR agrees with the ledger plus the held-back executions, those fills stood; if it
+agrees with the ledger alone, they were undone, or they stood and the corporate action folded them
+into IBKR's count (bought, then reverse-split), and only the account's cash tells which. Book them
+by hand from the raw read of the day the entry names (`raw_read`), as above, or write them off,
+then delete the entry. Never re-read IBKR for them. The morning health board shows every held-back name (twin `quarantine`: WATCH, or FAIL
+when a person must look).
+
 ### 9.8 The IBKR market-data feed for the shadow books (B10)
 
 Design: `docs/RUNNER.md` "The IBKR market-data feed for the shadow books". It sends nothing; the
@@ -1967,6 +2010,29 @@ and whether the 16:20 bar is final (`revision` in the 19:05 manifest).
 
 **Stop it:** `sudo systemctl disable --now quantt-twin-feed-close.timer quantt-twin-feed-evening.timer`.
 Nothing of the twin depends on it.
+
+### 9.9 IBKR Flex statements: the second source for a lost session (TL once, then anyone)
+
+Why, what IBKR documents, and what is still unverified: `quantt/broker/ibkr_flex.py`. Nothing is
+booked from Flex until `flex-check` has matched a statement against a day the twin read itself.
+
+1. **TL, once, in the PAPER account's Client Portal** (Reporting > Statements > Flex Queries):
+   create an Activity Flex Query with the sections **Trades** (level of detail **Execution**, with
+   Order Reference) and **Open Positions** (Summary), and Corporate Actions if offered; period
+   *Last Business Day*; format XML; date format `yyyyMMdd`, time format `HHmmss`, separator `;`.
+   Note its query id. Then enable the Flex Web Service and generate a token, with the longest
+   expiry offered (generating a new one ends the old one). Whether the web service answers for a
+   paper account is not documented [U]: if the portal offers no token, stop here and say so.
+2. **TL**: put `QUANTT_IBKR_FLEX_TOKEN` and `QUANTT_IBKR_FLEX_QUERY_ID` in the twin's environment
+   file on the VM, the way §9.1 holds the other secrets. Never in git, a chat or a log.
+3. **Check (anyone, read-only), on a business day after one the twin verified from its own read**:
+   `python3 -m quantt.twin flex-check --date <that day>`. PASS writes `<state>/twin/flex_verified.json`.
+   FAIL lists the differences (`<state>/twin/flex_checks/<day>.json`): an empty order reference, a
+   time-zone shift, a different execution id or position are each a finding to report, not to work
+   around. Run it again after any change to the query.
+4. **A lost day**: `python3 -m quantt.twin flex-read --date <day>` saves `<day>/ibkr_flex.json` (no
+   account id, no XML), then the verify books it on its next run, its net-liquidation residual
+   UNMEASURED that day. Delete the day's `UNBOOKED.json` first if the last slot had passed (§9.7).
 
 ## Open questions (for the TL)
 

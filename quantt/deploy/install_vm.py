@@ -191,9 +191,11 @@ import os
 import pwd
 import re
 import shlex
+import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -1408,6 +1410,71 @@ def _refuse_if_venv_is_stale(git: "Git", commit: str, tag: str, layout: "Layout"
             f"{deps_command(layout)}")
 
 
+# BOOK FILES ACROSS TWO CLONES (the ops tab, 2026-12-04). The IBKR twin runs from its own clone at its
+# own release, but reads three book files from THIS clone (quantt/twin/books.py BOOKS_CLONE_FILES),
+# through the events runner's loader, which refuses a top-level key it does not know. A release that
+# adds one (the deal screen's `deal_screen`) checked out here while the twin is older makes every
+# twin send refuse, and then no book trades. So before a checkout (the core's install, the one that
+# moves the clone; planned, so before any step runs), the installed twin's own python
+# and tree read the TAG's copies of those files, by the same two readers its send uses (quantt/twin/
+# run.py events_min_usd and books.ca_mode, both in every twin release since 2026-11-26; run.py
+# check_books_clone is the twin installer's form of this check). A refusal refuses the install, naming
+# it. No twin send unit loaded means no twin reads this clone: nothing to check, and the plan is
+# then line for line the plan before this check (the byte-identical tests pin it).
+TWIN_SEND_UNIT = "quantt-twin-send.service"
+TWIN_BOOK_FILES = ("ops/sleeves/events_sleeves.json", "ops/books/cef_discount_book.json",
+                   "ops/books/c4_families_book.json")      # = quantt/twin/books.py BOOKS_CLONE_FILES (pinned)
+TWIN_BOOK_FILES_CHECK = (
+    "import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path; "
+    "from quantt.twin.run import events_min_usd; from quantt.twin.books import ca_mode; "
+    "c = Path(sys.argv[2]); "
+    "print('events minimum', events_min_usd(c), 'cef', ca_mode('cef', c), 'c4', ca_mode('c4', c))")
+
+
+def twin_tree_and_python(run_cmd: Callable) -> tuple | None:
+    """(tree, python) the installed twin's send unit runs, or None when systemd has no such unit."""
+    if _one(systemd_show(run_cmd, TWIN_SEND_UNIT, ["LoadState"]), "LoadState", TWIN_SEND_UNIT) != "loaded":
+        return None
+    props = systemd_show(run_cmd, TWIN_SEND_UNIT, ["WorkingDirectory", "ExecStart"])
+    tree = _one(props, "WorkingDirectory", TWIN_SEND_UNIT)
+    m = re.search(r"argv\[\]=(.*?) ;", _one(props, "ExecStart", TWIN_SEND_UNIT))
+    argv = shlex.split(m.group(1)) if m else []
+    at = [i for i in range(1, len(argv) - 2) if argv[i:i + 3] == ["-B", "-m", "quantt.twin"]]
+    if not tree.startswith("/") or len(at) != 1:
+        raise InstallRefused(f"cannot tell which tree and python {TWIN_SEND_UNIT} runs (WorkingDirectory "
+                             f"{tree!r}, ExecStart {argv!r}), so this release's book files cannot be "
+                             "checked against the IBKR twin's loader")
+    return tree, argv[at[0] - 1]
+
+
+def _refuse_if_twin_refuses_book_files(git: "Git", commit: str, tag: str, run_cmd: Callable,
+                                       as_user: list) -> str | None:
+    """BOOK FILES ACROSS TWO CLONES (above): the note for the plan, None when no twin is
+    installed, or InstallRefused."""
+    found = twin_tree_and_python(run_cmd)
+    if found is None:
+        return None
+    tree, py = found
+    tmp = Path(tempfile.mkdtemp(prefix="quantt-twin-bookcheck-"))
+    try:
+        os.chmod(tmp, 0o755)                     # root's, read-only to the service user
+        for rel in TWIN_BOOK_FILES:
+            dest = tmp / rel
+            dest.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+            dest.write_bytes(git("show", f"{commit}:{rel}", raw=True))
+            os.chmod(dest, 0o644)
+        r = run_cmd([*as_user, py, "-B", "-c", TWIN_BOOK_FILES_CHECK, tree, str(tmp)])
+    finally:
+        shutil.rmtree(tmp)
+    if r.returncode != 0:
+        last = ((r.stderr or "").strip().splitlines() or [(r.stdout or "").strip()])[-1]
+        raise InstallRefused(
+            f"the IBKR twin installed at {tree} refuses {tag}'s book files ({last}). After this checkout "
+            "every twin send would refuse, and no book would trade. Install a twin release whose loader "
+            "reads them first, then this one (two releases; docs/RUNBOOK.md 9.7)")
+    return f"the IBKR twin at {tree} reads {tag}'s book files: {(r.stdout or '').strip()}"
+
+
 def _confirm_key_file(layout: "Layout", uid: int, book: VmBook = CORE_VM) -> None:
     """The key file exists, is a regular 0600 file, and is owned by the service
     user. The check uses stat only: the file is never opened."""
@@ -2103,6 +2170,10 @@ def build_plan(*, tag: str, vault: str, layout: Layout, python: Path, armed: boo
             f"core's code under its units). Install the core at {tag} first, then re-run")
     if head != commit:
         _refuse_if_other_books_live(run_cmd, layout, vb, tag)
+        # Only a checkout changes the book files the twin reads (BOOK FILES ACROSS TWO CLONES).
+        twin_note = _refuse_if_twin_refuses_book_files(git, commit, tag, run_cmd, as_user)
+        if twin_note:
+            notes.append(twin_note)
         def checkout():
             git("checkout", "--quiet", "--detach", commit)
             now = git("rev-parse", "HEAD").strip()

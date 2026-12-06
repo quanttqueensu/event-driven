@@ -264,6 +264,33 @@ def test_no_decide_on_a_ledger_not_booked_through_the_as_of(tmp_path):
     assert rn.run_session(BOOK, SPEC, deps) == rn.EXIT_PLANNED, text(out)
 
 
+def test_no_decide_while_the_book_holds_a_name_the_twin_has_quarantined(tmp_path):
+    """Release check of f6c4a01 (2026-12-04, both reviewers): the twin books a session around a
+    quarantined name and leaves the ledger's count, which after a split IBKR no longer holds, so the
+    book's equity would mark it at the new close. Fails on f6c4a01, which decides on it."""
+    twin = twin_dir(tmp_path)
+    q = twin / "quarantine.json"
+    q.write_text(json.dumps({"symbols": {"AAA": {"since": ASOF.isoformat(), "why": "fixture", "parties": []}}}))
+    c, deps, state, _, out = switched(tmp_path, twin=twin)
+    assert rn.run_session(BOOK, SPEC, deps) == rn.EXIT_FAIL
+    assert "book 'cef' holds a name the twin has quarantined, or a party" in text(out), text(out)
+    assert f"AAA (since {ASOF.isoformat()}, through cef)" in text(out)
+    assert not (state / D.isoformat() / "plan.json").exists()
+    # a spin-off's child, which no slug holds: the parent's book refuses (release check of bdf576c)
+    q.write_text(json.dumps({"symbols": {"SPN": {"since": ASOF.isoformat(), "parties": ["AAA"]}}}))
+    assert rn.run_session(BOOK, SPEC, deps) == rn.EXIT_FAIL
+    assert "SPN (since" in text(out) and "through cef" in text(out)
+    # a name no slug answers for: every book refuses
+    q.write_text(json.dumps({"symbols": {"QQQ": {"since": ASOF.isoformat(), "parties": []}}}))
+    assert rn.run_session(BOOK, SPEC, deps) == rn.EXIT_FAIL
+    assert "which book it belongs to is unknown" in text(out)
+    q.write_text("{")                                          # unreadable: refuses, never ignored
+    assert rn.run_session(BOOK, SPEC, deps) == rn.EXIT_FAIL
+    assert "quarantine file cannot be read" in text(out)
+    q.write_text(json.dumps({"symbols": {"ZZZ": {"since": ASOF.isoformat(), "parties": []}}}))   # c4's only
+    assert rn.run_session(BOOK, SPEC, deps) == rn.EXIT_PLANNED, text(out)
+
+
 def test_no_decide_when_an_earlier_session_that_went_is_not_booked(tmp_path):
     """The D-1 case (independent review, 2026-11-26): the as-of's own record reads booked, and
     the session before it sent a set the twin never booked. The ledger lacks D-1's fills."""

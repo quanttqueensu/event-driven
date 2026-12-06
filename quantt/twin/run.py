@@ -58,7 +58,7 @@ from quantt.session import records as rec
 from quantt.session.run import (EXIT_DRY, EXIT_FAIL, EXIT_IDLE, EXIT_NAMES, EXIT_NOTHING, EXIT_REFUSED,
                                 EXIT_SENT, asof_for)
 from quantt.sleeves import ledger
-from quantt.twin import books, combine, config, guard, residues, status
+from quantt.twin import books, combine, config, guard, quarantine, residues, status
 from quantt.twin.books import LEGACY, TwinRefused
 
 # The send's exit: a run refused only by these is DRY (10), any other refusal REFUSED (11). Unchanged.
@@ -188,6 +188,22 @@ def events_min_usd(books_clone: Path) -> float:
     BOOKS' clone (the file the events book runs with), read by the events runner's own loader."""
     from quantt.sleeves import config as scfg
     return float(scfg.load(Path(books_clone) / "ops" / "sleeves" / "events_sleeves.json").min_order_usd)
+
+
+def check_books_clone(clone: Path) -> dict:
+    """Every book-file setting the send reads from the BOOKS' clone, read by the same readers
+    (`events_min_usd`, `books.ca_mode`); raises as the send would.
+
+    WHY (the ops tab, 2026-12-04): the twin and the books run from two clones at two releases, and
+    the events runner's loader refuses a top-level key it does not know. A books release that adds
+    one (the deal screen's `deal_screen`) while the twin's clone is older makes every twin send
+    refuse, so no book trades at all. Both installers run this before they switch a clone
+    (quantt/deploy/install_twin_vm.sh check_layout; quantt/deploy/install_vm.py
+    `_refuse_if_twin_refuses_book_files`, which runs the same two readers from the installed twin's
+    tree, so it works with twin releases older than this function)."""
+    clone = Path(clone)
+    return {"events_min_order_usd": events_min_usd(clone),
+            "ca_mode": {n: books.ca_mode(n, clone) for n in ("cef", "c4")}}
 
 
 # ------------------------------------------------------------------ the ledger
@@ -554,8 +570,19 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
     try:
         status.update(state, "gateway", {"logged_in": True, "why": f"{mode} connected"}, deps.utcnow().isoformat())
         try:
-            pos = client.positions()
+            # Raw rows, so that two rows under a QUARANTINED name (quantt/twin/quarantine.py) can be
+            # set aside by name; two rows under any other name still refuse, as positions() did.
+            from quantt.broker.ibkr import position_rows
+            q_held = quarantine.load(state)
+            pos, conflicts = position_rows(client.raw_positions())
+            bad = sorted(set(conflicts) - set(q_held))
+            if bad:
+                raise UnexpectedReply(f"two position rows for {bad[0]}")
             summary = client.account_summary()
+        except quarantine.QuarantineError as e:
+            record["refusals"].append({"gate": "quarantine", "detail": str(e)})
+            print(f"  REFUSED [quarantine] {e}", file=out)
+            return _finish(deps, state, day, record, EXIT_REFUSED, scheduled=not dry)
         except IBKRError as e:
             # Review finding 13: a failed read still leaves a send record saying why.
             record["refusals"].append({"gate": "ibkr_read", "detail": f"{type(e).__name__}: {e}"})
@@ -587,6 +614,12 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
             print(f"  REFUSED [residues] {e}", file=out)
             return _finish(deps, state, day, record, EXIT_REFUSED, scheduled=not dry)
         record["residues"] = resid
+        # QUARANTINE (quantt/twin/quarantine.py; team lead 2026-12-03): a quarantined name is out of
+        # IBKR's positions and the ledger's for the check below, and no order is sent in it. Every
+        # other name is compared as strictly as before.
+        Q = set(q_held)
+        pos = {s: q for s, q in pos.items() if s not in Q}
+        record["quarantine"] = {s: {"since": e["since"], "why": e.get("why")} for s, e in sorted(q_held.items())}
         if epoch_simulated:
             led = ledger.empty()
             if pos:
@@ -594,7 +627,7 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
         record.update(positions_n=len(pos), account={k: summary[k] for k in ("base_currency",)},
                       epoch_simulated=epoch_simulated)
         try:
-            ledger.check_against_broker(led, pos)
+            ledger.check_against_broker(quarantine.without(led, Q), pos)
         except ledger.LedgerError as e:
             record["refusals"].append({"gate": "ledger", "detail": str(e)})
 
@@ -613,13 +646,32 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
             if refusal and r.status == "decided":
                 reads[name] = books.hold(name, refusal)
         record["corporate_actions"] = ca
+        # A book holding a quarantined name is held (quantt/twin/quarantine.py, WHAT A QUARANTINED
+        # NAME MEANS; release check of f6c4a01): its equity values the name at a count IBKR no
+        # longer shows. Its decide refuses too (quantt.session.switch.refuse_quarantined); holding it
+        # here as well keeps a books' clone older than this twin from trading on that equity.
+        try:
+            q_books, q_orphans = quarantine.held_books(led, q_held)
+        except quarantine.QuarantineError as e:
+            record["refusals"].append({"gate": "quarantine", "detail": str(e)})
+            print(f"  REFUSED [quarantine] {e}", file=out)
+            return _finish(deps, state, day, record, EXIT_REFUSED, scheduled=not dry)
+        for name, syms in q_books.items():
+            if reads[name].status == "decided":
+                why = (f"the twin has quarantined {', '.join(q_orphans)}, which no slug holds, nor a party of "
+                       "an action that explains it: which book it belongs to is unknown" if q_orphans else
+                       f"the book holds the quarantined {', '.join(syms)}, or a party of the action that "
+                       "explains it")
+                reads[name] = books.hold(name, f"{why}; its equity is not measured while the name is held, "
+                                         "so nothing it sized on that equity is sent (quantt/twin/quarantine.py)")
+        record["quarantine_holds"] = q_books
 
         # 6. the orders
         plans = combine.slug_plans(reads, shares)
         prices, priced_by = _prices(reads)
         tgt_all = combine.combined(plans)
         need_px = sorted(s for s in set(tgt_all) | set(pos)
-                         if tgt_all.get(s, 0) != pos.get(s, 0) and s not in prices)
+                         if s not in Q and tgt_all.get(s, 0) != pos.get(s, 0) and s not in prices)
         if need_px:
             got = deps.market.daily_closes(need_px, asof, deps.utcnow())
             for s, p in got.items():
@@ -627,7 +679,11 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
                 priced_by.setdefault(s, {})["alpaca_daily_bar"] = p
         plans, small = combine.apply_events_minimum(plans, shares, prices, events_min_usd(bclone))
         record["events_below_minimum"] = small
-        orders, tgt = combine.make_orders(plans, pos, F, prices)
+        plans = quarantine.hold_targets(plans, led, Q)
+        # A quarantined name's combined target is the ledger's holding, and IBKR's figure for it is
+        # not used: for the order arithmetic only, it stands at that target, so no order is made.
+        q_tgt = combine.combined(plans)
+        orders, tgt = combine.make_orders(plans, {**pos, **{s: q_tgt.get(s, 0) for s in Q}}, F, prices)
         sha = combine.plan_sha(orders)
         # Review finding 3: every symbol resolved to one US stock BEFORE any gate is judged, on the
         # dry path too (`reqContractDetails` is a read). An unresolved one is a named refusal.

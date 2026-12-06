@@ -51,7 +51,8 @@ further facts come from the twin's per-session verify record, `<twin>/<D>/verify
 format of the twin build's verify (branch ibkr-twin-build, read 2026-11-25): `session_date`,
 `started`, `ledger_applied` (whether that session's fills are in the ledger), `slug_pnl` ({slug:
 cash + shares x official close after booking, or null}) and `bookings` ([{slug, symbol, shares,
-...}]), and `<twin>/<D>/STARTED`'s `written_utc`. A field that is absent or of the wrong type
+...}]), and `<twin>/<D>/STARTED`'s `written_utc`. The names the twin has quarantined are read
+through `quantt.twin.quarantine.load` (`refuse_quarantined`). A field that is absent or of the wrong type
 raises, naming the field and the file: if the twin build changes its format, a switched book
 stops loudly, never sizes from a guess.
 """
@@ -243,6 +244,46 @@ def holdings(bview: dict) -> dict:
 def sleeve_shares(bview: dict) -> dict:
     """{events sleeve slug (no prefix): {symbol: shares}}, for the events runner's own tables."""
     return {s[len(EVENTS_PREFIX):]: dict(r["shares"]) for s, r in bview.items()}
+
+
+def refuse_quarantined(twin_state: Path, book: str, view: dict) -> None:
+    """Raises (SwitchError), naming the names, when the book answers for a name the twin has
+    quarantined (`<twin>/quarantine.json`, read through `quantt.twin.quarantine.load`): one of its
+    slugs in `view` (the whole `quantt.twin.ledger_view`) holds the name, or another party of the
+    corporate action that explains it, or no slug answers for the name at all
+    (`quantt.twin.quarantine.affected`).
+
+    WHY (release checks of f6c4a01 and bdf576c, 2026-12-04). The twin books a session around a
+    quarantined name and leaves the ledger as it was in that name. After a split or a merger ratio
+    the ledger's count is not what IBKR holds; after a spin-off the parent's close has dropped by
+    the child's value and the child is in no slug. Either way `ledger_equity` is wrong, and every
+    other target of the book would be sized on it, every session until a person settles the name.
+    Before the quarantine the session stayed unbooked and `booked_through` refused for every
+    book; now only the books that answer for the name refuse, and the twin's send holds them too
+    (quantt/twin/run.py). A quarantine file that cannot be read refuses, as the twin's send does."""
+    from quantt.twin import quarantine
+    try:
+        q = quarantine.load(twin_state)
+        by_slug, orphans = quarantine.affected(view, q)
+    except quarantine.QuarantineError as e:
+        raise SwitchError(f"the twin's quarantine file cannot be read ({e}): this book is not decided "
+                          "until it can") from None
+    if orphans:
+        raise SwitchError(f"the twin has quarantined {', '.join(orphans)}, which no slug of its ledger holds, "
+                          "nor a party of a corporate action that explains it: which book it belongs to is "
+                          f"unknown, so book {book!r} is not sized on the ledger until the name is released or "
+                          "a person settles it (docs/RUNBOOK.md 9.7)")
+    mine = {}
+    for slug, names in by_slug.items():
+        if is_book_slug(book, slug):
+            for n in names:
+                mine.setdefault(n, []).append(slug)
+    if mine:
+        names = "; ".join(f"{n} (since {q[n]['since']}, through {', '.join(v)})" for n, v in sorted(mine.items()))
+        raise SwitchError(f"book {book!r} holds a name the twin has quarantined, or a party of the corporate "
+                          f"action that explains it: {names}. The ledger values it on counts and closes "
+                          "that no longer belong together, so this book is not sized on it until the name is "
+                          "released or a person settles it (docs/RUNBOOK.md 9.7)")
 
 
 def ledger_equity(capital: float, bview: dict, marks: dict) -> dict:

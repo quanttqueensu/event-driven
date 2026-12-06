@@ -74,3 +74,16 @@ def test_a_bad_fetched_close_refuses():
 def test_the_digest_follows_the_values():
     assert rp.digest(plan()) == rp.digest(plan())
     assert rp.digest(plan()) != rp.digest(plan(fetched={"IWM": 276.0}))
+
+
+def test_a_slug_answering_for_a_quarantined_name_stays_unmeasured():
+    """Release check of 95651d2 (the quant-reviewer): its None is the quarantine's, not a missing
+    close's, so no close fills it. Fails on 95651d2, which prices it."""
+    rec = record(slug_pnl={"cef": None, "events/arca": None, "events/flat": 0.0},
+                 slug_pnl_unmeasured={"cef": ["AAA"]})
+    p = plan(rec=rec)
+    assert p["new"]["slug_pnl"]["cef"] is None and list(p["slugs"]) == ["events/arca"]
+    with pytest.raises(rp.RepairRefused, match="answer for a quarantined name"):
+        plan(rec=record(slug_pnl={"cef": None, "events/arca": 1.0, "events/flat": 0.0},
+                        slug_pnl_unmeasured={"cef": ["AAA"]}, official_close_gaps={}))
+
