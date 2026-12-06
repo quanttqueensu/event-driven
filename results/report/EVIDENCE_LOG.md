@@ -6769,3 +6769,14 @@ that adds it does not exist when it is written.
 - source: `dashboard/export.py` @ `e210983`; `dashboard/tests/test_export_ibkr.py` @ `e210983`
 - supports: §5
 - status: current
+
+### E-2026-12-06-90 · Ruling: a sleeve clustered around dated, recurring events climbs the ladder in reviews, not sessions
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-06
+- figures:
+  - team lead, through a question prompt: "Count reviews": a quarter of full size until 2 clean reviews, half until 4, then full [S]
+  - open: what makes a review clean; whether the −1σ and −2σ tests apply at the full stage; whether a sleeve held from one review to the next counts sessions or reviews [S]
+- source: `docs/SYSTEM.md` @ `9d08d53` (§5, which this commit extends with "Team lead, 2026-12-06 — how an event-clustered sleeve climbs the ladder")
+- supports: §5
+- status: current
