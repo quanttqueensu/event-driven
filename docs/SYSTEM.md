@@ -1283,6 +1283,18 @@ each book's cumulative and high-water mark across the change, from the Alpaca ac
 | "we should restart pnl from ibkr perspective alone": where the record at IBKR starts | **"2 Dec, from zero."** Each book's record counts from zero on a base of its ledger's value at the 2026-12-01 close (its first IBKR row's equity less that day's change, the base the public site has used since 2026-11-30). Alpaca's history to 2026-12-01 is the earlier record, kept and never added. Each book still sizes on its capital plus its ledger P&L since the twin's epoch, so the three side-by-side sessions stay in what it sizes on, not in the record (the "reset equity" option was not taken) |
 | One total for the three books, which share one IBKR account | **"Yes, in our own tools."** orient and the daily page print the three records at IBKR summed, from the same base; the public site stays per book |
 
+### Team lead, 2026-12-06 — how an event-clustered sleeve climbs the ladder
+
+The 2026-11-18 ladder counts sessions on which a sleeve held a position (quarter size under 20, half
+from 20, full from 60). A sleeve that holds positions only around dated, recurring events, such as one
+session at each quarterly index review, would take years to reach 60 such sessions. Asked through a
+question prompt during the team lead's private research on index events (2026-12-05/06).
+
+| question | ruling |
+|---|---|
+| How a sleeve whose positions cluster around dated, recurring events scales | **"Count reviews."** A quarter of its full size until 2 clean reviews, half until 4, then full. |
+| Not asked, and open | What makes a review clean (the proposal: every run of the sleeve for that review on time and fully measured, as for a clean shadow session); whether the session ladder's −1σ and −2σ tests apply at the review ladder's full stage; whether a sleeve formed at one review and held to the next, and so in the market every session, counts sessions or reviews; which sleeves count as event-clustered (named when one is proposed for paper) |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |
@@ -1350,3 +1362,4 @@ each book's cumulative and high-water mark across the change, from the Alpaca ac
 | 2026-12-02 | §5 records the P&L record's restart at IBKR from 2026-12-02, from zero, with a portfolio line in orient and the daily page. | team lead, in the session |
 | 2026-12-03 | §5 records the team lead's rulings of 2026-12-02 and 2026-12-03: Alpaca kept for its data, the twin's feed fixed ahead of the freeze, PBT's reorganization (an untradable leftover held apart, 2026-12-02 booked once by a checked one-off, the send re-armed after it), the release check's preview step waived for release-20261203-1, and the escrow's value labelled unknown. | team lead, in the session |
 | 2026-12-03 | §5 records the team lead's ruling that the public site shows IBKR's record only, the Event Book's strategies rebuilt from the twin, and a screen for shorts into a pending reorganization to build for after the freeze. | team lead, in the session |
+| 2026-12-06 | §5 records the team lead's ruling that a sleeve clustered around dated, recurring events climbs the ladder in reviews (a quarter until 2 clean reviews, half until 4, then full); what makes a review clean is open. | team lead, in the session |
