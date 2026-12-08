@@ -733,8 +733,8 @@ books run byte-identically, and the twin only imports their checks and the ledge
   before the gates, the dry check included; an unresolved one is a named refusal. Alpaca's close
   for the session must equal `config.expected_close` (13:00 the day after Thanksgiving, on 24
   December and on 3 July), or the send refuses.
-- **When** (`quantt/twin/config.py`, from the calendar close): slots close − 30 and − 20 min
-  (15:30, 15:40; 12:30, 12:40 on a 13:00 close, which 2026-11-27 is), refused from close − 15,
+- **When** (`quantt/twin/config.py`, from the calendar close): slots close − 30, − 26 and − 20 min
+  (15:30, 15:34, 15:40; 12:30, 12:34, 12:40 on a 13:00 close, which 2026-11-27 is), refused from close − 15,
   the batch stopped at close − 12; verify at 17:45, the same day (IBKR keeps only today's
   executions).
 - **The gates at the send**: DRY_RUN exactly "0" (rule 4); not staging (`QUANTT_TWIN_STAGING`
@@ -812,8 +812,10 @@ books run byte-identically, and the twin only imports their checks and the ledge
   exceeds one order's longest placement, `ibkr.ACK_BUDGET_S` (61 s). The
   units have `TimeoutStartSec` (a oneshot ignores `RuntimeMaxSec`): send 1080 s
   (`config.SEND_RUN_LIMIT_S`), so from the first slot the kill lands at 12:48 / 15:48, the backstop;
-  verify and probe 600 s. A killed or stopped send never leads to a second set: while it runs, the
-  backup's timer starts nothing (systemd merges it), and a backup that starts refuses on STARTED or
+  verify and probe 600 s. A killed or stopped send never leads to a second set: systemd never runs
+  the send twice at once, and a backup's timer that elapses during a run fires when it ends (on a
+  healthy day the 15:34 firing runs just after the 15:30 batch and idles on DONE, exit 5; corrected
+  2026-12-08: this said systemd merges it and starts nothing), and a backup that starts refuses on STARTED or
   the order log (`config.py` THE SEND'S PLACEMENT DEADLINE). The feed arms
   SIGALRM at its own stop time plus the request timeout plus 30 s, before the next twin window.
 - **A warning is not a rejection (release check, 2026-11-26).** ib_async 2.1.0 marks an order

@@ -5,7 +5,8 @@ session, so a 13:00 early close moves every one with it (2026-11-27, the day aft
 is the first armed session and a 13:00 close):
 
     send slot        close - 30 min     15:30   (12:30 on a 13:00 close)
-    backup slot      close - 20 min     15:40   (12:40)
+    first backup     close - 26 min     15:34   (12:34): room for a whole day's batch
+    last backup      close - 20 min     15:40   (12:40): a longer outage; sends what fits
     refuse from      close - 15 min     15:45   (12:45): five minutes before the MOC cut-off
     stop the batch   close - 12 min     15:48   (12:48): an order not out by then is not sent
     verify           17:45, after the Alpaca books' verifies (17:30, 17:35), any close; retried 18:30,
@@ -30,12 +31,22 @@ CONFIG_PATH = REPO / "ops" / "twin" / "ibkr_twin.json"
 STATE_DIR_NAME = "twin"
 ENV_STAGING = "QUANTT_TWIN_STAGING"
 
-SEND_SLOT_MIN = (30, 20)
+# THE SLOTS, minutes before the close: the send, then its backups, each a timer firing (install_twin_vm.sh).
+# 26 added on 2026-12-08 (team lead, "three slots"). On 2026-12-07 the 15:30 run was refused at once
+# (the Gateway timed out on its startup executions request, 34 s after the timer fired), and the only
+# backup, 15:40, began placing at 15:40:32: at 3.3 s an order (mean, the 108 it placed; 3.0 s median)
+# it reached 15:46:32 with 108 of 112 out, and place_by cut the last 4 (JFR's two legs, BUI, BIT;
+# about $21k) [V: the VM's twin/2026-12-07 orders.jsonl and send_1530.json]. The events book alone
+# sends about 110 orders a day, so a 15:40 start cannot fit a normal day. 15:34 can: 12.5 minutes to
+# place_by. 15:40 stays as the last try, for a Gateway that is down longer than four minutes (a
+# restart and its login); it places what fits before place_by, as it always did.
+SEND_SLOT_MIN = (30, 26, 20)
 REFUSE_FROM_MIN = 15
 STOP_BATCH_MIN = 12
 CANCEL_REFUSE_MIN = 10       # the freeze: NYSE cancels no MOC after it (cancel-open refuses)
 SLOT_SLACK = dt.timedelta(minutes=5)
-assert SEND_SLOT_MIN[0] > SEND_SLOT_MIN[1] > REFUSE_FROM_MIN > STOP_BATCH_MIN > CANCEL_REFUSE_MIN
+assert all(a > b for a, b in zip(SEND_SLOT_MIN, SEND_SLOT_MIN[1:])), "slots must run earliest first"
+assert SEND_SLOT_MIN[-1] > REFUSE_FROM_MIN > STOP_BATCH_MIN > CANCEL_REFUSE_MIN
 
 # The twin's other fixed times, New York, as its timers fire them (install_twin_vm.sh; pinned there by
 # quantt/twin/tests/test_feed.py). The feed (quantt/twin/feed.py) keeps off the Gateway around them.
@@ -63,13 +74,21 @@ TWIN_LOCK_WAIT_S = 90.0
 #               request is bounded by REQUEST_TIMEOUT_S, and one order's placement by ibkr.ACK_BUDGET_S (61 s:
 #               open-order looks every second from 1 s to ACK_WAIT_S, a status watch ending at most
 #               ACK_WAIT_S after placement, and a last look at SECOND_LOOK_S, starting by SECOND_LOOK_S + 1 s).
-# WHY THIS NEVER SENDS TWICE. While the first slot's run is still going, the backup slot's timer starts
-# nothing: a timer that fires on a oneshot that is still activating is merged into its running start job,
-# and "if the unit is already active when the timer elapses, it is not restarted" [S: systemd.timer(5);
-# not tried on the VM]. A backup that does start (the first run ended) refuses on STARTED, which the first
+# WHY THIS NEVER SENDS TWICE. systemd never runs two instances of one unit at once. A timer that elapses
+# while its oneshot is still running starts no second run; it fires once that run has ended, and at once
+# if a calendar time passed meanwhile: systemd 255 (the VM's) schedules the next calendar elapse from the
+# last trigger, so 15:34 is already due when a 15:30 run ends at 15:35 [S: systemd.timer(5), fetched
+# 2026-12-08 by the release check's execution-engineer; systemd's timer_enter_waiting, not re-read].
+# CORRECTED 2026-12-08 (release check wf_5d213bde-49c of d7ca408, both reviewers): this comment said such a
+# firing "is merged into its running start job" and starts nothing; it is held back and runs after.
+# From 2026-12-08 that is the everyday case: a healthy 15:30 batch runs about five minutes (15:30:13 to
+# 15:35:23 on 2026-12-04), so the 15:34 firing runs as soon as it ends and idles on DONE (exit 5, a
+# success to systemd). Any run after a send that wrote STARTED refuses on STARTED, which the first
 # wrote exclusively before its first order and never removes, or on the order log's intent lines and any
-# order resting at IBKR (quantt/twin/guard.py). A first run that ended before STARTED sent nothing.
-# A backup that starts at 12:40 is killed at 12:58; it places nothing after 12:46:30 all the same.
+# order resting at IBKR (quantt/twin/guard.py). A first run that ended before STARTED sent nothing, so the
+# next slot's run (15:34 on 2026-12-07's pattern) is a real retry.
+# A backup that starts at 12:34 is killed at 12:52, one at 12:40 at 12:58; neither places anything after
+# 12:46:30 all the same.
 # 90 s since 2026-11-29 (release check of 2d358c8): it must exceed broker.ibkr.ACK_BUDGET_S (61 s), the
 # longest one order's placement can take, so an order placed just before place_by is settled before
 # the kill. Pinned by quantt/twin/tests/test_hung_gateway.py.
@@ -152,7 +171,7 @@ def close_et(day: dt.date, calendar_close: str) -> dt.datetime:
 
 def times(close: dt.datetime) -> dict:
     m = dt.timedelta(minutes=1)
-    return {"slots": [close - SEND_SLOT_MIN[0] * m, close - SEND_SLOT_MIN[1] * m],
+    return {"slots": [close - s * m for s in SEND_SLOT_MIN],
             "refuse_from": close - REFUSE_FROM_MIN * m, "stop_batch": close - STOP_BATCH_MIN * m,
             "place_by": close - STOP_BATCH_MIN * m - dt.timedelta(seconds=SEND_PLACE_MARGIN_S),
             "freeze": close - CANCEL_REFUSE_MIN * m, "close": close}

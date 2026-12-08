@@ -133,7 +133,7 @@ CONNECT_TIMEOUT_S = 20
 # EVERY BLOCKING REQUEST IS BOUNDED (final review, 2026-11-25, a blocker for arming). ib_async 2.1.0's
 # `IB.RequestTimeout` defaults to 0, "wait indefinitely" [V: the installed library's IB docstring,
 # 2026-11-25]. A half-alive Gateway that never answers `reqAllOpenOrders`, `accountSummary` or
-# `reqExecutions` would then hold the Gateway session lock for ever, and the 12:30 and 12:40 sends
+# `reqExecutions` would then hold the Gateway session lock for ever, and the 12:30, 12:34 and 12:40 sends
 # would each wait their 90 s for it and refuse: a missed session nobody caused. So every client sets
 # `ib.RequestTimeout` to this before it connects; a request still unanswered then raises
 # `RequestTimedOut`, and the client DISCONNECTS at once, which releases the lock. 30 s: a healthy

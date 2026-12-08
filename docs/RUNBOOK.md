@@ -1876,10 +1876,12 @@ the books release that writes it.
    Thursday evening for Friday arms Friday's send and no other day's; a past session or a day
    that does not trade is refused), and sets `DRY_RUN=0` in
    `/etc/systemd/system/quantt-twin-send.service` (release install only) and `daemon-reload`.
-   On 2026-11-27 (13:00 close) the send fires at 12:30, with 12:40 as backup.
+   On 2026-11-27 (13:00 close) the send fires at 12:30, with 12:40 as backup. From release-20261208-1
+   there are two backups, close − 26 and close − 20 (15:34 and 15:40; 12:34 and 12:40):
+   on 2026-12-07 a 15:40-only backup had room for 108 of 112 orders (`quantt/twin/config.py`, THE SLOTS).
 5. 17:45 (retries 18:30, 20:30, 23:00): `quantt-twin-verify`; then `run_twin.sh ... compare`.
    The run that wrote STARTED keeps `<D>/send.json`, written once; every other send run that day
-   (the 12:40 backup, a refusal, a dry run) writes its own `<D>/send_<HHMM>.json`, and verify reads
+   (a backup, a refusal, a dry run) writes its own `<D>/send_<HHMM>.json`, and verify reads
    the STARTED run's record, so a backup can never hide a first send that stopped.
    Every `run_twin.sh` call takes `--tree <clone> --python <venv python>` (and `--staging`).
 
@@ -1910,8 +1912,11 @@ asked for 2FA**: if it did, IBC cannot log in unattended and the stored login do
   (`timeout`: 10 minutes, the feed 100), as every unit is (`TimeoutStartSec`: send 1080 s, so the
   first slot's run is killed at 12:48 on a 13:00 close, 90 s after the batch stops placing at
   12:46:30; verify and probe 600 s). A killed send never leads to a second set: STARTED, written
-  before the first order, refuses the backup, and a backup timer that fires while the first run is
-  still going starts nothing.
+  before the first order, refuses a backup, and a backup timer that fires while the first run is
+  still going runs only when it ends (systemd never runs the send twice at once). From
+  release-20261208-1 the journal therefore shows, on a healthy day, a second send start right after
+  the 15:30 batch, exiting 5 (IDLE on DONE): expected, not a fault. (Corrected 2026-12-08: this said
+  such a timer starts nothing.)
 
 The twin's units set `QUANTT_BOOKS_CLONE=/home/quantt/prod/quantt-alpaca` (the books' clone):
 a halt written there stops the twin too, and a book whose own send is `DRY_RUN=1`, lacks its

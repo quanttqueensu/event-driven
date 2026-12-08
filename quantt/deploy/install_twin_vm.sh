@@ -62,8 +62,9 @@
 # must be refused AND the filter's counter must move.
 #
 # THE TIMES (New York; the runner, not the timer, knows holidays and early closes: quantt/twin/config.py)
-#   send     12:30 12:40 15:30 15:40 Mon-Fri. On a 16:00 close the 12:3x/12:4x runs idle; on a
-#            13:00 close (2026-11-27, the first armed session) the 15:3x/15:4x runs idle.
+#   send     12:30 12:34 12:40 15:30 15:34 15:40 Mon-Fri (config.SEND_SLOT_MIN: the send, a backup with
+#            room for a whole day's batch, and a last try; 2026-12-08). On a 16:00 close the 12:3x/12:4x
+#            runs idle; on a 13:00 close (2026-11-27, the first armed session) the 15:3x/15:4x runs idle.
 #   verify   07:00 17:45 18:30 20:30 23:00 Mon-Fri: 17:45 after the books' 17:30/17:35 verifies, the
 #            evening ones retries, 07:00 the catch-up of a session whose evening slots a reboot missed
 #            (booked from its saved read; re-review 1). Each saves the IBKR read at once (IBKR keeps only today's
@@ -491,8 +492,10 @@ UNIT
 #   send     1080 s (quantt/twin/config.py SEND_RUN_LIMIT_S, pinned by a test): from the first slot,
 #            12:30 (15:30), the kill lands at 12:48 (15:48), 90 s after the batch's own placement
 #            deadline (12:46:30 / 15:46:30) and before the freeze. A KILLED SEND CAN NEVER LEAD TO A SECOND SET:
-#            while the first run is still going the backup's timer starts nothing (merged into the running
-#            start job; systemd.timer(5)); a backup that does start refuses on STARTED, written exclusively
+#            systemd never runs the send twice at once; a backup's timer that elapses while the first run
+#            is still going fires when that run ends (systemd.timer(5); corrected 2026-12-08, it is not
+#            "merged": on a healthy day the 15:34 firing runs just after the 15:30 batch and idles on DONE);
+#            a backup that starts after a send that wrote STARTED refuses on it, written exclusively
 #            before the first order and never removed (rule 2), or on the order log's fsynced intent lines
 #            and any order resting at IBKR (quantt/twin/guard.py). A run that ended before STARTED sent
 #            nothing. The why, in full: config.py THE SEND'S PLACEMENT DEADLINE.
@@ -705,7 +708,8 @@ UNIT
   FEED_HIDDEN="$(feed_hidden)"
   feed_service close after-close "$4"
   feed_service evening evening "$4"
-  timer send "Mon..Fri *-*-* 12:30:00" "Mon..Fri *-*-* 12:40:00" "Mon..Fri *-*-* 15:30:00" "Mon..Fri *-*-* 15:40:00"
+  timer send "Mon..Fri *-*-* 12:30:00" "Mon..Fri *-*-* 12:34:00" "Mon..Fri *-*-* 12:40:00" \
+    "Mon..Fri *-*-* 15:30:00" "Mon..Fri *-*-* 15:34:00" "Mon..Fri *-*-* 15:40:00"
   timer verify "Mon..Fri *-*-* 07:00:00" "Mon..Fri *-*-* 17:45:00" "Mon..Fri *-*-* 18:30:00" "Mon..Fri *-*-* 20:30:00" "Mon..Fri *-*-* 23:00:00"
   timer probe "Mon..Fri *-*-* 09:00:00" "Mon..Fri *-*-* 12:00:00" "Mon..Fri *-*-* 15:15:00" "Sun *-*-* 19:30:00"
   # B10: after the close (13:20 runs on a 13:00 close, 16:20 on a 16:00 close; the runner idles the other),

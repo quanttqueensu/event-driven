@@ -6852,3 +6852,58 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current (branch `twin-hardening`, local)
 
+### E-2026-12-07-01 · Incident: the IBKR twin's 15:30 send was refused when the Gateway did not answer its executions request, and the 15:40 backup placed 108 of 112 orders before its placement deadline
+- kind: incident
+- era: ALPACA
+- date: 2026-12-07
+- figures:
+  - the 15:30 run exited 11 (REFUSED) 34 s after its timer fired, on gate `gateway`: "could not open an API session ... ConnectionError: ['executions request timed out']"; the Gateway was logged in, and nothing else was on it (the 15:15 probe had ended at 15:15:06; neither feed unit was running) [V]
+  - IBC logged no dialog, logout or reconnect between 03:00:51 on 2026-12-07 and 00:15 on 2026-12-08, so why IBKR did not answer within the client's 30 s is not known [V]
+  - the 15:40 backup placed its first order at 15:40:32 and its 108th at 15:46:32, a mean of 3.3 s an order (median 3.0 s, the same pace as 2026-12-02 to 2026-12-04, when the 15:30 run sent 84, 66 and 82 orders in 4 to 5 minutes); `place_by` (15:46:30) cut the last 4: JFR's two legs (a change from 1,116 short to 542 long), a new 234-share BUI short and a 334-share BIT sale, about $21,000 at the plan's prices, in the core and events books [V]
+  - verify booked what went (108 symbols filled, 142 bookings, ledger applied, nothing quarantined) and failed on the stopped send alone; the next session's plans sized from that ledger; the P&L effect of the four missed orders is not measured [V]
+  - the design gap: the only backup, close - 20, leaves about 107 orders' room at that pace, and the events book alone sends about 110 a day; the same cut-off follows any day the first slot fails [V]
+- source: `quantt/twin/config.py` @ `7a3da30` (SEND_SLOT_MIN, times); `quantt/twin/run.py` @ `7a3da30` (the transmit loop's cutoff); the VM's `twin/2026-12-07/orders.jsonl`, `send_1530.json` and the unit journal, read 2026-12-08
+- supports: §5
+- status: current
+
+### E-2026-12-08-01 · Ruling and build: the twin's send gets three slots, close - 30, - 26 and - 20 (15:30, 15:34, 15:40); on branch `twin-backup-slot`, not installed
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-08
+- figures:
+  - the team lead's ruling, 2026-12-08, offered a move of the backup to 15:34 or three slots: "Three slots" [V]
+  - 15:34 leaves 12.5 minutes to `place_by`: room for about 216 orders at the 2026-12-07 pace, twice an ordinary day; 15:40 stays as the last try, for a Gateway that is down longer than four minutes, and places what fits, as before [V]
+  - no new way to send twice: a healthy 15:30 batch runs about five minutes, so the 15:34 firing lands inside it every day and systemd merges it into the running start job [S: systemd.timer(5); not yet observed on the VM]; were it ever not merged, the second run refuses at the Gateway session lock or the transmit lock, and every backup still refuses on STARTED, the order log and any resting order [V]
+  - new test `quantt/twin/tests/test_backup_slot.py`, failing on `7a3da30` (room for 107.7 orders against the 112 due) and passing on the branch; it also pins the installer's send timer to exactly the runner's slots [V]
+  - full pytest on the branch: exit 0; doc audit 0 DRIFT [V]
+  - after the install, check the first session's journal: at 15:34 no second "Starting quantt-twin-send.service" while the 15:30 run is active; not yet seen [U]
+- source: `quantt/twin/config.py` @ `7a3da30` (the slots as they were); `quantt/deploy/install_twin_vm.sh` @ `7a3da30` (the send timer)
+- supports: §5
+- status: current (branch `twin-backup-slot`, local)
+
+### E-2026-12-08-02 · Release check: d7ca408 (the twin's three send slots) GO; tagged release-20261208-1, for the twin's clone only
+- kind: release
+- era: ALPACA
+- date: 2026-12-08
+- figures:
+  - release check wf_5d213bde-49c of d7ca408 against release-20261206-1 (whose tree equals 7a3da30, the merge of PR #150): GO; pytest exit 0 (two skips); doc audit 0 DRIFT, 2 NOTE (both older and unrelated); orient exit 0; the cef preview, with a twin state copy taken at 11:30 New York before the day's send, printed the AT IBKR sizing line and stopped at the laptop's panels (closes 2026-10-15), as before [S]
+  - both reviewers (quant-reviewer, execution-engineer): no sequence of the slots 15:30, 15:34 and 15:40 can send a second set (DONE idles a later run before it connects; STARTED, the order log and any resting order refuse; the clock refuses from 15:45; place_by stays 15:46:30); `test_backup_slot.py` fails on 7a3da30 and passes at d7ca408, re-run by the execution-engineer on an extracted old tree; the books' clone imports no changed module, so only the twin's clone moves [S]
+  - one finding, both reviewers, text only: the comments said a backup firing during a running send is merged and starts nothing; systemd holds it back and runs it when the send ends (E-2026-12-08-03) [S]
+  - the tag release-20261208-1 is on d7ca408 itself; the text correction follows it on the branch and is not in the tag [V]
+- source: `quantt/twin/config.py` @ `d7ca408`; `quantt/deploy/install_twin_vm.sh` @ `d7ca408`
+- supports: §5
+- status: current (tag local until pushed; not installed)
+
+### E-2026-12-08-03 · Correction: a send timer that fires during a running send is held back and runs when the send ends; it is not merged (corrects E-2026-12-08-01 and the comments since 2026-11-25)
+- kind: correction
+- era: ALPACA
+- date: 2026-12-08
+- figures:
+  - supersedes E-2026-12-08-01's "systemd merges it into the running start job" and its post-install check ("no second Starting while the 15:30 run is active"); the same claim stood in `quantt/twin/config.py`, `install_twin_vm.sh`, RUNNER.md and RUNBOOK.md since the twin's final review of 2026-11-25 [V]
+  - what systemd does: one unit never runs twice at once; a timer that elapses during the run fires when the run ends, at once if a calendar time passed meanwhile, as the next calendar elapse is counted from the last trigger [S: systemd.timer(5) fetched by the release check's execution-engineer, 2026-12-08]; the VM runs systemd 255 (255.4-1ubuntu8.18), read 2026-12-08 [V]
+  - effect on orders: none; the late run idles on DONE (exit 5), or refuses on STARTED or on the clock from 15:45 [S]
+  - the check after the install becomes: on a healthy day the send unit's journal shows the 15:30 run and then a second start as it ends, exiting 5; on a day the 15:30 run is refused before STARTED, the 15:34 run sends [V]
+- source: `quantt/twin/config.py` @ `d7ca408` (the text corrected); `docs/RUNBOOK.md` @ `d7ca408`
+- supports: §5
+- status: current
+
