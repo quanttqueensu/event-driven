@@ -492,9 +492,10 @@ UNIT
 #   send     1080 s (quantt/twin/config.py SEND_RUN_LIMIT_S, pinned by a test): from the first slot,
 #            12:30 (15:30), the kill lands at 12:48 (15:48), 90 s after the batch's own placement
 #            deadline (12:46:30 / 15:46:30) and before the freeze. A KILLED SEND CAN NEVER LEAD TO A SECOND SET:
-#            while the first run is still going a backup's timer starts nothing (merged into the running
-#            start job; systemd.timer(5); the 15:34 firing lands inside a healthy 15:30 batch every day);
-#            a backup that does start refuses on STARTED, written exclusively
+#            systemd never runs the send twice at once; a backup's timer that elapses while the first run
+#            is still going fires when that run ends (systemd.timer(5); corrected 2026-12-08, it is not
+#            "merged": on a healthy day the 15:34 firing runs just after the 15:30 batch and idles on DONE);
+#            a backup that starts after a send that wrote STARTED refuses on it, written exclusively
 #            before the first order and never removed (rule 2), or on the order log's fsynced intent lines
 #            and any order resting at IBKR (quantt/twin/guard.py). A run that ended before STARTED sent
 #            nothing. The why, in full: config.py THE SEND'S PLACEMENT DEADLINE.

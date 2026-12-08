@@ -812,9 +812,10 @@ books run byte-identically, and the twin only imports their checks and the ledge
   exceeds one order's longest placement, `ibkr.ACK_BUDGET_S` (61 s). The
   units have `TimeoutStartSec` (a oneshot ignores `RuntimeMaxSec`): send 1080 s
   (`config.SEND_RUN_LIMIT_S`), so from the first slot the kill lands at 12:48 / 15:48, the backstop;
-  verify and probe 600 s. A killed or stopped send never leads to a second set: while it runs, a
-  backup's timer starts nothing (systemd merges it; the 15:34 firing lands inside a healthy 15:30
-  batch every day), and a backup that starts refuses on STARTED or
+  verify and probe 600 s. A killed or stopped send never leads to a second set: systemd never runs
+  the send twice at once, and a backup's timer that elapses during a run fires when it ends (on a
+  healthy day the 15:34 firing runs just after the 15:30 batch and idles on DONE, exit 5; corrected
+  2026-12-08: this said systemd merges it and starts nothing), and a backup that starts refuses on STARTED or
   the order log (`config.py` THE SEND'S PLACEMENT DEADLINE). The feed arms
   SIGALRM at its own stop time plus the request timeout plus 30 s, before the next twin window.
 - **A warning is not a rejection (release check, 2026-11-26).** ib_async 2.1.0 marks an order

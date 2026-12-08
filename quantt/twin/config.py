@@ -74,16 +74,19 @@ TWIN_LOCK_WAIT_S = 90.0
 #               request is bounded by REQUEST_TIMEOUT_S, and one order's placement by ibkr.ACK_BUDGET_S (61 s:
 #               open-order looks every second from 1 s to ACK_WAIT_S, a status watch ending at most
 #               ACK_WAIT_S after placement, and a last look at SECOND_LOOK_S, starting by SECOND_LOOK_S + 1 s).
-# WHY THIS NEVER SENDS TWICE. While an earlier slot's run is still going, a backup slot's timer starts
-# nothing: a timer that fires on a oneshot that is still activating is merged into its running start job,
-# and "if the unit is already active when the timer elapses, it is not restarted" [S: systemd.timer(5);
-# not tried on the VM]. From 2026-12-08 that is the everyday case, not the rare one: a healthy 15:30 batch
-# runs about five minutes (15:30:13 to 15:35:23 on 2026-12-04), so the 15:34 firing lands inside it. Were
-# the merge ever not to happen, the second run would wait for the Gateway session lock and refuse
-# (GatewayBusy), or refuse at the transmit lock (guard.transmit_lock): a failed unit to explain, never a
-# second set. A backup that does start (the first run ended) refuses on STARTED, which the first
+# WHY THIS NEVER SENDS TWICE. systemd never runs two instances of one unit at once. A timer that elapses
+# while its oneshot is still running starts no second run; it fires once that run has ended, and at once
+# if a calendar time passed meanwhile: systemd 255 (the VM's) schedules the next calendar elapse from the
+# last trigger, so 15:34 is already due when a 15:30 run ends at 15:35 [S: systemd.timer(5), fetched
+# 2026-12-08 by the release check's execution-engineer; systemd's timer_enter_waiting, not re-read].
+# CORRECTED 2026-12-08 (release check wf_5d213bde-49c of d7ca408, both reviewers): this comment said such a
+# firing "is merged into its running start job" and starts nothing; it is held back and runs after.
+# From 2026-12-08 that is the everyday case: a healthy 15:30 batch runs about five minutes (15:30:13 to
+# 15:35:23 on 2026-12-04), so the 15:34 firing runs as soon as it ends and idles on DONE (exit 5, a
+# success to systemd). Any run after a send that wrote STARTED refuses on STARTED, which the first
 # wrote exclusively before its first order and never removes, or on the order log's intent lines and any
-# order resting at IBKR (quantt/twin/guard.py). A first run that ended before STARTED sent nothing.
+# order resting at IBKR (quantt/twin/guard.py). A first run that ended before STARTED sent nothing, so the
+# next slot's run (15:34 on 2026-12-07's pattern) is a real retry.
 # A backup that starts at 12:34 is killed at 12:52, one at 12:40 at 12:58; neither places anything after
 # 12:46:30 all the same.
 # 90 s since 2026-11-29 (release check of 2d358c8): it must exceed broker.ibkr.ACK_BUDGET_S (61 s), the

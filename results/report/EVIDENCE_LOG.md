@@ -6881,3 +6881,29 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current (branch `twin-backup-slot`, local)
 
+### E-2026-12-08-02 · Release check: d7ca408 (the twin's three send slots) GO; tagged release-20261208-1, for the twin's clone only
+- kind: release
+- era: ALPACA
+- date: 2026-12-08
+- figures:
+  - release check wf_5d213bde-49c of d7ca408 against release-20261206-1 (whose tree equals 7a3da30, the merge of PR #150): GO; pytest exit 0 (two skips); doc audit 0 DRIFT, 2 NOTE (both older and unrelated); orient exit 0; the cef preview, with a twin state copy taken at 11:30 New York before the day's send, printed the AT IBKR sizing line and stopped at the laptop's panels (closes 2026-10-15), as before [S]
+  - both reviewers (quant-reviewer, execution-engineer): no sequence of the slots 15:30, 15:34 and 15:40 can send a second set (DONE idles a later run before it connects; STARTED, the order log and any resting order refuse; the clock refuses from 15:45; place_by stays 15:46:30); `test_backup_slot.py` fails on 7a3da30 and passes at d7ca408, re-run by the execution-engineer on an extracted old tree; the books' clone imports no changed module, so only the twin's clone moves [S]
+  - one finding, both reviewers, text only: the comments said a backup firing during a running send is merged and starts nothing; systemd holds it back and runs it when the send ends (E-2026-12-08-03) [S]
+  - the tag release-20261208-1 is on d7ca408 itself; the text correction follows it on the branch and is not in the tag [V]
+- source: `quantt/twin/config.py` @ `d7ca408`; `quantt/deploy/install_twin_vm.sh` @ `d7ca408`
+- supports: §5
+- status: current (tag local until pushed; not installed)
+
+### E-2026-12-08-03 · Correction: a send timer that fires during a running send is held back and runs when the send ends; it is not merged (corrects E-2026-12-08-01 and the comments since 2026-11-25)
+- kind: correction
+- era: ALPACA
+- date: 2026-12-08
+- figures:
+  - supersedes E-2026-12-08-01's "systemd merges it into the running start job" and its post-install check ("no second Starting while the 15:30 run is active"); the same claim stood in `quantt/twin/config.py`, `install_twin_vm.sh`, RUNNER.md and RUNBOOK.md since the twin's final review of 2026-11-25 [V]
+  - what systemd does: one unit never runs twice at once; a timer that elapses during the run fires when the run ends, at once if a calendar time passed meanwhile, as the next calendar elapse is counted from the last trigger [S: systemd.timer(5) fetched by the release check's execution-engineer, 2026-12-08]; the VM runs systemd 255 (255.4-1ubuntu8.18), read 2026-12-08 [V]
+  - effect on orders: none; the late run idles on DONE (exit 5), or refuses on STARTED or on the clock from 15:45 [S]
+  - the check after the install becomes: on a healthy day the send unit's journal shows the 15:30 run and then a second start as it ends, exiting 5; on a day the 15:30 run is refused before STARTED, the 15:34 run sends [V]
+- source: `quantt/twin/config.py` @ `d7ca408` (the text corrected); `docs/RUNBOOK.md` @ `d7ca408`
+- supports: §5
+- status: current
+

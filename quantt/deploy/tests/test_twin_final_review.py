@@ -38,7 +38,8 @@ def test_every_twin_job_is_time_bounded_and_the_send_is_killed_just_after_its_ow
     lead = config.SEND_SLOT_MIN[0] * 60                    # the first slot, in seconds before the close
     place_by = config.STOP_BATCH_MIN * 60 + config.SEND_PLACE_MARGIN_S
     assert lead - place_by < send < lead - config.CANCEL_REFUSE_MIN * 60     # after place_by, before the freeze
-    assert "merged into the running" in t                                    # why the backup never doubles
+    assert "systemd never runs the send twice at once" in t                  # why the backup never doubles
+    assert "merged into the running" not in t        # corrected 2026-12-08: a late firing runs after, not merged
     assert read <= 600
     body = t[t.index("job_service() {"):t.index("timer() {")]
     assert "TimeoutStartSec=${limit}" in body
