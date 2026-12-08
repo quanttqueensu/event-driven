@@ -1,7 +1,7 @@
 """The twin's VM scripts, read as text and syntax-checked: never run here (they need root and a VM).
 
 What is pinned: the download pins, DRY_RUN=1 in every twin job unit, staging's forced environment,
-the timers (the 12:30/12:40 early-close slots among them), the Gateway's memory limits, VNC on
+the timers (the 12:30/12:34/12:40 early-close slots among them), the Gateway's memory limits, VNC on
 loopback only and on demand, credentials never on a command line, and the generated IBC config's
 keys and tmpfs-only write (quantt/deploy/ibc_config.py)."""
 from __future__ import annotations
@@ -59,14 +59,14 @@ def test_every_twin_job_unit_is_dry_and_staging_is_forced():
 
 def test_the_timers_carry_the_slots_of_both_closes_and_the_verify():
     t = INSTALL.read_text()
-    for hm in ("12:30", "12:40", "15:30", "15:40"):
+    for hm in ("12:30", "12:34", "12:40", "15:30", "15:34", "15:40"):
         assert f'"Mon..Fri *-*-* {hm}:00"' in t
     for hm in ("17:45", "18:30", "20:30", "23:00"):                   # review finding 1: retry slots
         assert f'"Mon..Fri *-*-* {hm}:00"' in t
     from quantt.twin import verify
     assert verify.LAST_SLOT.strftime("%H:%M") == "23:00"
     from quantt.twin import config
-    assert config.SEND_SLOT_MIN == (30, 20)                  # 16:00 - 30/20 and 13:00 - 30/20
+    assert config.SEND_SLOT_MIN == (30, 26, 20)              # 16:00 - 30/26/20 and 13:00 - 30/26/20
 
 
 def test_the_gateway_is_bounded_in_memory_and_killed_first():

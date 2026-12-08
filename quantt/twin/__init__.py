@@ -3,7 +3,7 @@ paper account, and booked to a per-strategy ledger. PAPER ONLY.
 
     python3 -m quantt.twin probe                     read the account (read-only)
     python3 -m quantt.twin epoch                     once: seed the ledger from the account
-    python3 -m quantt.twin send [--approve SHA]      the 15:30 / 15:40 send (12:30 / 12:40 early)
+    python3 -m quantt.twin send [--approve SHA]      the 15:30 send, backups 15:34 / 15:40 (12:3x early)
     python3 -m quantt.twin send --dry [--session D]  the whole send, nothing transmitted, any day
     python3 -m quantt.twin verify                    17:45: book the executions, score them
     python3 -m quantt.twin compare [--aggregates]    the side-by-side table so far

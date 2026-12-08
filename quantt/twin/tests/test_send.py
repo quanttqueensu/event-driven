@@ -1,6 +1,6 @@
 """The twin's send, end to end on fakes, on the first armed session's calendar: Friday 2026-11-27,
-a 13:00 early close (Thursday 2026-11-26 is Thanksgiving). Slots 12:30 and 12:40; refused from
-12:45; the 15:30 / 15:40 fires that day are after the close and idle."""
+a 13:00 early close (Thursday 2026-11-26 is Thanksgiving). Slots 12:30, 12:34 and 12:40; refused from
+12:45; the 15:30 / 15:34 / 15:40 fires that day are after the close and idle."""
 from __future__ import annotations
 
 import datetime as dt
@@ -44,20 +44,21 @@ def test_the_2026_11_27_calendar_gives_the_early_close_times():
     row, asof = run.session_for(mk, S)
     assert row["close"] == "13:00" and asof == A          # Thursday 26 Nov (Thanksgiving) is skipped
     t = config.times(config.close_et(S, row["close"]))
-    assert [f"{x:%H:%M}" for x in t["slots"]] == ["12:30", "12:40"]
+    assert [f"{x:%H:%M}" for x in t["slots"]] == ["12:30", "12:34", "12:40"]
     assert f"{t['refuse_from']:%H:%M}" == "12:45" and f"{t['stop_batch']:%H:%M}" == "12:48"
     assert run.session_for(mk, dt.date(2026, 11, 26)) == (None, None)
 
 
-@pytest.mark.parametrize("hm,want", [((12, 24), "early"), ((12, 30), "slot"), ((12, 40), "slot"), ((12, 44), "slot"),
+@pytest.mark.parametrize("hm,want", [((12, 24), "early"), ((12, 30), "slot"), ((12, 34), "slot"), ((12, 40), "slot"), ((12, 44), "slot"),
                                      ((12, 45), "too_late"), ((12, 59), "too_late"), ((13, 0), "after_close"),
-                                     ((15, 30), "after_close"), ((15, 40), "after_close")])
+                                     ((15, 30), "after_close"), ((15, 34), "after_close"), ((15, 40), "after_close")])
 def test_slots_on_the_early_close(hm, want):
     close = config.close_et(S, "13:00")
     assert config.slot_state(F.et(2026, 11, 27, *hm), close) == want
 
 
-@pytest.mark.parametrize("hm,want", [((12, 30), "early"), ((12, 40), "early"), ((15, 30), "slot"), ((15, 40), "slot"),
+@pytest.mark.parametrize("hm,want", [((12, 30), "early"), ((12, 34), "early"), ((12, 40), "early"), ((15, 30), "slot"),
+                                     ((15, 34), "slot"), ((15, 40), "slot"),
                                      ((15, 45), "too_late"), ((16, 0), "after_close")])
 def test_slots_on_a_normal_close(hm, want):
     d = dt.date(2026, 11, 30)

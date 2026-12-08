@@ -3,7 +3,7 @@
 THE RULE. The trade phase is not idempotent and the broker does not dedupe. An MOC order rests
 at IBKR from the send until the auction, and a position does not include it, so a second run in
 that window sees the old position, sends the same difference again, and both sets fill in one
-auction: the book doubles. That window is exactly the twin's 15:30 send and its 15:40 backup.
+auction: the book doubles. That window is exactly the twin's 15:30 send and its 15:34 and 15:40 backups.
 
 FOUR SOURCES, ANY ONE OF WHICH REFUSES (contract §4.4; October §2.3; ported from
 `git show pre-clean-slate:_archive/ops/pending_orders.py`, whose two-source design this keeps):

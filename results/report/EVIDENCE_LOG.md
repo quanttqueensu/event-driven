@@ -6852,3 +6852,32 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current (branch `twin-hardening`, local)
 
+### E-2026-12-07-01 · Incident: the IBKR twin's 15:30 send was refused when the Gateway did not answer its executions request, and the 15:40 backup placed 108 of 112 orders before its placement deadline
+- kind: incident
+- era: ALPACA
+- date: 2026-12-07
+- figures:
+  - the 15:30 run exited 11 (REFUSED) 34 s after its timer fired, on gate `gateway`: "could not open an API session ... ConnectionError: ['executions request timed out']"; the Gateway was logged in, and nothing else was on it (the 15:15 probe had ended at 15:15:06; neither feed unit was running) [V]
+  - IBC logged no dialog, logout or reconnect between 03:00:51 on 2026-12-07 and 00:15 on 2026-12-08, so why IBKR did not answer within the client's 30 s is not known [V]
+  - the 15:40 backup placed its first order at 15:40:32 and its 108th at 15:46:32, a mean of 3.3 s an order (median 3.0 s, the same pace as 2026-12-02 to 2026-12-04, when the 15:30 run sent 84, 66 and 82 orders in 4 to 5 minutes); `place_by` (15:46:30) cut the last 4: JFR's two legs (a change from 1,116 short to 542 long), a new 234-share BUI short and a 334-share BIT sale, about $21,000 at the plan's prices, in the core and events books [V]
+  - verify booked what went (108 symbols filled, 142 bookings, ledger applied, nothing quarantined) and failed on the stopped send alone; the next session's plans sized from that ledger; the P&L effect of the four missed orders is not measured [V]
+  - the design gap: the only backup, close - 20, leaves about 107 orders' room at that pace, and the events book alone sends about 110 a day; the same cut-off follows any day the first slot fails [V]
+- source: `quantt/twin/config.py` @ `7a3da30` (SEND_SLOT_MIN, times); `quantt/twin/run.py` @ `7a3da30` (the transmit loop's cutoff); the VM's `twin/2026-12-07/orders.jsonl`, `send_1530.json` and the unit journal, read 2026-12-08
+- supports: §5
+- status: current
+
+### E-2026-12-08-01 · Ruling and build: the twin's send gets three slots, close - 30, - 26 and - 20 (15:30, 15:34, 15:40); on branch `twin-backup-slot`, not installed
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-08
+- figures:
+  - the team lead's ruling, 2026-12-08, offered a move of the backup to 15:34 or three slots: "Three slots" [V]
+  - 15:34 leaves 12.5 minutes to `place_by`: room for about 216 orders at the 2026-12-07 pace, twice an ordinary day; 15:40 stays as the last try, for a Gateway that is down longer than four minutes, and places what fits, as before [V]
+  - no new way to send twice: a healthy 15:30 batch runs about five minutes, so the 15:34 firing lands inside it every day and systemd merges it into the running start job [S: systemd.timer(5); not yet observed on the VM]; were it ever not merged, the second run refuses at the Gateway session lock or the transmit lock, and every backup still refuses on STARTED, the order log and any resting order [V]
+  - new test `quantt/twin/tests/test_backup_slot.py`, failing on `7a3da30` (room for 107.7 orders against the 112 due) and passing on the branch; it also pins the installer's send timer to exactly the runner's slots [V]
+  - full pytest on the branch: exit 0; doc audit 0 DRIFT [V]
+  - after the install, check the first session's journal: at 15:34 no second "Starting quantt-twin-send.service" while the 15:30 run is active; not yet seen [U]
+- source: `quantt/twin/config.py` @ `7a3da30` (the slots as they were); `quantt/deploy/install_twin_vm.sh` @ `7a3da30` (the send timer)
+- supports: §5
+- status: current (branch `twin-backup-slot`, local)
+
