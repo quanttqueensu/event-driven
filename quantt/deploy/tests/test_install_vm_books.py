@@ -552,7 +552,7 @@ def test_twin_unit_names_are_the_ones_the_twin_installer_writes():
     all_line = re.search(r'^ALL_UNITS="\$\{JOB_TIMERS\} \$\{JOB_SERVICES\} ([^"]+)"', sh, flags=re.M).group(1)
     listed = set(vars_["JOB_TIMERS"].split()) | set(vars_["JOB_SERVICES"].split()) | set(all_line.split())
     assert listed == set(iv.TWIN_UNIT_FILES), listed ^ set(iv.TWIN_UNIT_FILES)
-    written = set(re.findall(r"unit_file (quantt-[a-z-]+\.service) <<", sh))
+    written = set(re.findall(r"unit_file (quantt-[a-z-]+\.(?:service|timer)) <<", sh))   # the watchdog's timer too
     written |= {f"quantt-twin-{p}.timer" for p in re.findall(r'^\s*timer ([a-z-]+) "', sh, flags=re.M)}
     written |= {f"quantt-twin-{p}.service" for p in re.findall(r'^\s*job_service ([a-z-]+) ', sh, flags=re.M)}
     written |= {f"quantt-twin-feed-{p}.service" for p in re.findall(r'^\s*feed_service ([a-z]+) ', sh, flags=re.M)}

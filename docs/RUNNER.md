@@ -855,6 +855,18 @@ books run byte-identically, and the twin only imports their checks and the ledge
   until someone logs in through the on-demand VNC. A two-factor prompt cannot be answered by IBC.
   Either shows as "LOGGED OUT" in orient's IBKR TWIN section and on the daily page; no alert
   leaves the VM ("No phone").
+- **The Gateway's watchdog (team lead, 2026-12-21).** IBC's 03:00 daily restart hung at
+  "Authenticating" on 2026-12-09 and 2026-12-15 and left the API port closed until IBC's Sunday cold
+  restart; systemd saw a live process, and 7 of 9 sessions sent nothing (`EVIDENCE_LOG`
+  E-2026-12-21-01). `quantt-ibgw-watchdog.timer` (03:15, 08:45, 11:45, 15:05 Mon-Fri; 18:20 Sunday)
+  runs `quantt/deploy/vm/ibgw_watchdog.sh` as root: when the unit is active and has run 10 minutes,
+  and nothing listens on the API port at three looks a minute apart, it restarts
+  `quantt-ibgw.service` (a fresh login, the path every install and Sunday restart has taken). Never in
+  a twin window or IBC's own 03:00 restart, never beside a running twin job, at most 3 times a New
+  York date, never a unit a person stopped; it reads the listener with `ss` and never connects to the
+  Gateway. Each verdict is a line in `/var/log/quantt-twin/ibgw-watchdog.record`; a restart that does
+  not reopen the port, or the cap, fails the unit (the health board's JOBS). A Gateway that listens
+  but has lost IBKR's servers is not its case: the probe reports that. No alert leaves the VM.
 
 ### The IBKR market-data feed for the shadow books (B10, as built 2026-11-25), READ ONLY
 

@@ -1283,6 +1283,17 @@ each book's cumulative and high-water mark across the change, from the Alpaca ac
 | "we should restart pnl from ibkr perspective alone": where the record at IBKR starts | **"2 Dec, from zero."** Each book's record counts from zero on a base of its ledger's value at the 2026-12-01 close (its first IBKR row's equity less that day's change, the base the public site has used since 2026-11-30). Alpaca's history to 2026-12-01 is the earlier record, kept and never added. Each book still sizes on its capital plus its ledger P&L since the twin's epoch, so the three side-by-side sessions stay in what it sizes on, not in the record (the "reset equity" option was not taken) |
 | One total for the three books, which share one IBKR account | **"Yes, in our own tools."** orient and the daily page print the three records at IBKR summed, from the same base; the public site stays per book |
 
+### Team lead, 2026-12-21 — the IB Gateway's watchdog
+
+Asked by question prompt after the twin sent nothing on 7 of the 9 sessions from 2026-12-09 to
+2026-12-18: IBC's 03:00 daily restart hung at "Authenticating" on 2026-12-09 and 2026-12-15, with the
+API port closed until its Sunday cold restart, and systemd saw a live process (`EVIDENCE_LOG`
+E-2026-12-21-01).
+
+| question | ruling |
+|---|---|
+| How to stop a hung Gateway from missing sessions: a watchdog installed tonight, the same with the three send slots of release-20261208-1, or built only | **"Watchdog tonight."** A root timer (03:15, 08:45, 11:45, 15:05 Mon-Fri; 18:20 Sunday) restarts `quantt-ibgw.service` when nothing listens on its API port at three looks a minute apart, never in a twin window or beside a twin job, at most 3 times a day; it never connects to the Gateway (`quantt/deploy/vm/ibgw_watchdog.sh`). The three slots stay out of this release. "No phone" stands: the watchdog sends no alert |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |
@@ -1350,3 +1361,4 @@ each book's cumulative and high-water mark across the change, from the Alpaca ac
 | 2026-12-02 | §5 records the P&L record's restart at IBKR from 2026-12-02, from zero, with a portfolio line in orient and the daily page. | team lead, in the session |
 | 2026-12-03 | §5 records the team lead's rulings of 2026-12-02 and 2026-12-03: Alpaca kept for its data, the twin's feed fixed ahead of the freeze, PBT's reorganization (an untradable leftover held apart, 2026-12-02 booked once by a checked one-off, the send re-armed after it), the release check's preview step waived for release-20261203-1, and the escrow's value labelled unknown. | team lead, in the session |
 | 2026-12-03 | §5 records the team lead's ruling that the public site shows IBKR's record only, the Event Book's strategies rebuilt from the twin, and a screen for shorts into a pending reorganization to build for after the freeze. | team lead, in the session |
+| 2026-12-21 | §5 records the team lead's ruling of 2026-12-21: a watchdog restarts the IB Gateway when its API port stays closed, installed the same night; the three send slots stay out. | team lead, in the session |
