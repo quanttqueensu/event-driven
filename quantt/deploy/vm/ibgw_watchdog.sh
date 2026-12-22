@@ -28,23 +28,36 @@
 # WHEN IT RESTARTS, ALL OF:
 #   * quantt-ibgw.service is active, its main process has run at least MIN_UP_S (it is not logging in
 #     after a start), and the port is closed at LOOKS looks LOOK_GAP_S apart;
+#   * just before the restart the unit is STILL active with the SAME main process as at the first look
+#     (release check of 50c2f55, both reviewers: read once, a person's stop during the looks would have
+#     been undone by `systemctl restart`, which starts an inactive unit, and a Gateway restarted by a
+#     person or the installer during the looks would have been restarted again mid-login); and the
+#     restart is `systemctl try-restart`, which does nothing to a unit that is not running, so a stop
+#     landing between that last read and the call still stands;
+#   * nobody is logging in by hand: quantt-ibgw-vnc.service (on demand only, RUNBOOK 9.5) is not active
+#     or activating (release check of 50c2f55: a restart would drop the viewer, as the VNC unit
+#     Requires= the Gateway, and start IBC's failed login over the person's);
 #   * it is outside every twin window (weekdays 12:20-13:00, 15:20-16:00, 17:30-18:00: the installer's
 #     own windows) and outside IBC's own 03:00 restart (02:55-03:10, any day), checked at the start
 #     AND again just before the restart;
-#   * no twin job (quantt-twin-*: send, verify, probe, feed) is running or starting, checked likewise;
+#   * no twin job (quantt-twin-*: send, verify, probe, feed) is running or starting, checked likewise
+#     (a failed `systemctl list-units` refuses: it must never read as "none running");
 #   * fewer than MAX_PER_DAY restarts are in the record for today's New York date. A login IBC cannot
 #     finish (a two-factor prompt, a changed dialog, a wrong password) is not helped by more logins:
 #     the cap stops it, and the record and the failed unit say so.
 #
 # WHAT IT NEVER DOES
-#   * start a Gateway a person stopped: a unit that is not active is left alone (systemd never
-#     restarts a unit stopped by hand, and neither does this);
-#   * connect to the Gateway, or touch any order, account or book state;
+#   * start a Gateway a person stopped: a unit that is not active, at the first look or just before the
+#     restart, is left alone (systemd never restarts a unit stopped by hand, and neither does this);
+#   * connect to the Gateway, or touch any order, account or book state. A hand-run twin command
+#     (run_twin.sh, cancel-open) is not a systemd unit, so the job check cannot see it; it is covered by
+#     the port being closed, which means no API client can be connected;
 #   * send an alert ("No phone", team lead 2026-11-25). What it did is in the record, in its log, and
 #     in the unit's result, which the health board's JOBS section lists when it failed.
 #
 # EXIT. 0: the port is open, or reopened after a restart, or the Gateway was left alone (stopped by a
-# person, still starting, or open again between looks), or --dry found what it would restart.
+# person, still starting, restarted by someone else during the looks, a VNC login, or open again
+# between looks), or --dry found what it would restart.
 # 1: restarted and still closed WAIT_UP_S later, `systemctl restart` failed, or today's cap is reached
 # with the port closed: a failed unit. 2: refused (a window, a twin job running, a bad argument, no
 # `ss`).
@@ -56,6 +69,9 @@
 # --dry: every check and look as above, and at the point of restarting it records WOULD-RESTART and
 # exits 0 instead. A dry run against a port nothing uses (--port 4999) walks the whole closed-port path
 # on the VM without touching the Gateway.
+# A RUN'S LENGTH, worst case: (LOOKS-1) x LOOK_GAP_S = 120 s of looks, up to 90 s for systemd to stop the
+# Gateway (the unit sets no TimeoutStopSec; systemd's default is 90 s), and WAIT_UP_S = 240 s: about
+# 7 min 40 s, under the unit's TimeoutStartSec=600 and before the probe that follows each slot.
 set -eu
 
 UNIT="quantt-ibgw.service"
@@ -91,6 +107,7 @@ note() {
 refuse() { note REFUSED "$*"; echo "REFUSED: $*" >&2; exit 2; }
 
 guards() {
+  # the clock's windows, a running twin job, and a person's VNC login
   dow="$(date +%u)"; hm="$(date +%H%M)"
   if [ "${hm}" -ge 0255 ] && [ "${hm}" -lt 0310 ]; then
     refuse "it is ${hm} New York, inside IBC's own 03:00 restart (0255-0310)"
@@ -103,8 +120,17 @@ guards() {
       fi
     done
   fi
-  running="$(systemctl list-units --type=service --state=activating,running --no-legend 'quantt-twin-*' | awk '{print $1}' | tr '\n' ' ')"
+  units="$(systemctl list-units --type=service --state=activating,running --no-legend 'quantt-twin-*')" \
+    || refuse "systemctl list-units failed: whether a twin job runs is unknown"
+  running="$(printf '%s\n' "${units}" | awk '{print $1}' | tr '\n' ' ')"
   [ -z "$(echo "${running}" | tr -d ' ')" ] || refuse "a twin job is running: ${running}"
+  vnc="$(systemctl show -p ActiveState --value quantt-ibgw-vnc.service)" \
+    || refuse "systemctl show quantt-ibgw-vnc.service failed: whether a person is logging in is unknown"
+  case "${vnc}" in
+    active|activating|reloading)
+      note LEFT "quantt-ibgw-vnc.service is ${vnc}: a person is logging in by hand; left alone"
+      exit 0 ;;
+  esac
 }
 
 listening() {
@@ -144,6 +170,17 @@ while [ "${i}" -lt "${LOOKS}" ]; do
 done
 
 guards
+# THE SAME GATEWAY, STILL ACTIVE (release check of 50c2f55): read again, never trusted from the first look.
+state2="$(systemctl show -p ActiveState --value "${UNIT}")"
+pid2="$(systemctl show -p MainPID --value "${UNIT}")"
+if [ "${state2}" != "active" ]; then
+  note LEFT "${UNIT} became ${state2} during the looks (a person's stop, or systemd's restart); left alone"
+  exit 0
+fi
+if [ "${pid2}" != "${pid}" ]; then
+  note LEFT "${UNIT}'s main process changed from ${pid} to ${pid2} during the looks (restarted by someone else); left to log in"
+  exit 0
+fi
 today="$(date +%Y-%m-%d)"
 n="$(grep -c "^${today} [0-9:]* RESTART " "${RECORD}" 2>/dev/null || true)"
 n="${n:-0}"
@@ -156,8 +193,8 @@ if [ -n "${DRY}" ]; then
   exit 0
 fi
 note RESTART "port ${PORT} closed at ${LOOKS} looks ${LOOK_GAP_S}s apart; ${UNIT} up ${up}s; restart $((n + 1)) of at most ${MAX_PER_DAY} today"
-if ! systemctl restart "${UNIT}"; then
-  note FAILED "systemctl restart ${UNIT} failed (read its journal and ibgw.err.log)"
+if ! systemctl try-restart "${UNIT}"; then
+  note FAILED "systemctl try-restart ${UNIT} failed (read its journal and ibgw.err.log)"
   exit 1
 fi
 waited=0

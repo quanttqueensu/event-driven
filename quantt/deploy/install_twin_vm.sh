@@ -79,8 +79,9 @@
 #            restart hung at "Authenticating" with the API port closed until Sunday's cold restart, and
 #            7 of 9 sessions sent nothing (EVIDENCE_LOG E-2026-12-21-01). It restarts the unit only when
 #            nothing listens on the port at three looks a minute apart, never in a window above, never
-#            while a twin job runs, at most 3 times a day; it never connects to the Gateway. A run ends
-#            by 6.5 minutes, before the probe that follows it (09:00, 12:00, 15:15).
+#            while a twin job runs or a person is logged in through VNC, at most 3 times a day; it never
+#            connects to the Gateway. A run ends within about 7 min 40 s, before the probe that follows it
+#            (09:00, 12:00, 15:15).
 #
 # MEMORY (free hosting: Standard_B2pts_v2, 944 MB, about 634 MB available, 2 GB swap; 2026-11-25).
 #   JVM heap -Xmx${HEAP_MB}m in the Gateway's ibgateway.vmoptions. IBKR's "4000 MB" is a heap
@@ -131,8 +132,9 @@ GW_PORT="4002"
 JOB_TIMERS="quantt-twin-send.timer quantt-twin-verify.timer quantt-twin-probe.timer quantt-twin-feed-close.timer quantt-twin-feed-evening.timer"
 JOB_SERVICES="quantt-twin-send.service quantt-twin-verify.service quantt-twin-probe.service quantt-twin-feed-close.service quantt-twin-feed-evening.service"
 # The Gateway's watchdog (team lead 2026-12-21) is in ALL_UNITS, never in the job lists: root, it sends
-# nothing, carries no DRY_RUN and is not stopped with the job timers.
-ALL_UNITS="${JOB_TIMERS} ${JOB_SERVICES} quantt-twin-secret.service quantt-ibgw-secret.service quantt-ibgw.service quantt-ibgw-vnc.service quantt-ibgw-watchdog.timer quantt-ibgw-watchdog.service"
+# nothing and carries no DRY_RUN. It is listed BEFORE the Gateway, so uninstall stops it first, and
+# enable_units stops its timer before restarting the Gateway (release check of 50c2f55).
+ALL_UNITS="${JOB_TIMERS} ${JOB_SERVICES} quantt-ibgw-watchdog.timer quantt-ibgw-watchdog.service quantt-twin-secret.service quantt-ibgw-secret.service quantt-ibgw.service quantt-ibgw-vnc.service"
 
 # B10: the feed's reader and its directories. SHADOW_USER = shadow/deploy/install_shadow_vm.sh SVC_USER.
 SHADOW_USER="quantt-shadow"
@@ -218,6 +220,10 @@ check_root_zone_window() {
   fi
   running="$(systemctl list-units --type=service --state=activating,running --no-legend 'quantt-twin-*' | awk '{print $1}' | tr '\n' ' ')"
   [ -z "$(echo "${running}" | tr -d ' ')" ] || die "a twin job is running: ${running}"
+  # A watchdog run in its looks would act on the Gateway this script restarts (release check of 50c2f55).
+  case "$(systemctl show -p ActiveState --value quantt-ibgw-watchdog.service 2>/dev/null)" in
+    activating|active|reloading|deactivating) die "quantt-ibgw-watchdog.service is running; wait for it to end (at most 10 minutes)" ;;
+  esac
 }
 
 check_layout() {
@@ -780,6 +786,7 @@ enable_units() {
   step "load and enable (the timers run DRY; the Gateway starts and IBC logs in)"
   # shellcheck disable=SC2086
   systemctl stop ${JOB_TIMERS} 2>/dev/null || true
+  systemctl stop quantt-ibgw-watchdog.timer 2>/dev/null || true
   systemctl daemon-reload
   systemctl enable quantt-ibgw-secret.service quantt-twin-secret.service quantt-ibgw.service >/dev/null
   systemctl restart quantt-ibgw-secret.service || die "quantt-ibgw-secret.service failed; read ${LOGS}/quantt-ibgw-secret.err.log (names only)"
@@ -787,8 +794,9 @@ enable_units() {
   systemctl restart quantt-ibgw.service || die "quantt-ibgw.service failed to start; read ${LOGS}/ibgw.err.log"
   # shellcheck disable=SC2086
   systemctl enable --now ${JOB_TIMERS} >/dev/null
-  # The watchdog leaves a Gateway started under 10 minutes ago alone, so the restart above is safe
-  # beside it; its first run is the next slot on its timer.
+  # Its timer was stopped above and check_root_zone_window refused a running watchdog, so no run is in
+  # its looks beside the restart; the first run is its next slot, and it leaves a Gateway started under
+  # 10 minutes ago alone.
   systemctl enable --now quantt-ibgw-watchdog.timer >/dev/null
 }
 

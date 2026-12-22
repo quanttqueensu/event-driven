@@ -6890,3 +6890,19 @@ that adds it does not exist when it is written.
 - source: `quantt/deploy/install_twin_vm.sh` @ `7a3da30` (the base); the new files on branch `ibgw-watchdog`
 - supports: §5
 - status: current (branch `ibgw-watchdog`, local)
+
+### E-2026-12-21-04 · Release check: 50c2f55 (the IB Gateway watchdog) NO-GO; it read the Gateway's state once and could undo a person's stop or restart a fresh Gateway mid-login, and it ignored a VNC login; fixed on the branch
+- kind: release
+- era: ALPACA
+- date: 2026-12-21
+- figures:
+  - checks of 50c2f55: full pytest exit 0; doc audit 0 DRIFT; the deploy tests 104 passed in the execution-engineer's run [V]
+  - both reviewers, independently: `ActiveState` and `MainPID` were read once before the two minutes of looks, then `systemctl restart`, which starts an inactive unit, ran; reproduced with stateful fakes: a stop during the looks gave RESTART then UP, and a Gateway restarted by someone else during the looks was restarted again with its old age in the record [V]
+  - both reviewers: a person logging in through `quantt-ibgw-vnc.service` (RUNBOOK 9.5, where STILL-DOWN and CAP send them) would have had the Gateway, and the VNC unit that Requires= it, restarted under them [V]
+  - quant-reviewer: the second window-and-job check was not pinned (deleting it left the tests green), and a failed `systemctl list-units` read as "no twin job running" [V]
+  - the fix: just before restarting, the unit must still be active with the same main process (otherwise LEFT); the call is `systemctl try-restart`, which does nothing to a stopped unit; LEFT while the VNC unit is active or activating, at both checks; a failed `list-units` or VNC read refuses; the installer stops the watchdog's timer before its own Gateway restart, refuses while a watchdog run is active, and lists the watchdog before the Gateway so uninstall stops it first; the stated worst-case run is 7 min 40 s (systemd's 90 s default stop timeout counted) [V]
+  - new tests, each failing on 50c2f55: a stop during the looks, a new main process during the looks, a VNC login before and during the looks, a window and a twin job that begin during the looks, a failed `list-units`, the installer's timer stop, refusal and order; `test_ibgw_watchdog.py` 47 passed on the fix [V]
+  - not changed, reported as not blocking: a Gateway that listens but has lost IBKR's servers or stopped answering is not restarted (the probe reports it); a port that closes after 15:05 is not looked at until 03:15; orient's TWIN line does not list the watchdog timer; hand-run twin commands are covered only by the port being closed [S]
+- source: `quantt/deploy/vm/ibgw_watchdog.sh` @ `50c2f55`; `quantt/deploy/install_twin_vm.sh` @ `50c2f55`
+- supports: §5
+- status: current (branch `ibgw-watchdog`, local)
