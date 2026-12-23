@@ -29,14 +29,21 @@ these paths behind an `ask` rule for exactly this reason.
    dated note under `results/` saying what changes, why, and how to revert,
    before the session that trades it, and a line in `results/IDEA_LEDGER.md`.
    Pre-registration and the trial counters were retired on 2026-11-09
-   (`docs/SYSTEM.md` §5). Use `/spec-change`; the release is the team lead's.
+   (`docs/SYSTEM.md` §5). Arming what it changes is the team lead's.
 5. **Bump `spec_id` and set `_supersedes`.** Never edit a spec in place without a
    new id. Since the 2026-09-28 clean slate there is no archive folder: the old
    version lives in git — **tag the commit that changes the spec**
    (`git tag spec-<old spec_id>` on the commit *before* the change) so its revert
    path is one `git show` away. The v5 spec, the band's revert path, is at tag
    `pre-clean-slate`: `git show pre-clean-slate:_archive/ops/_archive/cef_discount.v5.20260731.frozen.json`.
-6. **Update `docs/RESEARCH_STATE.md` in the same commit** as the trial.
+6. **Log it in the same commit**: an entry in `results/report/EVIDENCE_LOG.md`.
+7. **Then check it**: `python3 -m pytest`, `python3 -m ops.doc_audit --check`,
+   `python3 -m ops.orient --no-tests` (SPEC shows the new id and values), and build the
+   sleeve on the last few panel dates to read its names, gross and net before anything
+   trades. If behaviour changed and no test failed, add the test.
+
+**An inert key is a revert path, not clutter.** `rebalance_days` does nothing while
+`band_width` is set; deleting `band_width` restores the older policy exactly. Leave it.
 
 ## Units are a real hazard here
 

@@ -3,7 +3,7 @@
 THE KEY. `broker` in a book's settings file (ops/books/*.json for the core and C4,
 ops/sleeves/events_sleeves.json for the events book). Absent means Alpaca, as before, and this
 build ships it absent everywhere (test_broker_switch.py checks the released files). The
-`/spec-change` rule: a new key must default to current behaviour, PROVED by diffing the output
+`.claude/rules/frozen-specs.md` rule: a new key must default to current behaviour, PROVED by diffing the output
 byte for byte with the key absent.
 
 WHAT IS PROVED HERE. With the key absent, every output of the three runners and the collector is
