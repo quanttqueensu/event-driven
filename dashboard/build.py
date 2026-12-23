@@ -354,6 +354,15 @@ def _no_total(rows: list, pf: dict, date) -> str | None:
         return "the portfolio's record has no session yet"
     if last[0] != date:
         return f"the portfolio's newest session is {fmt_short(last[0])}, not {fmt_short(date)}"
+    # A newest session that carries a folded one (metrics.composite_by_book) has a P&L over two sessions or
+    # more, while each book's bar is its own newest row: the bars would not sum to the total (release check
+    # of 879af47, 2026-12-23), so no total is made.
+    titles = {r["b"]["name"]: r["b"]["title"] for r in rows}
+    carried = [(s, names) for s, d, names in pf.get("folded", []) if d == last[0]]
+    if carried:
+        who = _and(sorted({titles.get(n, n) for _, names in carried for n in names}))
+        return (f"the portfolio's {fmt_short(last[0])} also counts {_and([fmt_short(s) for s, _ in carried])}, "
+                f"which the {who} had no value for, so its P&L is not one session's")
     # Every book outside the portfolio is in its excluded or blocked list, with the reason (portfolio).
     reasons = {b["name"]: w for b, w in pf["excluded"] + pf["blocked"]}
     out = [r["b"] for r in rows if r["b"]["name"] not in last[4]]
@@ -411,8 +420,12 @@ def positioning(snap: dict, pf: dict) -> dict:
         eq = row["equity"] if row else None
         if priced and pos["n"] and eq and not as_of:
             pos = dict(pos, gross_x=pos["gross_usd"] / eq, net_x=pos["net_usd"] / eq)
+        # the sessions this book's newest change also covers: it had no value for them (team lead
+        # 2026-12-23, "Two-day change": labelled as covering both)
+        covers = sorted(s for s, d, names in pf.get("folded", []) if row and d == row["date"] and b["name"] in names)
         rows.append({"b": b, "date": row["date"] if row else None, "pnl": row["change_usd"] if row else None,
-                     "kind": kind, "equity": eq, "unmeasured": why, "pos": pos, "priced": priced, "as_of": as_of})
+                     "kind": kind, "equity": eq, "unmeasured": why, "pos": pos, "priced": priced, "as_of": as_of,
+                     "covers": covers})
     dates = {r["date"] for r in rows if r["date"]}
     date = next(iter(dates)) if len(dates) == 1 else None
     why = _no_total(rows, pf, date) if rows else None
@@ -499,6 +512,14 @@ def positioning_table(snap: dict, ps: dict) -> str:
         rows.append(["<b>Portfolio</b>", usd(t["equity"]), *cells, "", ""])
     return tbl(["Book", "Capital", "Positions", "Long", "Short", "Gross", "Net", "Largest position", "Top 3"],
                rows, right=(1, 2, 3, 4, 5, 6, 7, 8))
+
+
+def span_notes(ps: dict) -> str:
+    """One line for each book whose latest-session P&L also covers sessions it had no value for."""
+    return "".join(f'<p class="meta">{escape(r["b"]["title"])}: its P&amp;L of {escape(fmt_short(r["date"]))} covers '
+                   f'{escape(_and([fmt_short(s) for s in r["covers"]] + [fmt_short(r["date"])]))}; its record has no '
+                   f'value for {escape(_and([fmt_short(s) for s in r["covers"]]))}.</p>'
+                   for r in ps["rows"] if r.get("covers"))
 
 
 def positioning_section(snap: dict, pf: dict) -> str:
@@ -599,6 +620,7 @@ def positioning_section(snap: dict, pf: dict) -> str:
             f'No portfolio total for positions and exposure: {ps["pos_why"]}' if ps["pos_why"] else "")
     return ('<section class="section soft"><div class="wrap">'
             f'<h2>Positioning</h2><p class="meta">After the close of {escape(when_txt)}.</p>{as_of_txt}{gap_txt}'
+            + span_notes(ps)
             + (f'<p class="meta">{escape(note)}.</p>' if note else "")
             + positioning_table(snap, ps)
             + f'<div class="chart-grid">{"".join(cells)}</div></div></section>')

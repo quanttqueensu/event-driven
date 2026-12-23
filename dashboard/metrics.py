@@ -233,7 +233,13 @@ def composite_by_book(books: dict) -> tuple:
     book contributes, on a counted session, the sum of its changes since the session it was last counted
     on (its base row at first), on the capital of that row; a session left out is counted with the next
     counted one, and named. With nothing left out, every term is the book's one-session change on the
-    previous row's equity, exactly as before."""
+    previous row's equity, exactly as before.
+
+    KNOWN LIMITS (release check of 879af47, 2026-12-23), both reporting only. A book whose base row falls
+    inside a fold puts its base capital into the denominator for the whole folded span, so the portfolio's
+    return for it is understated (P&L sums stay exact); it needs a book to start trading on a session
+    another book cannot value. A folded entry counts as one observation in `profile`, so `n` and the
+    annualising exponents run one session short per fold."""
     by = {b: {r["date"]: r for r in rows} for b, rows in books.items() if rows}
     order = {b: [r["date"] for r in rows] for b, rows in books.items() if rows}
     at = {b: {d: i for i, d in enumerate(dates)} for b, dates in order.items()}

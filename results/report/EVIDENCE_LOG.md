@@ -6997,3 +6997,16 @@ that adds it does not exist when it is written.
 - source: `ops/tests/test_checkout.py` @ `7ff9e28`; the main checkout's HEAD reflog, read 2026-12-23
 - supports: §5
 - status: current
+
+### E-2026-12-23-06 · Release check: 879af47 (the site's fold) NO-GO from the quant-reviewer on one finding; the positioning's portfolio bar over a folded session; fixed on the branch
+- kind: release
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - finding 1: `positioning` took the portfolio's latest-session P&L from the newest counted session, which carries a folded one, while each book's bar is its own newest row, so on the test fixture the bars read +100, +50 and +310 beside a portfolio bar of -40; fixed: `_no_total` gives no total when the newest counted session carries a folded one, naming it, and each book whose newest change covers sessions it had no value for gets a line saying so ("Event Book: its P&L of 18 Dec 2026 covers 17 Dec 2026 and 18 Dec 2026; its record has no value for 17 Dec 2026.") [V]
+  - finding 2 (low, kept as a stated limit in `metrics.composite_by_book`): a book whose base row falls inside a fold puts its base capital in the denominator for the whole span, understating the portfolio's return for it; P&L sums stay exact [V]
+  - finding 3 (convention, kept as a stated limit): a folded entry counts as one observation in `metrics.profile`, so the annualising exponents run one session short per fold [V]
+  - checked and right: the fold is exact with nothing left out; late starts, consecutive folds and trailing pending sessions give each book its own equity change; AUM, the charts and the key figures agree with the composite [V]
+- source: `dashboard/build.py` @ `879af47`; `dashboard/metrics.py` @ `879af47`; the fix on branch `eod-span-change`
+- supports: §5
+- status: current (branch `eod-span-change`, local)

@@ -696,3 +696,13 @@ def test_a_book_with_a_two_session_change_keeps_every_books_pnl_and_is_labelled(
     note = B.folded_notes(pf)
     assert "17 Dec 2026 is counted with 18 Dec 2026: Event Book has no value for it in its record" in note
     assert "from 17 Dec 2026 to 18 Dec 2026 is shown as one session" in note
+    # The positioning's bars are each book's newest row; the portfolio's 18 Dec carries 17 Dec, so no total is
+    # made (release check of 879af47: its bar read -40 beside book bars summing to +460), and the Event Book's
+    # bar says it covers both sessions
+    ps = B.positioning(snap, pf)
+    assert ps["total"] is None and ps["date"] == "2026-12-18"
+    assert ps["why"] == ("the portfolio's 18 Dec 2026 also counts 17 Dec 2026, which the Event Book had no value "
+                         "for, so its P&L is not one session's")
+    assert {r["b"]["name"]: r["covers"] for r in ps["rows"]} == {"cef": [], "c4": [], "events": ["2026-12-17"]}
+    assert ("Event Book: its P&amp;L of 18 Dec 2026 covers 17 Dec 2026 and 18 Dec 2026; its record has no value "
+            "for 17 Dec 2026.") in B.span_notes(ps)
