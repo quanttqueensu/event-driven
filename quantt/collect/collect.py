@@ -1096,19 +1096,62 @@ def _sessions(first: dt.date, last: dt.date) -> list:
     return out
 
 
-def _twin_change(twin: Path, day: dt.date, book: str, pnl_now: float) -> tuple:
-    """(change in USD or None, why not): the book's ledger value on `day` minus its value at the
-    previous NYSE session, both from the twin's verify records. A slug the previous record does
-    not list held nothing and had no cash then (its ledger row starts at zero), so it adds 0."""
+def _unpriced_slugs(v: dict, book: str) -> list:
+    """The book's slugs that a twin verify record leaves null for a missing official close only,
+    or [] when the record is anything else. Not a quarantined slug (`slug_pnl_unmeasured`,
+    quantt/twin/quarantine.py): its ledger values a name on counts and closes that no longer belong
+    together, and a later value is no measure of P&L across it (ops/repair_twin_slug_pnl.py draws
+    the same line). Not a record whose slug_pnl is absent or holds anything but numbers and nulls:
+    that is a session the twin did not value, and stays a gap."""
     from quantt.session import switch as sw
-    prev = previous_trading_day(day)
-    try:
-        v = sw.read_verify(twin, prev)
-        if v is None:
-            return None, f"the twin's verify for the previous session {prev} is not there"
-        return pnl_now - sum(sw.slug_pnl(v, book, sw.verify_path(twin, prev)).values()), None
-    except sw.SwitchError as e:
-        return None, f"the previous session {prev}: {e}"
+    sp = v.get("slug_pnl")
+    if not isinstance(sp, dict):
+        return []
+    mine = {s: x for s, x in sp.items() if sw.is_book_slug(book, s)}
+    held = v.get("slug_pnl_unmeasured") or {}
+    if not isinstance(held, dict):
+        return []
+    nulls = sorted(s for s, x in mine.items() if x is None)
+    numbers_or_nulls = all(x is None or (isinstance(x, (int, float)) and not isinstance(x, bool)
+                                         and math.isfinite(x)) for x in mine.values())
+    if not nulls or not numbers_or_nulls or any(s in held for s in nulls):
+        return []
+    return nulls
+
+
+def _twin_change(twin: Path, day: dt.date, book: str, pnl_now: float, base: dt.date) -> tuple:
+    """(change in USD or None, why not, the sessions it spans with no value of their own): the
+    book's ledger value on `day` minus its value at the previous NYSE session, both from the twin's
+    verify records. A slug the previous record does not list held nothing and had no cash then
+    (its ledger row starts at zero), so it adds 0.
+
+    A SESSION WITH NO LEDGER VALUE (team lead 2026-12-23, "Two-day change"). On 2026-12-17 Nasdaq
+    printed no closing auction for INGN or KROS, so the twin's record left the events slugs holding
+    them null; that session has no row (`switch.eod_point` refuses it), and the next session's
+    change was left empty with it, for good: the record of every later run, the site, orient and
+    the daily page all refused the blank, and the public site dropped the Event Book from
+    2026-12-18. Now, when the previous session's record exists and leaves a slug of this book null
+    for a missing close only (`_unpriced_slugs`), the change runs from the newest earlier session
+    whose record values the whole book: two measured ledger values, nothing guessed. The sessions
+    passed over are returned, and the caller logs them, so the row says which sessions its change
+    covers. The walk never passes `base`, the session before the ledger segment began (the record's
+    base, dashboard/export.py), and stops at a missing record or any other unreadable one: those
+    stay a gap, as before."""
+    from quantt.session import switch as sw
+    p, spanned = previous_trading_day(day), []
+    while True:
+        try:
+            v = sw.read_verify(twin, p)
+            if v is None:
+                return None, f"the twin's verify for the previous session {p} is not there", spanned
+            unpriced = _unpriced_slugs(v, book)
+            if unpriced and p > base:
+                spanned.append(p)
+                p = previous_trading_day(p)
+                continue
+            return pnl_now - sum(sw.slug_pnl(v, book, sw.verify_path(twin, p)).values()), None, spanned
+        except sw.SwitchError as e:
+            return None, f"the previous session {p}: {e}", spanned
 
 
 def _eod_by_source(ctx: Ctx, day: dt.date, clk: dict, at_ibkr: bool) -> dict:
@@ -1122,7 +1165,9 @@ def _eod_by_source(ctx: Ctx, day: dt.date, clk: dict, at_ibkr: bool) -> dict:
     rows dated on or after `from` (they are Alpaca's, and a row is never relabelled). Then every
     session from `from` to D gets the book's capital plus its ledger P&L at the official close
     (`switch.eod_point`) and its change from the previous session's twin record
-    (`_twin_change`). A session whose twin record cannot give it is a gap; D's own is the step's
+    (`_twin_change`; across a session the twin left unvalued for a missing close, from the newest
+    session that has a value, logged as EOD_SPAN: team lead 2026-12-23, "Two-day change"). A
+    session whose twin record cannot give it is a gap; D's own is the step's
     failure, retried next slot (the twin verifies at 17:45 ET, an hour after D is ready here). A
     ledger row whose value changes on a later read is rewritten and logged, as Alpaca's are.
 
@@ -1178,7 +1223,8 @@ def _eod_by_source(ctx: Ctx, day: dt.date, clk: dict, at_ibkr: bool) -> dict:
         seg = segs[-1]
         cap = _book_capital(ctx.book, ctx.broker)
         rows = {d: dict(r) for d, r in old.items()}
-        written, revised, mine, traded = 0, [], None, []
+        written, revised, mine, traded, spans, spans_now = 0, [], None, [], [], []
+        base = previous_trading_day(seg["first"])     # the record's base session (_twin_change)
         for F in _sessions(seg["first"], day):
             try:
                 v = sw.read_verify(ctx.twin_state_dir, F)
@@ -1190,20 +1236,33 @@ def _eod_by_source(ctx: Ctx, day: dt.date, clk: dict, at_ibkr: bool) -> dict:
                 if F == day:
                     mine = str(e)
                 continue
-            ch, why = _twin_change(ctx.twin_state_dir, F, ctx.book, pt["pnl"])
+            ch, why, spanned = _twin_change(ctx.twin_state_dir, F, ctx.book, pt["pnl"], base)
             if ch is None:
                 gaps.append({"date": F.isoformat(), "reason": f"change_usd left empty: {why}"})
             d = F.isoformat()
+            # a change over sessions with no value of their own (_twin_change): in the step's
+            # detail on every run, and in data.log when the row is written or revised
+            span = None if ch is None or not spanned else {
+                "date": d, "since": previous_trading_day(spanned[-1]).isoformat(),
+                "without_value": [s.isoformat() for s in reversed(spanned)]}
+            if span:
+                spans.append(span)
             new = {"date": d, "equity": repr(float(pt["equity"])),
                    "change_usd": "" if ch is None else f"{ch:.2f}", "read_at_utc": read_at}
             if d not in rows:
                 rows[d] = new
                 written += 1
+                if span:
+                    spans_now.append((span, new["change_usd"]))
             elif (rows[d]["equity"], rows[d]["change_usd"]) != (new["equity"], new["change_usd"]):
-                revised.append((d, rows[d]["equity"], new["equity"]))
+                revised.append((d, rows[d]["equity"], new["equity"], rows[d]["change_usd"], new["change_usd"]))
                 flags.append({"check": "eod_revised", "date": d, "old": rows[d]["equity"],
-                              "new": new["equity"], "read_at_utc": read_at, "source": sw.SOURCE_TWIN})
+                              "new": new["equity"], "old_change_usd": rows[d]["change_usd"],
+                              "new_change_usd": new["change_usd"], "read_at_utc": read_at,
+                              "source": sw.SOURCE_TWIN})
                 rows[d] = new
+                if span:
+                    spans_now.append((span, new["change_usd"]))
         # the sessions the book traded at IBKR, for the kill rules' count (risk_daily)
         seg["traded_sessions"] = sorted(set(seg.get("traded_sessions") or []) | set(traded))
         out = [{k: rows[d][k] for k in EOD_COLUMNS} for d in sorted(rows)]
@@ -1213,12 +1272,19 @@ def _eod_by_source(ctx: Ctx, day: dt.date, clk: dict, at_ibkr: bool) -> dict:
         for x in opened:
             _append_log(ctx.state_dir, f"{day} DATA SOURCE_CHANGE eod_equity.csv: {x['source']} from "
                                        f"{x['first']} ({x['label']}); rows before it stay as written")
-        for d, o, n in revised:
-            _append_log(ctx.state_dir, f"{day} DATA EOD_REVISED {d} equity {o} -> {n} "
+        for d, o, n, oc, nc in revised:
+            moved = "" if oc == nc else f", change_usd {oc or 'empty'} -> {nc or 'empty'}"
+            _append_log(ctx.state_dir, f"{day} DATA EOD_REVISED {d} equity {o} -> {n}{moved} "
                                        f"(the twin's ledger, read {read_at})")
+        for sp, c in spans_now:
+            _append_log(ctx.state_dir, f"{day} DATA EOD_SPAN {sp['date']} change_usd {c} runs from the "
+                                       f"ledger's value at the close of {sp['since']}: "
+                                       f"{', '.join(sp['without_value'])} had no value of its own (a "
+                                       f"held symbol had no official close; team lead 2026-12-23)")
         detail = {"flags": flags, "gaps": gaps, "written_now": written, "revised": len(revised),
                   "rows": len(out), "first": out[0]["date"] if out else None,
-                  "last": out[-1]["date"] if out else None, "source": sw.SOURCE_TWIN}
+                  "last": out[-1]["date"] if out else None, "source": sw.SOURCE_TWIN,
+                  "spans": spans}
         if mine is not None:
             raise StepFailed(f"the P&L of record for {day} is the twin's ledger, and {mine}; read "
                              "again next slot", detail)

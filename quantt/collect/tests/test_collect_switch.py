@@ -411,3 +411,130 @@ def test_the_daily_page_and_the_site_run_over_the_newest_source_and_say_so(switc
     (switched_state / sw.SOURCES_FILE).unlink()
     assert len(ex.official("cef", switched_state)["value"]["rows"]) == 5
     assert "source" not in dp.book_reading("cef", {"eod_cef": text}, {}, risk_report=False)["official"]
+
+
+# ---- a session with no ledger value (team lead 2026-12-23, "Two-day change"; collect._twin_change).
+# On 2026-12-17 the twin had no official close for two held names, so the events book had no row that
+# day and its 2026-12-18 change was left empty for good; every reader refused the blank and the public
+# site dropped the book. On 2f38b97 each test below fails: the change stays empty and nothing is logged.
+MON, TUE = dt.date(2026, 10, 5), dt.date(2026, 10, 6)
+EV = sw.Setting("ibkr", S, 90_000.0)
+
+
+def _events(tmp_path, pnl):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    state = state_with_alpaca_rows(tmp_path, "events")
+    twin = twin_records(tmp_path, pnl)
+    return state, twin, (lambda: ctx(state, NoCall(), book="events", setting=EV, twin=twin))
+
+
+def _log(state):
+    return (state / "data.log").read_text()
+
+
+def test_a_session_with_no_close_has_no_row_and_the_next_change_runs_from_the_last_value(tmp_path):
+    state, twin, c = _events(tmp_path, {PREV: {"events/a": 10.0}, S: {"events/a": 30.0, "events/b": -2.0},
+                                        NEXT: {"events/a": None, "events/b": -5.0},
+                                        MON: {"events/a": 70.0, "events/b": -6.0}})
+    co.step_eod_equity(c(), S, clk(S), {})
+    with pytest.raises(co.StepFailed, match=r"slug_pnl\['events/a'\] is None: a held symbol had no"):
+        co.step_eod_equity(c(), NEXT, clk(NEXT), {})
+    d = co.step_eod_equity(c(), MON, clk(MON), {})
+    # 2026-10-02 has no row and nothing is guessed for it; 10-05's change is its ledger value less
+    # 10-01's (64 - 28), the two measured values either side
+    assert [r[:3] for r in rows(state)[-2:]] == [["2026-10-01", "90028.0", "18.00"],
+                                                ["2026-10-05", "90064.0", "36.00"]]
+    assert d["spans"] == [{"date": "2026-10-05", "since": "2026-10-01", "without_value": ["2026-10-02"]}]
+    assert [g["date"] for g in d["gaps"]] == ["2026-10-02"]          # no gap for 10-05's change
+    line = ("DATA EOD_SPAN 2026-10-05 change_usd 36.00 runs from the ledger's value at the close of "
+            "2026-10-01: 2026-10-02 had no value of its own")
+    assert _log(state).count(line) == 1
+    # every later run re-reads the row, keeps it, says so in its detail and logs it no more
+    d = co.step_eod_equity(c(), MON, clk(MON), {})
+    assert d["spans"][0]["without_value"] == ["2026-10-02"] and d["revised"] == 0
+    assert _log(state).count("EOD_SPAN") == 1
+
+
+def test_the_blank_the_old_code_left_is_filled_and_the_revision_names_the_change(tmp_path):
+    state, twin, c = _events(tmp_path, {PREV: {"events/a": 10.0}, S: {"events/a": 30.0},
+                                        NEXT: {"events/a": None}, MON: {"events/a": 70.0},
+                                        TUE: {"events/a": 75.0}})
+    co.step_eod_equity(c(), MON, clk(MON), {})
+    text = (state / co.EOD_FILE).read_text()                         # as 2f38b97 left it on the VM
+    (state / co.EOD_FILE).write_text(text.replace("2026-10-05,90070.0,40.00,", "2026-10-05,90070.0,,"))
+    d = co.step_eod_equity(c(), TUE, clk(TUE), {})
+    assert [r[:3] for r in rows(state)[-2:]] == [["2026-10-05", "90070.0", "40.00"],
+                                                ["2026-10-06", "90075.0", "5.00"]]
+    assert "DATA EOD_REVISED 2026-10-05 equity 90070.0 -> 90070.0, change_usd empty -> 40.00" in _log(state)
+    f = [x for x in d["flags"] if x["check"] == "eod_revised"]
+    assert [(x["date"], x["old_change_usd"], x["new_change_usd"]) for x in f] == [("2026-10-05", "", "40.00")]
+    assert _log(state).count("EOD_SPAN 2026-10-05 change_usd 40.00") == 2   # written at MON, revised now
+
+
+def test_two_sessions_without_a_value_are_both_named(tmp_path):
+    state, twin, c = _events(tmp_path, {PREV: {"events/a": 10.0}, S: {"events/a": 30.0},
+                                        NEXT: {"events/a": None}, MON: {"events/a": None},
+                                        TUE: {"events/a": 75.0}})
+    d = co.step_eod_equity(c(), TUE, clk(TUE), {})
+    assert [r[:3] for r in rows(state)[-2:]] == [["2026-10-01", "90030.0", "20.00"],
+                                                ["2026-10-06", "90075.0", "45.00"]]
+    assert d["spans"] == [{"date": "2026-10-06", "since": "2026-10-01",
+                           "without_value": ["2026-10-02", "2026-10-05"]}]
+
+
+def test_a_quarantined_slug_a_missing_record_and_the_base_stay_gaps(tmp_path):
+    # a slug null because it is quarantined: its ledger's later value is no P&L across it
+    state, twin, c = _events(tmp_path, {PREV: {"events/a": 10.0}, S: {"events/a": 30.0},
+                                        NEXT: {"events/a": None}, MON: {"events/a": 70.0}})
+    v = json.loads((twin / NEXT.isoformat() / "verify.json").read_text())
+    v["slug_pnl_unmeasured"] = {"events/a": "quarantined: a reverse split held back"}
+    (twin / NEXT.isoformat() / "verify.json").write_text(json.dumps(v))
+    d = co.step_eod_equity(c(), MON, clk(MON), {})
+    assert rows(state)[-1][:3] == ["2026-10-05", "90070.0", ""] and d["spans"] == []
+    assert any(g["date"] == "2026-10-05" and "change_usd left empty: the previous session 2026-10-02"
+               in g["reason"] for g in d["gaps"])
+    # a session the twin wrote no record for: not known, never stepped over
+    state, twin, c = _events(tmp_path / "m", {PREV: {"events/a": 10.0}, S: {"events/a": 30.0},
+                                              MON: {"events/a": 70.0}})
+    d = co.step_eod_equity(c(), MON, clk(MON), {})
+    assert rows(state)[-1][:3] == ["2026-10-05", "90070.0", ""] and d["spans"] == []
+    assert any("2026-10-02 is not there" in g["reason"] for g in d["gaps"])
+    # the record's base (the session before the segment) is never passed: the first row stays empty
+    state, twin, c = _events(tmp_path / "b", {dt.date(2026, 9, 29): {"events/a": 1.0},
+                                              PREV: {"events/a": None}, S: {"events/a": 30.0}})
+    d = co.step_eod_equity(c(), S, clk(S), {})
+    assert rows(state)[-1][:3] == ["2026-10-01", "90030.0", ""] and d["spans"] == []
+
+
+def test_the_site_and_the_daily_page_read_a_record_with_a_spanned_change(tmp_path):
+    from dashboard import build as bd
+    from dashboard import export as ex
+    from ops import daily_page as dp
+    state, twin, c = _events(tmp_path, {PREV: {"events/a": 10.0}, S: {"events/a": 30.0},
+                                        NEXT: {"events/a": None}, MON: {"events/a": 70.0}})
+    co.step_eod_equity(c(), MON, clk(MON), {})
+    r = ex.official("events", state)
+    assert [(x["date"], x["equity"], x["change_usd"]) for x in r["value"]["rows"]] == [
+        ("2026-09-30", 90010.0, None), ("2026-10-01", 90030.0, 20.0), ("2026-10-05", 90070.0, 40.0)]
+    assert "blocked" not in bd.daily_record({"official": r, "session": {"UNMEASURED": "none in this test"}})
+    got = {"eod_events": (state / co.EOD_FILE).read_text(), "src_events": sw.sources_path(state).read_text()}
+    o = dp.book_reading("events", got, {}, risk_report=False)["official"]
+    assert o["to_date"] == pytest.approx(60.0)
+
+
+def test_a_null_beside_a_value_that_is_not_a_number_or_an_unreadable_unmeasured_stays_a_gap(tmp_path):
+    """Release check of 7ff9e28: the two guards of `_unpriced_slugs` that no test pinned. A record whose
+    book slugs hold a null and a NaN, or whose slug_pnl_unmeasured is not a dict, is not a session left
+    unvalued for a missing close only: it is never stepped over."""
+    state, twin, c = _events(tmp_path, {PREV: {"events/a": 10.0}, S: {"events/a": 30.0, "events/b": 1.0},
+                                        NEXT: {"events/a": None, "events/b": float("nan")},
+                                        MON: {"events/a": 70.0, "events/b": 2.0}})
+    d = co.step_eod_equity(c(), MON, clk(MON), {})
+    assert rows(state)[-1][:3] == ["2026-10-05", "90072.0", ""] and d["spans"] == []
+    state, twin, c = _events(tmp_path / "u", {PREV: {"events/a": 10.0}, S: {"events/a": 30.0},
+                                              NEXT: {"events/a": None}, MON: {"events/a": 70.0}})
+    v = json.loads((twin / NEXT.isoformat() / "verify.json").read_text())
+    v["slug_pnl_unmeasured"] = "unreadable"                   # neither a dict nor naming the slug
+    (twin / NEXT.isoformat() / "verify.json").write_text(json.dumps(v))
+    d = co.step_eod_equity(c(), MON, clk(MON), {})
+    assert rows(state)[-1][:3] == ["2026-10-05", "90070.0", ""] and d["spans"] == []

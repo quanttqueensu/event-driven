@@ -1294,6 +1294,18 @@ E-2026-12-21-01).
 |---|---|
 | How to stop a hung Gateway from missing sessions: a watchdog installed tonight, the same with the three send slots of release-20261208-1, or built only | **"Watchdog tonight."** A root timer (03:15, 08:45, 11:45, 15:05 Mon-Fri; 18:20 Sunday) restarts `quantt-ibgw.service` when nothing listens on its API port at three looks a minute apart, never in a twin window or beside a twin job, at most 3 times a day; it never connects to the Gateway (`quantt/deploy/vm/ibgw_watchdog.sh`). The three slots stay out of this release. "No phone" stands: the watchdog sends no alert |
 
+### Team lead, 2026-12-23 — a session with no ledger value
+
+Asked by question prompt after the public site dropped the Event Book from 2026-12-18: on 2026-12-17
+Nasdaq printed no closing auction for INGN or KROS, so the twin left the events slugs holding them
+unvalued, the book had no row that day, and its 2026-12-18 change was left empty; the site, orient and
+the daily page refused the blank (`EVIDENCE_LOG` E-2026-12-23-01).
+
+| question | ruling |
+|---|---|
+| How to record the Event Book's 2026-12-18 change | **"Two-day change."** The change runs from the ledger's value at the 2026-12-16 close to the 2026-12-18 close (+$504.20), labelled as covering 2026-12-17 and 2026-12-18; 2026-12-17 keeps no row and nothing is guessed. A hand edit of the cell would not hold (the collector rebuilds every IBKR row from the twin's records each data day), so the collector writes it: across any session the twin leaves unvalued for a missing close, never a quarantined slug (`quantt/collect/collect.py` `_twin_change`, EOD_SPAN in data.log) |
+| When it ships, and the arming through tonight's installs | **"Tonight if it passes"** the release check, after the watchdog; **"Yes, keep all armed"**: the twin send, core, C4 and events back to armed after the installs, as before them |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |
@@ -1362,3 +1374,4 @@ E-2026-12-21-01).
 | 2026-12-03 | §5 records the team lead's rulings of 2026-12-02 and 2026-12-03: Alpaca kept for its data, the twin's feed fixed ahead of the freeze, PBT's reorganization (an untradable leftover held apart, 2026-12-02 booked once by a checked one-off, the send re-armed after it), the release check's preview step waived for release-20261203-1, and the escrow's value labelled unknown. | team lead, in the session |
 | 2026-12-03 | §5 records the team lead's ruling that the public site shows IBKR's record only, the Event Book's strategies rebuilt from the twin, and a screen for shorts into a pending reorganization to build for after the freeze. | team lead, in the session |
 | 2026-12-21 | §5 records the team lead's ruling of 2026-12-21: a watchdog restarts the IB Gateway when its API port stays closed, installed the same night; the three send slots stay out. | team lead, in the session |
+| 2026-12-23 | §5 records the team lead's rulings of 2026-12-23: a session with no ledger value gives the next row a change across it (two-day change, logged), shipped tonight if the release check passes, with every book kept armed through the installs. | team lead, in the session |

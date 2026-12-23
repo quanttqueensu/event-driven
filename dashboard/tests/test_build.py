@@ -665,3 +665,88 @@ def test_an_unmeasured_risk_report_is_not_measured_and_the_page_still_builds(sna
             b["risk"]["value"].update(largest_share=None, top3_share=None, gross=None, net=None, groups={})
     html = B.render(snap)
     assert "not measured" in html and "largest ·" not in html
+
+
+def test_a_book_with_a_two_session_change_keeps_every_books_pnl_and_is_labelled():
+    """Release check of 7ff9e28 (2026-12-23): with the Event Book's 2026-12-17 unvalued and its 12-18 change
+    running from 12-16 (team lead, "Two-day change"), the site dropped the core's and C4's 12-17 P&L from
+    the portfolio and from their own figures. Each book's P&L on the page must be the change in its own
+    record, and the note must say that 17 Dec is counted with 18 Dec (fails on 7ff9e28: the core +200 for
+    +700, C4 +100 for -900, and the note read "left out: a book has no record for it yet")."""
+    def rows(eqs, skip=()):
+        out, prev = [], None
+        for d, e in eqs:
+            if d not in skip:
+                out.append({"date": d, "equity": float(e), "change_usd": None if prev is None else float(e - prev)})
+                prev = e
+        return out
+    dates = ["2026-12-01", "2026-12-02", "2026-12-16", "2026-12-17", "2026-12-18"]
+    series = {"cef": rows(zip(dates, [100000, 100010, 100100, 100600, 100700])),
+              "c4": rows(zip(dates, [100000, 99990, 100050, 99050, 99100])),
+              "events": rows(zip(dates, [90000, 90005, 90010, 90300, 90320]), skip={"2026-12-17"})}
+    titles = {"cef": "Fixed Income Book", "c4": "Equity Cross-Asset Book", "events": "Event Book"}
+    snap = {"books": [{"name": n, "title": titles[n], "session": {},
+                       "official": {"value": {"rows": r, "record_source": "ibkr_twin_ledger", "since": "2026-12-02"}},
+                       "start": {"value": {"first_send": "2026-12-02"}}} for n, r in series.items()]}
+    pf = B.portfolio(snap)
+    got = {x["b"]["name"]: x["p"]["pnl"] for x in pf["books"]}
+    want = {n: r[-1]["equity"] - r[0]["equity"] for n, r in series.items()}
+    assert got == pytest.approx(want) and pf["p"]["pnl"] == pytest.approx(sum(want.values()))
+    assert pf["folded"] == [("2026-12-17", "2026-12-18", ("events",))] and pf["pending"] == []
+    note = B.folded_notes(pf)
+    assert "17 Dec 2026 is counted with 18 Dec 2026: Event Book has no value for it in its record" in note
+    assert "from 17 Dec 2026 to 18 Dec 2026 is shown as one session" in note
+    # The positioning's bars are each book's newest row; the portfolio's 18 Dec carries 17 Dec, so no total is
+    # made (release check of 879af47: its bar read -40 beside book bars summing to +460), and the Event Book's
+    # bar says it covers both sessions
+    ps = B.positioning(snap, pf)
+    assert ps["total"] is None and ps["date"] == "2026-12-18"
+    assert ps["why"] == ("the portfolio's 18 Dec 2026 also counts 17 Dec 2026, which the Event Book had no value "
+                         "for, so its P&L is not one session's")
+    assert {r["b"]["name"]: r["covers"] for r in ps["rows"]} == {"cef": [], "c4": [], "events": ["2026-12-17"]}
+    assert ("Event Book: its P&amp;L of 18 Dec 2026 covers 17 Dec 2026 and 18 Dec 2026; its record has no value "
+            "for 17 Dec 2026.") in B.span_notes(ps)
+
+
+def _ledger_rows(eqs, skip=()):
+    out, prev = [], None
+    for d, e in eqs:
+        if d not in skip:
+            out.append({"date": d, "equity": float(e), "change_usd": None if prev is None else float(e - prev)})
+            prev = e
+    return out
+
+
+def _fold_snap(series: dict) -> dict:
+    titles = {"cef": "Fixed Income Book", "c4": "Equity Cross-Asset Book", "events": "Event Book"}
+    return {"books": [{"name": n, "title": titles[n], "session": {},
+                       "official": {"value": {"rows": r, "record_source": "ibkr_twin_ledger", "since": "2026-12-02"}},
+                       "start": {"value": {"first_send": "2026-12-02"}}} for n, r in series.items()]}
+
+
+def test_a_spanning_change_names_only_the_sessions_after_the_books_previous_row():
+    """Release check of 03e4149 (2026-12-23). (a) The Event Book has no 17 Dec and the core no 18 Dec: both
+    fold into 21 Dec, but the Event Book's 21 Dec change is one session (its 18 Dec carried 17 Dec), so only
+    the core's line is made. (b) While the other books have not written 18 Dec, both sessions are pending,
+    not folded, and the Event Book's two-session 18 Dec still says so (03e4149 named 17 Dec for the Event
+    Book in (a), and nothing in (b))."""
+    d6 = ["2026-12-01", "2026-12-02", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21"]
+    a = _fold_snap({"cef": _ledger_rows(zip(d6, [100000, 100010, 100100, 100600, 100700, 100750]), skip={"2026-12-18"}),
+                    "c4": _ledger_rows(zip(d6, [100000, 99990, 100050, 99050, 99100, 99000])),
+                    "events": _ledger_rows(zip(d6, [90000, 90005, 90010, 90300, 90320, 90330]), skip={"2026-12-17"})})
+    pf = B.portfolio(a)
+    assert [(s, d) for s, d, _ in pf["folded"]] == [("2026-12-17", "2026-12-21"), ("2026-12-18", "2026-12-21")]
+    ps = B.positioning(a, pf)
+    assert {r["b"]["name"]: r["covers"] for r in ps["rows"]} == {"cef": ["2026-12-18"], "c4": [], "events": []}
+    assert ps["total"] is None
+    assert B.span_notes(ps) == ('<p class="meta">Fixed Income Book: its P&amp;L of 21 Dec 2026 covers 18 Dec 2026 '
+                                'and 21 Dec 2026; its record has no value for 18 Dec 2026.</p>')
+    d5 = d6[:5]
+    b = _fold_snap({"cef": _ledger_rows(zip(d5[:4], [100000, 100010, 100100, 100600])),
+                    "c4": _ledger_rows(zip(d5[:4], [100000, 99990, 100050, 99050])),
+                    "events": _ledger_rows(zip(d5, [90000, 90005, 90010, 90300, 90320]), skip={"2026-12-17"})})
+    pf = B.portfolio(b)
+    assert pf["folded"] == [] and [s for s, _ in pf["pending"]] == ["2026-12-17", "2026-12-18"]
+    ps = B.positioning(b, pf)
+    assert {r["b"]["name"]: r["covers"] for r in ps["rows"]} == {"cef": [], "c4": [], "events": ["2026-12-17"]}
+    assert "Event Book: its P&amp;L of 18 Dec 2026 covers 17 Dec 2026 and 18 Dec 2026" in B.span_notes(ps)

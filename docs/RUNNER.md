@@ -317,7 +317,16 @@ and the twin records it reads are in `quantt/session/switch.py`.
 - **The P&L of record (`quantt.collect`, step `eod_equity`).** From `from` on, no Alpaca read and
   no Alpaca row: each session's row is the book's capital plus its slugs' `slug_pnl` from the
   twin's verify record (the ledger at the official close), and `change_usd` its change from the
-  previous NYSE session's twin record. The file keeps the collector's four columns, so orient,
+  previous NYSE session's twin record. **A session with no ledger value (team lead 2026-12-23,
+  "Two-day change")**: when a held symbol had no official close, the twin's record leaves the
+  slug null and that session has no row; the next row's `change_usd` then runs from the newest
+  earlier session whose record values the whole book, and data.log says so in a `DATA EOD_SPAN
+  <date> change_usd <x> runs from the ledger's value at the close of <since>: <sessions> had no
+  value of its own` line (also the step's `spans` detail). Never across a quarantined slug, a
+  session with no record, or the segment's base: those stay a gap (2026-12-17, INGN and KROS,
+  had left the events book's 2026-12-18 change empty and the site without the book). A revision
+  of the change alone names it: `EOD_REVISED <date> equity <x> -> <x>, change_usd <old> -> <new>`.
+  The file keeps the collector's four columns, so orient,
   prod_state, the daily page and the site keep reading it. The change of source is dated beside
   it in `<state>/eod_equity_sources.json` (one segment per source, first and last date), with a
   `SOURCE_CHANGE` line in data.log. The equity LEVEL changes at the switch (Alpaca's account since
