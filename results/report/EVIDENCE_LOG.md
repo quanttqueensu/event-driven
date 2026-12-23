@@ -6931,3 +6931,40 @@ that adds it does not exist when it is written.
 - source: `quantt/deploy/vm/ibgw_watchdog.sh` @ `b59765a`; `quantt/deploy/install_twin_vm.sh` @ `b59765a`
 - supports: §5
 - status: current
+
+### E-2026-12-23-01 · Incident: the public site has left out the Event Book since 2026-12-18; its 2026-12-18 change was empty because the twin had no official close for two held names on 2026-12-17
+- kind: incident
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - the twin's 2026-12-17 record (`prints.json` gaps): no closing-auction print with condition 'M' from the primary exchange for INGN or KROS; its `slug_pnl` is null for `events/pead_small_long` and `events/specdiv_wait`, `slug_pnl_unmeasured` empty [V]
+  - `events/eod_equity.csv`: no 2026-12-17 row; 2026-12-18 equity 167185.52 with an empty change_usd; 2026-12-16 equity 166681.325 [V]
+  - the site's export: "events/eod_equity.csv: 2026-12-18: an official row after the first has no change_usd"; the built performance page, 2026-12-21 21:50: "Not included: Event Book (its official history could not be read)", AUM $200,475 for two books [V]
+  - a hand edit of the cell would not hold: on each data day the collector rebuilds every IBKR row from the twin's records and would write the blank back (`quantt/collect/collect.py` `_eod_by_source`) [V]
+  - separately, and older: the nightly risk report's exposure block has read UNMEASURED for core and C4 since 2026-12-02 ("its holdings are the twin ledger's, which this report does not read yet"), so the site's largest-position and top-3 cells read "not measured"; the events book has no risk report [V]
+- source: `quantt/collect/collect.py` @ `2f38b97`; `dashboard/export.py` @ `2f38b97`; the VM's state and site build, read 2026-12-21 and 2026-12-23
+- supports: §5
+- status: current
+
+### E-2026-12-23-02 · Ruling: a session with no ledger value gives the next row a change across it ("Two-day change"); shipped tonight if the release check passes; every book kept armed through the installs
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - "Two-day change": the 2026-12-18 change is the ledger's value at the 2026-12-18 close less its value at the 2026-12-16 close, +$504.20, labelled as covering 2026-12-17 and 2026-12-18; 2026-12-17 keeps no row [V]
+  - "Tonight if it passes"; "Yes, keep all armed" (the twin send, core, C4 and events back to armed after tonight's installs) [V]
+- source: `docs/SYSTEM.md` @ `2f38b97` (the base; §5 "Team lead, 2026-12-23 — a session with no ledger value" added on branch `eod-span-change`)
+- supports: §5
+- status: current
+
+### E-2026-12-23-03 · Build: the collector's IBKR change runs across a session the twin left unvalued for a missing close (EOD_SPAN), replayed on the VM's records; on branch `eod-span-change`, not installed
+- kind: release
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - `_twin_change` steps back over a previous session whose record exists and leaves a slug of the book null for a missing close only (not quarantined, every other value a finite number), never past the segment's base, and stops at a missing or unreadable record; each such row is logged once as `DATA EOD_SPAN` when written or revised, and listed every run in the step's `spans` detail; a revision of the change alone now names it in `EOD_REVISED` [V]
+  - replayed locally on copies of the VM's events, core and C4 files and the twin's records 2026-11-30 to 2026-12-22: the events file changes in one cell (2026-12-18 change_usd empty -> 504.20) and logs "2026-12-18 change_usd 504.20 runs from the ledger's value at the close of 2026-12-16: 2026-12-17 had no value of its own"; core and C4 identical, nothing logged; the site's reader then reads the events record (15 rows, -$4,169.13 from the 2026-12-01 base to 2026-12-22) [V]
+  - tests: five new in `quantt/collect/tests/test_collect_switch.py` (the span, the old blank filled and named, two sessions spanned, quarantine / missing record / base stay gaps, the site and the daily page read it); all five fail on `2f38b97` [V]
+- source: `quantt/collect/collect.py` @ `2f38b97` (the base); the change on branch `eod-span-change`
+- supports: §5
+- status: current (branch `eod-span-change`, local)
