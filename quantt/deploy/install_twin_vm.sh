@@ -794,9 +794,11 @@ enable_units() {
   systemctl restart quantt-ibgw.service || die "quantt-ibgw.service failed to start; read ${LOGS}/ibgw.err.log"
   # shellcheck disable=SC2086
   systemctl enable --now ${JOB_TIMERS} >/dev/null
-  # Its timer was stopped above and check_root_zone_window refused a running watchdog, so no run is in
-  # its looks beside the restart; the first run is its next slot, and it leaves a Gateway started under
-  # 10 minutes ago alone.
+  # Its timer was stopped above and check_root_zone_window refused a running watchdog at the start. A run
+  # that its timer began between that check and the stop above is not stopped by it; such a run sees the
+  # Gateway's main process change at this restart and records LEFT (ibgw_watchdog.sh re-reads it before
+  # acting; release check of b59765a). Its first run after the install is its next slot, and it leaves a
+  # Gateway started under 10 minutes ago alone.
   systemctl enable --now quantt-ibgw-watchdog.timer >/dev/null
 }
 

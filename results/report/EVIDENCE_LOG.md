@@ -6906,3 +6906,28 @@ that adds it does not exist when it is written.
 - source: `quantt/deploy/vm/ibgw_watchdog.sh` @ `50c2f55`; `quantt/deploy/install_twin_vm.sh` @ `50c2f55`
 - supports: §5
 - status: current (branch `ibgw-watchdog`, local)
+
+### E-2026-12-22-01 · Incident: the Gateway's 03:00 restart hung at "Authenticating" a third time; the reviewed watchdog script, run once by hand, restarted it at 07:03 and the session traded
+- kind: incident
+- era: ALPACA
+- date: 2026-12-22
+- figures:
+  - `/var/log/quantt-twin/ibgw.out.log`: "Authenticating (trying for another 18 seconds)..." opened at 03:00:38 and no "Login has completed" followed; at 07:01 nothing listened on 4002 [V]
+  - the watchdog script at `b59765a` (the release-checked fix, not yet installed), piped to `sudo sh -s` on the VM as the repair scripts travel, nothing installed: "2026-12-22 07:03:41 RESTART port 4002 closed at 3 looks 60s apart; quantt-ibgw.service up 1351774s; restart 1 of at most 3 today" and "07:04:03 UP port 4002 open 20s after the restart"; IBC "Login has completed" at 07:04:04 [V]
+  - the session of 2026-12-22: the twin sent 58 MOC orders, verify PASS, ledger booked to 2026-12-22 (cef 9/9, c4 2/2, events 42/44 full) [V]
+  - the hangs so far: the 03:00 restarts of 2026-12-09, 2026-12-15 and 2026-12-22; the restart of 2026-12-23 logged in at 03:01:02 [V]
+- source: `quantt/deploy/vm/ibgw_watchdog.sh` @ `b59765a`; the VM files named above, read 2026-12-22 and 2026-12-23
+- supports: §5
+- status: current
+
+### E-2026-12-22-02 · Release check: b59765a (the IB Gateway watchdog, fixed) GO from both reviewers; tagged release-20261222-1
+- kind: release
+- era: ALPACA
+- date: 2026-12-22
+- figures:
+  - execution-engineer: both findings fixed, no new order-path defect; the deploy tests 111 passed at b59765a, and 15 of b59765a's watchdog tests fail against 50c2f55's script and installer [V]
+  - quant-reviewer: all three findings fixed, each fix proved by removing it from a scratch copy (a new test turns red); full pytest passes at b59765a; the watchdog tests also pass under /bin/dash [V]
+  - nits, not blocking, addressed in text after the tag: the installer's enable_units comment overstated (a watchdog run begun between the opening check and the timer stop is not stopped, and records LEFT when the main process changes); a VNC viewer left connected keeps the watchdog standing down while the health board shows OK (RUNBOOK 9.3 now says so); a failed `systemctl show` in the installer's new check reads as "not running" (the watchdog's own re-read makes it harmless) [V]
+- source: `quantt/deploy/vm/ibgw_watchdog.sh` @ `b59765a`; `quantt/deploy/install_twin_vm.sh` @ `b59765a`
+- supports: §5
+- status: current

@@ -1864,7 +1864,9 @@ says every condition; RUNNER.md "The Gateway's watchdog"). What it did: `sudo ta
 walk its closed-port path on the VM without touching the Gateway: `sudo sh
 /opt/quantt-ibgw/bin/ibgw_watchdog.sh --port 4999 --record /tmp/wd.record --dry` (outside the
 windows; about two minutes; ends WOULD-RESTART). A person who stops the Gateway on purpose is left
-alone: the watchdog acts only on an active unit.
+alone: the watchdog acts only on an active unit. **It also stands down while `quantt-ibgw-vnc.service`
+is up (§9.5)**, recording LEFT and exiting 0: close the viewer when the login is done, because a
+viewer left connected keeps the watchdog from acting and the health board shows the job as OK.
 
 **Book files across the two clones (2026-12-04).** The twin reads three book files from the books'
 clone (`quantt/twin/books.py` `BOOKS_CLONE_FILES`), the events one through the events runner's
