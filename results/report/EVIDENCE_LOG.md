@@ -7010,3 +7010,17 @@ that adds it does not exist when it is written.
 - source: `dashboard/build.py` @ `879af47`; `dashboard/metrics.py` @ `879af47`; the fix on branch `eod-span-change`
 - supports: §5
 - status: current (branch `eod-span-change`, local)
+
+### E-2026-12-23-07 · Release check: release-20261222-1..03e4149 GO from both reviewers; the quant-reviewer's two label cases fixed; tonight's install order
+- kind: release
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - quant-reviewer: GO for release-20261222-1..03e4149; positioning withholds the total over a folded session; two low label cases in the new line: a session an earlier change already carried was named again (two books unvalued on consecutive sessions), and a two-session change had no line while the sessions were still pending; fixed: the line names only sessions after the book's own previous record row, folded or pending; the test fails on 03e4149 [V]
+  - with nothing folded, nine page states (the sample, the seven states of the page-level test, a plain IBKR snapshot) render the same HTML at 879af47 and 03e4149, by the quant-reviewer [V]
+  - execution-engineer: no order-path defect; the code that decides, sizes or sends (quantt/twin, broker, session, sleeves, ops/twin, ops/books, ops/sleeves, ops/specs, src/deploy, scripts/cef, the unit templates) is byte-identical from release-20261206-1; the events collector runs from the books' clone (`WorkingDirectory=/home/quantt/prod/quantt-alpaca`, `-m quantt.collect`), so moving that clone is enough [V]
+  - correction to E-2026-12-23-04: the 2026-12-18 cell fills on the first events collector run on the new code (17:20 when the clone has moved), which writes every row it can before it raises for the unfinished data day; not after the twin's next verify, by the execution-engineer [V]
+  - install order the reviews set: the site clone first and before 17:20 (otherwise the 7ff9e28 site code publishes the core +$741.18 and C4 +$2,050.86 once the cell fills); the core and C4 between 16:31 and 17:10 (the 17:10 collect runs every step of the new data day and holds the installer); the twin after 18:00, once verify.log shows 2026-12-23 PASS (its install restarts the Gateway and rewrites twin-send with DRY_RUN=1) [V]
+- source: `dashboard/build.py` @ `03e4149`; `quantt/deploy/install_events_vm.sh` @ `03e4149`; `quantt/deploy/install_prod.py` @ `03e4149`
+- supports: §5
+- status: current (branch `eod-span-change`, local)

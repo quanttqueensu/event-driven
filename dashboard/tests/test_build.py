@@ -706,3 +706,47 @@ def test_a_book_with_a_two_session_change_keeps_every_books_pnl_and_is_labelled(
     assert {r["b"]["name"]: r["covers"] for r in ps["rows"]} == {"cef": [], "c4": [], "events": ["2026-12-17"]}
     assert ("Event Book: its P&amp;L of 18 Dec 2026 covers 17 Dec 2026 and 18 Dec 2026; its record has no value "
             "for 17 Dec 2026.") in B.span_notes(ps)
+
+
+def _ledger_rows(eqs, skip=()):
+    out, prev = [], None
+    for d, e in eqs:
+        if d not in skip:
+            out.append({"date": d, "equity": float(e), "change_usd": None if prev is None else float(e - prev)})
+            prev = e
+    return out
+
+
+def _fold_snap(series: dict) -> dict:
+    titles = {"cef": "Fixed Income Book", "c4": "Equity Cross-Asset Book", "events": "Event Book"}
+    return {"books": [{"name": n, "title": titles[n], "session": {},
+                       "official": {"value": {"rows": r, "record_source": "ibkr_twin_ledger", "since": "2026-12-02"}},
+                       "start": {"value": {"first_send": "2026-12-02"}}} for n, r in series.items()]}
+
+
+def test_a_spanning_change_names_only_the_sessions_after_the_books_previous_row():
+    """Release check of 03e4149 (2026-12-23). (a) The Event Book has no 17 Dec and the core no 18 Dec: both
+    fold into 21 Dec, but the Event Book's 21 Dec change is one session (its 18 Dec carried 17 Dec), so only
+    the core's line is made. (b) While the other books have not written 18 Dec, both sessions are pending,
+    not folded, and the Event Book's two-session 18 Dec still says so (03e4149 named 17 Dec for the Event
+    Book in (a), and nothing in (b))."""
+    d6 = ["2026-12-01", "2026-12-02", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21"]
+    a = _fold_snap({"cef": _ledger_rows(zip(d6, [100000, 100010, 100100, 100600, 100700, 100750]), skip={"2026-12-18"}),
+                    "c4": _ledger_rows(zip(d6, [100000, 99990, 100050, 99050, 99100, 99000])),
+                    "events": _ledger_rows(zip(d6, [90000, 90005, 90010, 90300, 90320, 90330]), skip={"2026-12-17"})})
+    pf = B.portfolio(a)
+    assert [(s, d) for s, d, _ in pf["folded"]] == [("2026-12-17", "2026-12-21"), ("2026-12-18", "2026-12-21")]
+    ps = B.positioning(a, pf)
+    assert {r["b"]["name"]: r["covers"] for r in ps["rows"]} == {"cef": ["2026-12-18"], "c4": [], "events": []}
+    assert ps["total"] is None
+    assert B.span_notes(ps) == ('<p class="meta">Fixed Income Book: its P&amp;L of 21 Dec 2026 covers 18 Dec 2026 '
+                                'and 21 Dec 2026; its record has no value for 18 Dec 2026.</p>')
+    d5 = d6[:5]
+    b = _fold_snap({"cef": _ledger_rows(zip(d5[:4], [100000, 100010, 100100, 100600])),
+                    "c4": _ledger_rows(zip(d5[:4], [100000, 99990, 100050, 99050])),
+                    "events": _ledger_rows(zip(d5, [90000, 90005, 90010, 90300, 90320]), skip={"2026-12-17"})})
+    pf = B.portfolio(b)
+    assert pf["folded"] == [] and [s for s, _ in pf["pending"]] == ["2026-12-17", "2026-12-18"]
+    ps = B.positioning(b, pf)
+    assert {r["b"]["name"]: r["covers"] for r in ps["rows"]} == {"cef": [], "c4": [], "events": ["2026-12-17"]}
+    assert "Event Book: its P&amp;L of 18 Dec 2026 covers 17 Dec 2026 and 18 Dec 2026" in B.span_notes(ps)

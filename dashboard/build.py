@@ -420,9 +420,14 @@ def positioning(snap: dict, pf: dict) -> dict:
         eq = row["equity"] if row else None
         if priced and pos["n"] and eq and not as_of:
             pos = dict(pos, gross_x=pos["gross_usd"] / eq, net_x=pos["net_usd"] / eq)
-        # the sessions this book's newest change also covers: it had no value for them (team lead
-        # 2026-12-23, "Two-day change": labelled as covering both)
-        covers = sorted(s for s, d, names in pf.get("folded", []) if row and d == row["date"] and b["name"] in names)
+        # the sessions this book's newest change also covers (team lead 2026-12-23, "Two-day change":
+        # labelled as covering both): those after its previous record row and before its newest that it has
+        # no row for, folded or still pending in the portfolio. Bounded by the previous row, so a session an
+        # earlier change already carried is never named (release check of 03e4149).
+        rec_rows = daily_record(b).get("rows") or []
+        prev = rec_rows[-2]["date"] if row and len(rec_rows) > 1 else None
+        gaps = [(s, names) for s, _, names in pf.get("folded", [])] + list(pf.get("pending", []))
+        covers = sorted(s for s, names in gaps if prev and prev < s < row["date"] and b["name"] in names)
         rows.append({"b": b, "date": row["date"] if row else None, "pnl": row["change_usd"] if row else None,
                      "kind": kind, "equity": eq, "unmeasured": why, "pos": pos, "priced": priced, "as_of": as_of,
                      "covers": covers})
