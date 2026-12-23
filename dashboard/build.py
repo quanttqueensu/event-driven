@@ -199,9 +199,9 @@ def portfolio(snap: dict) -> dict:
         books.append({"b": b, "kind": kind, "first": start, "rows": tr, "base": tr[0]["date"], "dated": dated,
                       "p": M.profile(dated), "pending": pending["date"] if pending and pending["date"] >= start else None})
     out = {"books": books, "excluded": excluded, "blocked": blocked, "unjoined": unjoined, "dated": [], "comp": [],
-           "left": 0, "p": None, "base": None, "first": None, "aum": None}
+           "left": 0, "folded": [], "pending": [], "p": None, "base": None, "first": None, "aum": None}
     if books:
-        comp, left = M.composite({x["b"]["name"]: x["rows"] for x in books})
+        comp, by_book, folded, pending = M.composite_by_book({x["b"]["name"]: x["rows"] for x in books})
         if comp:
             dated = [(d, r, pnl) for d, r, pnl, _, _ in comp]
             # AUM (team lead, 2026-11-24: "it should show our capital at the top (or AUM)"): the summed
@@ -211,23 +211,48 @@ def portfolio(snap: dict) -> dict:
             aum = sum(next(r["equity"] for r in x["rows"] if r["date"] == d)
                       for x in books if x["b"]["name"] in active)
             # ONE SET OF SESSIONS (team lead, 2026-11-24: "the performance tab should always be consistent
-            # numbers throughout (even when alpaca numbers replace them), always"). A session the portfolio
-            # leaves out (a book has no record for it) is left out of every book's figures too, so the
-            # books' P&L always sums to the portfolio's and every chart covers the same sessions. A book
-            # with no session in the portfolio yet is named, not shown.
-            counted = {(n, t[0]) for t in comp for n in t[4]}
+            # numbers throughout (even when alpaca numbers replace them), always"). Every book's figures run
+            # over the portfolio's counted sessions, from the composite's own per-book series, so the books'
+            # P&L always sums to the portfolio's and every chart covers the same sessions. A session one
+            # book has no row for is counted with the next counted session, for every book, and named in a
+            # note (metrics.composite_by_book; release check of 7ff9e28, 2026-12-23: filtering each book's
+            # own series dropped the core's and C4's 2026-12-17 P&L). A book with no session in the
+            # portfolio yet is named, not shown.
             kept = []
             for x in books:
-                own = [t for t in x["dated"] if (x["b"]["name"], t[0]) in counted]
+                own = by_book.get(x["b"]["name"], [])
                 if not own:
                     excluded.append((x["b"], "its sessions are not in the portfolio yet: another book has no record for them"))
                     continue
                 if len(own) != len(x["dated"]):
                     x = dict(x, dated=own, p=M.profile(own))
                 kept.append(x)
-            out.update(books=kept, dated=dated, comp=comp, left=left, p=M.profile(dated),
+            out.update(books=kept, dated=dated, comp=comp, left=len(folded) + len(pending), folded=folded,
+                       pending=pending, p=M.profile(dated),
                        base=min(x["base"] for x in kept), first=min(x["first"] for x in kept), aum=(d, aum))
     return out
+
+
+def folded_notes(pf: dict) -> str:
+    """One line for each counted session that carries sessions a book had no value for (the team lead's
+    "Two-day change", 2026-12-23: the change is labelled as covering both sessions)."""
+    titles = {x["b"]["name"]: x["b"]["title"] for x in pf["books"]}
+    titles.update({b["name"]: b["title"] for b, _ in pf["excluded"] + pf["blocked"]})
+    groups = {}
+    for s, d, names in pf.get("folded", []):
+        g = groups.setdefault(d, ([], set()))
+        g[0].append(s)
+        g[1].update(names)
+    out = []
+    for d, (ss, names) in sorted(groups.items()):
+        who = " and ".join(titles.get(n, n) for n in sorted(names))
+        days = " and ".join(fmt_short(s) for s in ss)
+        out.append(f'<p class="meta">{escape(days)} {"is" if len(ss) == 1 else "are"} counted with '
+                   f'{escape(fmt_short(d))}: {escape(who)} {"has" if len(names) == 1 else "have"} no value for '
+                   f'{"it" if len(ss) == 1 else "them"} in {"its" if len(names) == 1 else "their"} record, so '
+                   f'every book\'s P&L from {escape(fmt_short(ss[0]))} to {escape(fmt_short(d))} is shown as one '
+                   f'session.</p>')
+    return "".join(out)
 
 
 def _na(p: dict) -> str:
@@ -602,8 +627,9 @@ def portfolio_section(snap: dict, pf: dict) -> str:
         return f'<section class="section"><div class="wrap"><h2>Portfolio</h2>{record_note(snap)}{why}</div></section>'
     p = pf["p"]
     colour = lambda x: BOOK_COLOURS.get(x["b"]["name"], COMBINED_COLOUR)                    # noqa: E731
-    notes = "".join([f'<p class="meta">{pf["left"]} {"session" if pf["left"] == 1 else "sessions"} left out: a '
-                     'book has no record for it yet.</p>'] if pf["left"] else []) + "".join(
+    notes = folded_notes(pf) + "".join([f'<p class="meta">{len(pf["pending"])} '
+                                         f'{"session" if len(pf["pending"]) == 1 else "sessions"} left out: a book '
+                                         'has no record for it yet.</p>'] if pf["pending"] else []) + "".join(
         f'<p class="meta">{escape(b["title"])} not included: {escape(w)}.</p>' for b, w in pf["excluded"]) + "".join(
         f'<p class="meta">{escape(b["title"])}: {escape(w)}.</p>' for b, w in pf["unjoined"])
     # Return and P&L are shown apart and the return is named time-weighted: on 2026-11-24 the portfolio

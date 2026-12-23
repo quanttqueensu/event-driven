@@ -6968,3 +6968,32 @@ that adds it does not exist when it is written.
 - source: `quantt/collect/collect.py` @ `2f38b97` (the base); the change on branch `eod-span-change`
 - supports: §5
 - status: current (branch `eod-span-change`, local)
+
+### E-2026-12-23-04 · Release check: 7ff9e28 (the two-day change) NO-GO; with the Event Book readable again, the site's portfolio left out 2026-12-17 and dropped the core's and C4's P&L for it; fixed on the branch
+- kind: release
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - quant-reviewer, finding 1: `dashboard/metrics.py` `composite` left a session out whole when an active book had no row, and `dashboard/build.py` `portfolio` filtered each book's own series to the counted sessions, so the core's and C4's 2026-12-17 changes appeared nowhere on the site once the events record was readable [V]
+  - measured on the VM's snapshot with the replayed events record: the 7ff9e28 site code showed the core +$741.18 (its record +$828.73), C4 +$2,050.86 (its record +$814.33), the portfolio -$1,377.09; the fixed code shows each book's own record and the portfolio -$2,526.07; the VM's 2026-12-17 rows: cef change_usd 87.55, c4 -1236.53 [V]
+  - the fix: `metrics.composite_by_book` folds a session one book has no row for into the next counted session (each book's changes since the session it was last counted on, on that row's capital), returns each book's series from the same arithmetic, and names the folded sessions; the page says "17 Dec 2026 is counted with 18 Dec 2026: Event Book has no value for it in its record, so every book's P&L from 17 Dec 2026 to 18 Dec 2026 is shown as one session" (the ruling's label) [V]
+  - no-op: with nothing left out the fold is the old arithmetic exactly (a test compares floats for equality); the site built from the VM's current snapshot with 7ff9e28's and the fixed dashboard code is byte for byte the same [V]
+  - finding 2 (the span's label reached no reader) answered by the page's note above; finding 3: the two guards of `_unpriced_slugs` no test pinned are pinned now, each test red with its guard removed [V]
+  - execution-engineer: no order-path defect (the only order-path reader of eod_equity.csv, `quantt/session/drawdown.py` `read_series`, reads `date` and `equity`, which the change does not write); the cell fills on the first collector run on the new code after the twin's next verify [V]
+- source: `dashboard/metrics.py` @ `7ff9e28`; `dashboard/build.py` @ `7ff9e28`; the fix on branch `eod-span-change`
+- supports: §5
+- status: current (branch `eod-span-change`, local)
+
+### E-2026-12-23-05 · Incident: a reviewer's full test run with GIT_DIR set to the real repository committed fixtures into it, 11:48 to 11:53 ET; repaired, nothing pushed
+- kind: incident
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - the execution-engineer reviewer exported 7ff9e28 with `git archive` (no .git) and ran the suite with GIT_DIR at the main checkout's .git so the no-op proofs could read old commits; every fixture's git call in its tmp_path then acted on the real .git: commits on eod-span-change (10), HEAD switched to a fixture branch `upstream`, the index replaced, refs/remotes/origin/main moved, `[user] name = t` written to the shared config, a worktree record and a branch `wt` [V]
+  - repaired at about 11:58 ET, refs only: the [user] section removed, origin fetched (origin/main 2f38b979), eod-span-change reset to 7ff9e28, HEAD and the index restored from it (status clean), the stray branches and worktree record removed; the other session (fresh-start-20261223 at 8e9bda03, authored by the team lead) verified it and reproduced the mechanism on a throwaway repository [V]
+  - GitHub untouched: main 2f38b979, no stray branch or tag, no push event after 16:30Z other than the merge of PR #152 [V]
+  - an older local tag `v1` (tagger t, 2026-11-03) is an earlier leak of the same kind, local only, left in place [V]
+  - guard to follow, not in this release: the root conftest.py refusing to start while GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR or GIT_INDEX_FILE is set, and test_panels_noop's docstring saying "use a clone" [V]
+- source: `ops/tests/test_checkout.py` @ `7ff9e28`; the main checkout's HEAD reflog, read 2026-12-23
+- supports: §5
+- status: current

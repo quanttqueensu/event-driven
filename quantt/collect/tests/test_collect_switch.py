@@ -520,3 +520,21 @@ def test_the_site_and_the_daily_page_read_a_record_with_a_spanned_change(tmp_pat
     got = {"eod_events": (state / co.EOD_FILE).read_text(), "src_events": sw.sources_path(state).read_text()}
     o = dp.book_reading("events", got, {}, risk_report=False)["official"]
     assert o["to_date"] == pytest.approx(60.0)
+
+
+def test_a_null_beside_a_value_that_is_not_a_number_or_an_unreadable_unmeasured_stays_a_gap(tmp_path):
+    """Release check of 7ff9e28: the two guards of `_unpriced_slugs` that no test pinned. A record whose
+    book slugs hold a null and a NaN, or whose slug_pnl_unmeasured is not a dict, is not a session left
+    unvalued for a missing close only: it is never stepped over."""
+    state, twin, c = _events(tmp_path, {PREV: {"events/a": 10.0}, S: {"events/a": 30.0, "events/b": 1.0},
+                                        NEXT: {"events/a": None, "events/b": float("nan")},
+                                        MON: {"events/a": 70.0, "events/b": 2.0}})
+    d = co.step_eod_equity(c(), MON, clk(MON), {})
+    assert rows(state)[-1][:3] == ["2026-10-05", "90072.0", ""] and d["spans"] == []
+    state, twin, c = _events(tmp_path / "u", {PREV: {"events/a": 10.0}, S: {"events/a": 30.0},
+                                              NEXT: {"events/a": None}, MON: {"events/a": 70.0}})
+    v = json.loads((twin / NEXT.isoformat() / "verify.json").read_text())
+    v["slug_pnl_unmeasured"] = "unreadable"                   # neither a dict nor naming the slug
+    (twin / NEXT.isoformat() / "verify.json").write_text(json.dumps(v))
+    d = co.step_eod_equity(c(), MON, clk(MON), {})
+    assert rows(state)[-1][:3] == ["2026-10-05", "90070.0", ""] and d["spans"] == []

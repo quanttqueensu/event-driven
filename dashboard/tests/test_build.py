@@ -665,3 +665,34 @@ def test_an_unmeasured_risk_report_is_not_measured_and_the_page_still_builds(sna
             b["risk"]["value"].update(largest_share=None, top3_share=None, gross=None, net=None, groups={})
     html = B.render(snap)
     assert "not measured" in html and "largest ·" not in html
+
+
+def test_a_book_with_a_two_session_change_keeps_every_books_pnl_and_is_labelled():
+    """Release check of 7ff9e28 (2026-12-23): with the Event Book's 2026-12-17 unvalued and its 12-18 change
+    running from 12-16 (team lead, "Two-day change"), the site dropped the core's and C4's 12-17 P&L from
+    the portfolio and from their own figures. Each book's P&L on the page must be the change in its own
+    record, and the note must say that 17 Dec is counted with 18 Dec (fails on 7ff9e28: the core +200 for
+    +700, C4 +100 for -900, and the note read "left out: a book has no record for it yet")."""
+    def rows(eqs, skip=()):
+        out, prev = [], None
+        for d, e in eqs:
+            if d not in skip:
+                out.append({"date": d, "equity": float(e), "change_usd": None if prev is None else float(e - prev)})
+                prev = e
+        return out
+    dates = ["2026-12-01", "2026-12-02", "2026-12-16", "2026-12-17", "2026-12-18"]
+    series = {"cef": rows(zip(dates, [100000, 100010, 100100, 100600, 100700])),
+              "c4": rows(zip(dates, [100000, 99990, 100050, 99050, 99100])),
+              "events": rows(zip(dates, [90000, 90005, 90010, 90300, 90320]), skip={"2026-12-17"})}
+    titles = {"cef": "Fixed Income Book", "c4": "Equity Cross-Asset Book", "events": "Event Book"}
+    snap = {"books": [{"name": n, "title": titles[n], "session": {},
+                       "official": {"value": {"rows": r, "record_source": "ibkr_twin_ledger", "since": "2026-12-02"}},
+                       "start": {"value": {"first_send": "2026-12-02"}}} for n, r in series.items()]}
+    pf = B.portfolio(snap)
+    got = {x["b"]["name"]: x["p"]["pnl"] for x in pf["books"]}
+    want = {n: r[-1]["equity"] - r[0]["equity"] for n, r in series.items()}
+    assert got == pytest.approx(want) and pf["p"]["pnl"] == pytest.approx(sum(want.values()))
+    assert pf["folded"] == [("2026-12-17", "2026-12-18", ("events",))] and pf["pending"] == []
+    note = B.folded_notes(pf)
+    assert "17 Dec 2026 is counted with 18 Dec 2026: Event Book has no value for it in its record" in note
+    assert "from 17 Dec 2026 to 18 Dec 2026 is shown as one session" in note
