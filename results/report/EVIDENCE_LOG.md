@@ -6852,3 +6852,82 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current (branch `twin-hardening`, local)
 
+
+### E-2026-12-21-01 · Incident: the IB Gateway's 03:00 daily restart hung at "Authenticating" twice, and the IBKR twin sent nothing on 7 of the 9 sessions from 2026-12-09 to 2026-12-18
+- kind: incident
+- era: ALPACA
+- date: 2026-12-21
+- figures:
+  - the twin's verify record on the VM (`/home/quantt/quantt_state/twin/verify.log`, read 2026-12-21 over ssh): 2026-12-09, -10, -11, -15, -16, -17 and -18 each "REFUSED: [gateway] could not open an API session to 127.0.0.1:4002 as client 31: ConnectionRefusedError"; 2026-12-14 sent 241 of 261 orders before the 15:46:30 cut-off; the last full send, 2026-12-08, sent 104 MOC orders [V]
+  - the Gateway's log (`/var/log/quantt-twin/ibgw.out.log`): on 2026-12-09 at 03:00:40 and on 2026-12-15 at 03:00:49 IBC's daily restart opened "Authenticating (trying for another 18 seconds)..." and logged nothing more until IBC's Sunday cold restart, "Login has not completed: exiting immediately", at 2026-12-13 18:00:00 and 2026-12-20 18:00:01; on the other days in the log the same restart reached "Login has completed" within 45 s (03:00:45 on 12-08, 03:00:42 on 12-14, 03:00:38 on 12-21) [V]
+  - `quantt-ibgw.service` active since 2026-12-06 15:32:07 EST with NRestarts=0: systemd saw a live process, so `Restart=always` never fired; the probes and the 19:05 feed met the same refusal (probe.err.log, feed-evening.err.log); by the 2026-11-25 ruling "No phone" nothing else reported it, and the health board shows it only when run [V]
+  - the books kept deciding and their official rows kept moving: the 2026-12-09 to 2026-12-18 P&L of record is the drift of the positions left by the sends of 2026-12-08 and 2026-12-14, not the books' intended holdings; the events book's `eod_equity.csv` has no 2026-12-17 row, so its 2026-12-18 change is blank and orient prints its record at IBKR UNMEASURED [V]
+  - not established, reported for a ruling: the Gateway's cgroup at 2026-12-21 14:14 ET held 300,044,288 bytes in memory and 453,156,864 in swap, peak 546,668,544, against MemoryHigh 520M, on a VM of 944 MB with 532 MB of swap in use; whether that throttling stalls the 03:00 login is not shown [U]
+  - found in the same pass, separate: the shadow runner's 07:20 run of 2026-12-21 exited 3 (FRED answered 403 to `fredgraph.csv?id=DGS2`, so `core_rates_hedge` cannot refresh; Yahoo returned no prices for 17 fund tickers in the UIT-termination set); every shadow book still decided [V]
+- source: `quantt/deploy/install_twin_vm.sh` @ `7a3da30` (the Gateway unit: `Restart=always`, MemoryHigh 520M; IBC AutoRestartTime 03:00 in `quantt/deploy/ibc_config.py` @ `7a3da30`); the VM files named above, read 2026-12-21
+- supports: §5
+- status: current
+
+### E-2026-12-21-02 · Ruling: a watchdog restarts the IB Gateway when its API port stays closed, built and installed tonight
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-21
+- figures:
+  - none (a ruling). Asked by question prompt after E-2026-12-21-01, with three choices (watchdog tonight; watchdog with the three send slots of release-20261208-1; build only): **"Watchdog tonight (Recommended)"**. The three slots stay out of this release. The alert offered with it is not built: "No phone" (2026-11-25) stands until the team lead rules on it
+- source: `results/report/EVIDENCE_LOG.md` @ `7a3da30` (E-2026-12-07-01, E-2026-12-08-01: the three slots)
+- supports: §5
+- status: current
+
+### E-2026-12-21-03 · Build: the IB Gateway's watchdog (`quantt/deploy/vm/ibgw_watchdog.sh`, its service and timer in the twin installer); on branch `ibgw-watchdog`, not installed
+- kind: release
+- era: ALPACA
+- date: 2026-12-21
+- figures:
+  - the watchdog runs as root at 03:15, 08:45, 11:45 and 15:05 Mon-Fri and 18:20 Sunday, New York; it reads the API port's listener with `ss -ltnH` and never connects to the Gateway; it restarts `quantt-ibgw.service` only when the unit is active, its main process has run 600 s, the port is closed at 3 looks 60 s apart, it is outside 12:20-13:00, 15:20-16:00 and 17:30-18:00 on weekdays and 02:55-03:10 on any day, no `quantt-twin-*` job runs, and fewer than 3 restarts are recorded for the New York date; a unit that is not active is left alone; a failed `ss` refuses [V]
+  - each verdict is a line in `/var/log/quantt-twin/ibgw-watchdog.record`; a restart that does not reopen the port within 240 s, a failed `systemctl restart`, or the day's cap with the port closed fails the unit, which the health board's JOBS section lists; no alert leaves the VM [V]
+  - the twin installer copies it root-owned to `/opt/quantt-ibgw/bin`, writes, validates and enables its units, and lists them in ALL_UNITS; the books' installer's `TWIN_UNIT_FILES` names them, so a C4 or `--reports` install does not refuse beside them [V]
+  - tests: `quantt/deploy/tests/test_ibgw_watchdog.py` runs the script against fake `ss`, `systemctl`, `ps`, `date` and `sleep` (the wedge restarted once and back up, still down, reopened between looks, starting, not active, every window, a running twin job, the daily cap, a failed `ss`, a neighbouring port, `--dry`, bad arguments) and reads the units; all fail on `7a3da30`, where the script does not exist [V]
+- source: `quantt/deploy/install_twin_vm.sh` @ `7a3da30` (the base); the new files on branch `ibgw-watchdog`
+- supports: §5
+- status: current (branch `ibgw-watchdog`, local)
+
+### E-2026-12-21-04 · Release check: 50c2f55 (the IB Gateway watchdog) NO-GO; it read the Gateway's state once and could undo a person's stop or restart a fresh Gateway mid-login, and it ignored a VNC login; fixed on the branch
+- kind: release
+- era: ALPACA
+- date: 2026-12-21
+- figures:
+  - checks of 50c2f55: full pytest exit 0; doc audit 0 DRIFT; the deploy tests 104 passed in the execution-engineer's run [V]
+  - both reviewers, independently: `ActiveState` and `MainPID` were read once before the two minutes of looks, then `systemctl restart`, which starts an inactive unit, ran; reproduced with stateful fakes: a stop during the looks gave RESTART then UP, and a Gateway restarted by someone else during the looks was restarted again with its old age in the record [V]
+  - both reviewers: a person logging in through `quantt-ibgw-vnc.service` (RUNBOOK 9.5, where STILL-DOWN and CAP send them) would have had the Gateway, and the VNC unit that Requires= it, restarted under them [V]
+  - quant-reviewer: the second window-and-job check was not pinned (deleting it left the tests green), and a failed `systemctl list-units` read as "no twin job running" [V]
+  - the fix: just before restarting, the unit must still be active with the same main process (otherwise LEFT); the call is `systemctl try-restart`, which does nothing to a stopped unit; LEFT while the VNC unit is active or activating, at both checks; a failed `list-units` or VNC read refuses; the installer stops the watchdog's timer before its own Gateway restart, refuses while a watchdog run is active, and lists the watchdog before the Gateway so uninstall stops it first; the stated worst-case run is 7 min 40 s (systemd's 90 s default stop timeout counted) [V]
+  - new tests, each failing on 50c2f55: a stop during the looks, a new main process during the looks, a VNC login before and during the looks, a window and a twin job that begin during the looks, a failed `list-units`, the installer's timer stop, refusal and order; `test_ibgw_watchdog.py` 47 passed on the fix [V]
+  - not changed, reported as not blocking: a Gateway that listens but has lost IBKR's servers or stopped answering is not restarted (the probe reports it); a port that closes after 15:05 is not looked at until 03:15; orient's TWIN line does not list the watchdog timer; hand-run twin commands are covered only by the port being closed [S]
+- source: `quantt/deploy/vm/ibgw_watchdog.sh` @ `50c2f55`; `quantt/deploy/install_twin_vm.sh` @ `50c2f55`
+- supports: §5
+- status: current (branch `ibgw-watchdog`, local)
+
+### E-2026-12-22-01 · Incident: the Gateway's 03:00 restart hung at "Authenticating" a third time; the reviewed watchdog script, run once by hand, restarted it at 07:03 and the session traded
+- kind: incident
+- era: ALPACA
+- date: 2026-12-22
+- figures:
+  - `/var/log/quantt-twin/ibgw.out.log`: "Authenticating (trying for another 18 seconds)..." opened at 03:00:38 and no "Login has completed" followed; at 07:01 nothing listened on 4002 [V]
+  - the watchdog script at `b59765a` (the release-checked fix, not yet installed), piped to `sudo sh -s` on the VM as the repair scripts travel, nothing installed: "2026-12-22 07:03:41 RESTART port 4002 closed at 3 looks 60s apart; quantt-ibgw.service up 1351774s; restart 1 of at most 3 today" and "07:04:03 UP port 4002 open 20s after the restart"; IBC "Login has completed" at 07:04:04 [V]
+  - the session of 2026-12-22: the twin sent 58 MOC orders, verify PASS, ledger booked to 2026-12-22 (cef 9/9, c4 2/2, events 42/44 full) [V]
+  - the hangs so far: the 03:00 restarts of 2026-12-09, 2026-12-15 and 2026-12-22; the restart of 2026-12-23 logged in at 03:01:02 [V]
+- source: `quantt/deploy/vm/ibgw_watchdog.sh` @ `b59765a`; the VM files named above, read 2026-12-22 and 2026-12-23
+- supports: §5
+- status: current
+
+### E-2026-12-22-02 · Release check: b59765a (the IB Gateway watchdog, fixed) GO from both reviewers; tagged release-20261222-1
+- kind: release
+- era: ALPACA
+- date: 2026-12-22
+- figures:
+  - execution-engineer: both findings fixed, no new order-path defect; the deploy tests 111 passed at b59765a, and 15 of b59765a's watchdog tests fail against 50c2f55's script and installer [V]
+  - quant-reviewer: all three findings fixed, each fix proved by removing it from a scratch copy (a new test turns red); full pytest passes at b59765a; the watchdog tests also pass under /bin/dash [V]
+  - nits, not blocking, addressed in text after the tag: the installer's enable_units comment overstated (a watchdog run begun between the opening check and the timer stop is not stopped, and records LEFT when the main process changes); a VNC viewer left connected keeps the watchdog standing down while the health board shows OK (RUNBOOK 9.3 now says so); a failed `systemctl show` in the installer's new check reads as "not running" (the watchdog's own re-read makes it harmless) [V]
+- source: `quantt/deploy/vm/ibgw_watchdog.sh` @ `b59765a`; `quantt/deploy/install_twin_vm.sh` @ `b59765a`
+- supports: §5
+- status: current

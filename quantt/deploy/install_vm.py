@@ -742,9 +742,11 @@ C4_FEED_UNIT_FILES = ("quantt-c4-shadow-feed.service", "quantt-c4-shadow-feed.ti
 # refuse beside them. THE SEND UNITS SEND ORDERS (the IBKR paper account). Knowing their names changes
 # nothing about them: this installer never writes, starts, stops or arms them. Pinned to the shell
 # installer's ALL_UNITS by test_twin_unit_names_are_the_ones_the_twin_installer_writes.
+# The Gateway's watchdog (team lead 2026-12-21; quantt/deploy/vm/ibgw_watchdog.sh) is the twin installer's
+# too: a root service and timer that restart quantt-ibgw.service when its API port stays closed.
 TWIN_UNIT_FILES = (
     "quantt-ibgw.service", "quantt-ibgw-vnc.service", "quantt-ibgw-secret.service",
-    "quantt-twin-secret.service") + tuple(
+    "quantt-twin-secret.service", "quantt-ibgw-watchdog.service", "quantt-ibgw-watchdog.timer") + tuple(
     f"quantt-twin-{job}.{kind}" for job in ("send", "verify", "probe", "feed-close", "feed-evening")
     for kind in ("service", "timer"))
 # Pinned to bootstrap_ibgw.sh's FW_UNIT by test_twin_bootstrap_unit_is_the_one_the_bootstrap_writes.

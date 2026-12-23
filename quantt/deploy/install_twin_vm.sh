@@ -27,12 +27,14 @@
 #   /var/cache/quantt-ibgw/            the two downloads, kept only if their sha256 is the pinned one
 #   /home/quantt/Jts/ibgateway/<major> the IB Gateway, installed unattended as quantt (install4j -q -dir)
 #   /opt/ibc-<version>                 IBC, unpacked, root-owned and read-only to quantt
-#   /opt/quantt-ibgw/bin/              ibgw_run.sh and ibc_config.py copied from the code, root-owned
+#   /opt/quantt-ibgw/bin/              ibgw_run.sh, ibc_config.py and ibgw_watchdog.sh copied from the code, root-owned
 #   <state>/twin                       the twin's state directory (0700, quantt)
 #   quantt-ibgw-secret.service         vault -> /run/quantt-ibgw/login.env (paper username, password)
 #   quantt-twin-secret.service         vault -> /run/quantt-twin/ibkr.env (the expected account id)
 #   quantt-ibgw.service                Xvfb + IBC + the Gateway; config.ini generated into tmpfs
 #   quantt-ibgw-vnc.service            ON DEMAND only: x11vnc on 127.0.0.1:5947 for a manual login
+#   quantt-ibgw-watchdog .service + .timer   root: restarts quantt-ibgw.service when its API port stays
+#                                      closed (quantt/deploy/vm/ibgw_watchdog.sh; team lead 2026-12-21)
 #   quantt-twin-send / -verify / -probe .service + .timer
 #   (the port filter, quantt-ibgw-firewall.service, is the bootstrap's: bootstrap_ibgw.sh; checked here)
 #   /srv/quantt-ibkr-feed[-staging]    B10's feed directory (quantt:quantt-shadow 2750) and its requests/
@@ -72,6 +74,14 @@
 #            so a logged-out Gateway shows on the daily page before a send would miss.
 #   The Gateway restarts itself daily at 03:00 (IBC AutoRestartTime), outside 12:20-13:00, 15:20-16:00,
 #   17:30-18:00 and the 22:00-01:00 decides.
+#   watchdog 03:15 08:45 11:45 15:05 Mon-Fri and 18:20 Sunday: after IBC's 03:00 daily and 18:00 Sunday
+#            restarts, and before each probe and send window. On 2026-12-09 and 2026-12-15 the 03:00
+#            restart hung at "Authenticating" with the API port closed until Sunday's cold restart, and
+#            7 of 9 sessions sent nothing (EVIDENCE_LOG E-2026-12-21-01). It restarts the unit only when
+#            nothing listens on the port at three looks a minute apart, never in a window above, never
+#            while a twin job runs or a person is logged in through VNC, at most 3 times a day; it never
+#            connects to the Gateway. A run ends within about 7 min 40 s, before the probe that follows it
+#            (09:00, 12:00, 15:15).
 #
 # MEMORY (free hosting: Standard_B2pts_v2, 944 MB, about 634 MB available, 2 GB swap; 2026-11-25).
 #   JVM heap -Xmx${HEAP_MB}m in the Gateway's ibgateway.vmoptions. IBKR's "4000 MB" is a heap
@@ -121,7 +131,10 @@ GW_PORT="4002"
 
 JOB_TIMERS="quantt-twin-send.timer quantt-twin-verify.timer quantt-twin-probe.timer quantt-twin-feed-close.timer quantt-twin-feed-evening.timer"
 JOB_SERVICES="quantt-twin-send.service quantt-twin-verify.service quantt-twin-probe.service quantt-twin-feed-close.service quantt-twin-feed-evening.service"
-ALL_UNITS="${JOB_TIMERS} ${JOB_SERVICES} quantt-twin-secret.service quantt-ibgw-secret.service quantt-ibgw.service quantt-ibgw-vnc.service"
+# The Gateway's watchdog (team lead 2026-12-21) is in ALL_UNITS, never in the job lists: root, it sends
+# nothing and carries no DRY_RUN. It is listed BEFORE the Gateway, so uninstall stops it first, and
+# enable_units stops its timer before restarting the Gateway (release check of 50c2f55).
+ALL_UNITS="${JOB_TIMERS} ${JOB_SERVICES} quantt-ibgw-watchdog.timer quantt-ibgw-watchdog.service quantt-twin-secret.service quantt-ibgw-secret.service quantt-ibgw.service quantt-ibgw-vnc.service"
 
 # B10: the feed's reader and its directories. SHADOW_USER = shadow/deploy/install_shadow_vm.sh SVC_USER.
 SHADOW_USER="quantt-shadow"
@@ -207,6 +220,10 @@ check_root_zone_window() {
   fi
   running="$(systemctl list-units --type=service --state=activating,running --no-legend 'quantt-twin-*' | awk '{print $1}' | tr '\n' ' ')"
   [ -z "$(echo "${running}" | tr -d ' ')" ] || die "a twin job is running: ${running}"
+  # A watchdog run in its looks would act on the Gateway this script restarts (release check of 50c2f55).
+  case "$(systemctl show -p ActiveState --value quantt-ibgw-watchdog.service 2>/dev/null)" in
+    activating|active|reloading|deactivating) die "quantt-ibgw-watchdog.service is running; wait for it to end (at most 10 minutes)" ;;
+  esac
 }
 
 check_layout() {
@@ -218,7 +235,7 @@ check_layout() {
     [ -f "${PROD}/${f}" ] || die "the books' clone ${PROD} lacks ${f} (QUANTT_BOOKS_CLONE)"
   done
   [ -x "${PY}" ] || die "${PY} is not an executable interpreter"
-  for f in quantt/twin/run.py quantt/broker/ibkr.py quantt/deploy/ibc_config.py quantt/deploy/vm/ibgw_run.sh ops/twin/ibkr_twin.json \
+  for f in quantt/twin/run.py quantt/broker/ibkr.py quantt/deploy/ibc_config.py quantt/deploy/vm/ibgw_run.sh quantt/deploy/vm/ibgw_watchdog.sh ops/twin/ibkr_twin.json \
            quantt/twin/feed.py quantt/broker/ibkr_market.py ops/twin/ibkr_feed.json \
            quantt/twin/residues.py ops/twin/residues.json quantt/twin/quarantine.py; do
     [ -f "${CODE}/${f}" ] || die "${CODE}/${f} is missing"
@@ -396,6 +413,7 @@ install_bin() {
   install -o root -g root -m 755 "${CODE}/quantt/deploy/vm/ibgw_check_firewall.sh" "${BIN}/ibgw_check_firewall.sh"
   install -o root -g root -m 644 "${CODE}/quantt/deploy/vm/ibgw_check_display.py" "${BIN}/ibgw_check_display.py"
   install -o root -g root -m 644 "${CODE}/quantt/deploy/vm/own_dir.py" "${BIN}/own_dir.py"
+  install -o root -g root -m 755 "${CODE}/quantt/deploy/vm/ibgw_watchdog.sh" "${BIN}/ibgw_watchdog.sh"
 }
 
 make_state() {
@@ -713,6 +731,42 @@ UNIT
   # until the 20:30 verify retry's window (quantt/twin/feed.py windows) rather than five minutes.
   timer feed-close "Mon..Fri *-*-* 13:20:00" "Mon..Fri *-*-* 16:20:00"
   timer feed-evening "Mon..Fri *-*-* 19:05:00"
+  unit_file quantt-ibgw-watchdog.service <<UNIT
+# quantt-ibgw-watchdog.service : restarts quantt-ibgw.service when nothing listens on its API port
+# ${GW_PORT} (PAPER). ${TAG}. WRITTEN by quantt/deploy/install_twin_vm.sh.
+# ROOT, because systemctl restart needs it; it never connects to the Gateway and never sends,
+# reads or cancels an order. Every condition, the cap and the record: quantt/deploy/vm/ibgw_watchdog.sh.
+[Unit]
+Description=QUANTT IB Gateway watchdog (${TAG})
+After=quantt-ibgw.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh ${BIN}/ibgw_watchdog.sh --port ${GW_PORT} --record ${LOGS}/ibgw-watchdog.record
+TimeoutStartSec=600
+StandardOutput=append:${LOGS}/ibgw-watchdog.out.log
+StandardError=append:${LOGS}/ibgw-watchdog.err.log
+UNIT
+  unit_file quantt-ibgw-watchdog.timer <<UNIT
+# quantt-ibgw-watchdog.timer : New York wall-clock time. Persistent=false: a missed run is not replayed.
+# After IBC's own restarts (03:00 daily, 18:00 Sunday) and before the probe and send windows; never in
+# 12:20-13:00, 15:20-16:00 or 17:30-18:00 (the header's THE TIMES).
+[Unit]
+Description=QUANTT IB Gateway watchdog schedule
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 03:15:00
+OnCalendar=Mon..Fri *-*-* 08:45:00
+OnCalendar=Mon..Fri *-*-* 11:45:00
+OnCalendar=Mon..Fri *-*-* 15:05:00
+OnCalendar=Sun *-*-* 18:20:00
+AccuracySec=1s
+Persistent=false
+Unit=quantt-ibgw-watchdog.service
+
+[Install]
+WantedBy=timers.target
+UNIT
   for u in ${JOB_SERVICES}; do
     n="$(grep -c '^Environment=DRY_RUN=1$' "${UNIT_DIR}/${u}")" || true
     [ "${n}" = "1" ] || die "${UNIT_DIR}/${u} does not carry exactly one Environment=DRY_RUN=1"
@@ -721,7 +775,7 @@ UNIT
         || die "${UNIT_DIR}/${u}: staging must force DRY_RUN=1 and QUANTT_TWIN_STAGING=1 on its command line"
     fi
   done
-  for t in ${JOB_TIMERS}; do
+  for t in ${JOB_TIMERS} quantt-ibgw-watchdog.timer; do
     for c in $(grep '^OnCalendar=' "${UNIT_DIR}/${t}" | sed 's/^OnCalendar=//; s/ /_/g'); do
       systemd-analyze calendar "$(echo "${c}" | tr '_' ' ')" >/dev/null || die "${t}: systemd rejects OnCalendar ${c}"
     done
@@ -732,6 +786,7 @@ enable_units() {
   step "load and enable (the timers run DRY; the Gateway starts and IBC logs in)"
   # shellcheck disable=SC2086
   systemctl stop ${JOB_TIMERS} 2>/dev/null || true
+  systemctl stop quantt-ibgw-watchdog.timer 2>/dev/null || true
   systemctl daemon-reload
   systemctl enable quantt-ibgw-secret.service quantt-twin-secret.service quantt-ibgw.service >/dev/null
   systemctl restart quantt-ibgw-secret.service || die "quantt-ibgw-secret.service failed; read ${LOGS}/quantt-ibgw-secret.err.log (names only)"
@@ -739,6 +794,12 @@ enable_units() {
   systemctl restart quantt-ibgw.service || die "quantt-ibgw.service failed to start; read ${LOGS}/ibgw.err.log"
   # shellcheck disable=SC2086
   systemctl enable --now ${JOB_TIMERS} >/dev/null
+  # Its timer was stopped above and check_root_zone_window refused a running watchdog at the start. A run
+  # that its timer began between that check and the stop above is not stopped by it; such a run sees the
+  # Gateway's main process change at this restart and records LEFT (ibgw_watchdog.sh re-reads it before
+  # acting; release check of b59765a). Its first run after the install is its next slot, and it leaves a
+  # Gateway started under 10 minutes ago alone.
+  systemctl enable --now quantt-ibgw-watchdog.timer >/dev/null
 }
 
 check_listeners() {
@@ -791,6 +852,7 @@ summary() {
 IBKR twin installed (${TAG}). NOT ARMED: every twin job unit has DRY_RUN=1, no AUTO_ARMED was written$( [ -n "${STAGING}" ] && echo ", and STAGING forces DRY_RUN=1 and QUANTT_TWIN_STAGING=1: it can never send" ).
   state ${STATE}; code ${CODE}; Gateway ${GW_VERSION} (heap ${HEAP_MB} MB, MemoryMax ${MEM_MAX}); IBC ${IBC_VERSION}; order precautions: ${PRECAUTIONS}
   B10 feed: ${FEED} (read by ${SHADOW_USER}); timers 13:20/16:20 after-close and 19:05 evening; port filter: table inet quantt_ibgw
+  Gateway watchdog: 03:15 08:45 11:45 15:05 Mon-Fri, 18:20 Sunday; record ${LOGS}/ibgw-watchdog.record
 
 NEXT, BY HAND (docs/RUNBOOK.md §9):
  1. Read the login:     sudo tail -n 40 ${LOGS}/ibgw.out.log
@@ -799,13 +861,13 @@ NEXT, BY HAND (docs/RUNBOOK.md §9):
  4. The dry check:      sudo sh ${CODE}/quantt/deploy/vm/run_twin.sh --tree ${CODE} --python ${PY} $( [ -n "${STAGING}" ] && echo "--staging " )send --dry --session <YYYY-MM-DD>
  5. The feed by hand:   sudo sh ${CODE}/quantt/deploy/vm/run_twin.sh --tree ${CODE} --python ${PY} $( [ -n "${STAGING}" ] && echo "--staging " )feed --slot intraday   (in a session, outside the twin's windows)
 DONE
-  systemctl list-timers 'quantt-twin-*' --no-pager || true
+  systemctl list-timers 'quantt-twin-*' quantt-ibgw-watchdog.timer --no-pager || true
 }
 
 uninstall() {
   check_root_zone_window
   step "stop and remove the twin's units (state, downloads, Gateway and IBC files are kept)"
-  for u in ${JOB_TIMERS}; do systemctl disable --now "${u}" 2>/dev/null || true; done
+  for u in ${JOB_TIMERS} quantt-ibgw-watchdog.timer; do systemctl disable --now "${u}" 2>/dev/null || true; done
   for u in ${ALL_UNITS}; do systemctl stop "${u}" 2>/dev/null || true; systemctl disable "${u}" 2>/dev/null || true; done
   for u in ${ALL_UNITS}; do
     case "${u}" in quantt-twin-*|quantt-ibgw*) rm -f "${UNIT_DIR}/${u}" ;; *) die "internal: ${u}" ;; esac

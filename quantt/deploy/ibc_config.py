@@ -49,6 +49,8 @@ install_twin_vm.sh refuses to start if one is missing from the pinned copy):
                                             (contract §8 N4); with "no" each order waits on a
                                             warning dialog nobody is there to click
   AutoRestartTime=03:00 AM                  the daily restart (no re-login), outside every window
+                                            (it hung at "Authenticating" on 2026-12-09 and -15; the
+                                            watchdog, quantt/deploy/vm/ibgw_watchdog.sh, restarts it)
                                             the desk runs in: 12:20-13:00, 15:20-16:00, 17:30-18:00,
                                             the 22:00-01:00 decides, and the 06:00 morning backstop
   ColdRestartTime=18:00                     IBC's Sunday full restart and re-login after the

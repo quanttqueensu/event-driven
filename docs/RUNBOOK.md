@@ -1855,6 +1855,19 @@ port 4002 on 127.0.0.1; trusted IPs 127.0.0.1 only; **Master Client ID** = the s
 connection is restored" OFF**; Auto restart 03:00 (IBC sets it); "Never lock". IBC sets the port,
 trading mode, read-only flags, precautions and auto-restart at every start.
 
+**The watchdog (team lead, 2026-12-21).** The installer also writes `quantt-ibgw-watchdog.service`
+and `.timer` (root; 03:15, 08:45, 11:45, 15:05 Mon-Fri and 18:20 Sunday), which restart the Gateway
+when nothing listens on its API port at three looks a minute apart (`quantt/deploy/vm/ibgw_watchdog.sh`
+says every condition; RUNNER.md "The Gateway's watchdog"). What it did: `sudo tail
+/var/log/quantt-twin/ibgw-watchdog.record` (one line a verdict: OK, RESTART, UP, STILL-DOWN, CAP,
+...). After a CAP or STILL-DOWN the login needs a person: read `ibgw.out.log`, then §9.5 (VNC). To
+walk its closed-port path on the VM without touching the Gateway: `sudo sh
+/opt/quantt-ibgw/bin/ibgw_watchdog.sh --port 4999 --record /tmp/wd.record --dry` (outside the
+windows; about two minutes; ends WOULD-RESTART). A person who stops the Gateway on purpose is left
+alone: the watchdog acts only on an active unit. **It also stands down while `quantt-ibgw-vnc.service`
+is up (§9.5)**, recording LEFT and exiting 0: close the viewer when the login is done, because a
+viewer left connected keeps the watchdog from acting and the health board shows the job as OK.
+
 **Book files across the two clones (2026-12-04).** The twin reads three book files from the books'
 clone (`quantt/twin/books.py` `BOOKS_CLONE_FILES`), the events one through the events runner's
 loader, which refuses a top-level key it does not know. Both installers check this before they
