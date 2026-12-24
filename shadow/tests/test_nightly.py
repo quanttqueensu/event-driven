@@ -239,3 +239,51 @@ def test_the_morning_run_is_monday_to_saturday():
     sh = (engine.REPO / "shadow" / "deploy" / "install_shadow_vm.sh").read_text()
     assert "OnCalendar=Mon..Sat *-*-* 07:20:00" in sh and "Tue..Sat" not in sh
 
+
+
+# ---- run order (team lead, 2026-12-06): oldest first, so a book added later never delays one already running
+
+def _dated(tmp_path, slug, started):
+    f = tmp_path / "books" / f"{slug}.json"
+    f.parent.mkdir(exist_ok=True)
+    f.write_text(json.dumps({
+        "slug": slug, "card": "none", "signal": "shadow.tests._signals:last_return", "fill": "next_close",
+        "panels": {"px": {"path": "px.parquet", "date_col": "date", "required_asof": True}},
+        "refresh": [], "notional_usd": 1_000_000, "started": started.isoformat(), "enabled": True}))
+    return book_mod.load(f)
+
+
+def test_books_run_oldest_first_whatever_their_slugs(tmp_path, capsys):
+    """A newer book whose slug sorts first used to refresh and decide before an older one (file
+    order), so its fetch could spend the time a live sleeve needs. Now the older book goes first.
+    Fails on a803141, which iterates in the order given."""
+    days = _days(5)
+    px = _px(days)
+    st = _state(tmp_path, px)
+    new = _dated(tmp_path, "a_new", days[2])
+    old = _dated(tmp_path, "z_old", days[1])
+    rc = nightly.run(st, [new, old], FakeSrc(px, days), check=_check(px), now=_at(days[3], 18, 45))
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert out.index(f"decide z_old {days[3]}") < out.index(f"decide a_new {days[3]}")
+
+
+def test_run_order_is_start_date_then_slug(tmp_path):
+    days = _days(3)
+    books = [_dated(tmp_path, s, d) for s, d in
+             (("b", days[1]), ("a", days[1]), ("c", days[0]), ("a0", days[2]))]
+    assert [b.slug for b in nightly.run_order(books)] == ["c", "a", "b", "a0"]
+
+
+def test_a_shared_panel_is_first_read_by_a_book_that_fetches():
+    """Under oldest-first order, the first book to read each panel path must carry a refresh:
+    a book that relies on another book's fetch (cef_exdate_after_cap on cef_exdate_after,
+    c4_spy_hedge on c4_mirror) must not start before the book that fetches for it, or it would
+    decide on yesterday's file."""
+    books = nightly.run_order(book_mod.load_all(engine.REPO / "shadow" / "books"))
+    first: dict = {}
+    for b in books:
+        for p in b.panels:
+            first.setdefault(p.path, b)
+    orphans = {path: b.slug for path, b in first.items() if not b.refresh}
+    assert not orphans, f"first reader of a panel has no refresh: {orphans}"

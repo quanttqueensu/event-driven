@@ -1,0 +1,16 @@
+{
+ "slug": "c4_pcef_const",
+ "card": "private: simonjarviss/quantt-research, desk/",
+ "signal": "shadow.signals.c4_pcef_hedge:pcef_const",
+ "panels": {
+  "plans": {"path": "c4_plans_v1.parquet", "date_col": "asof", "required_asof": true}
+ },
+ "refresh": [],
+ "fill": "next_close",
+ "notional_usd": 1000000,
+ "started": "2026-12-24",
+ "enabled": true,
+ "public": false,
+ "decides": "morning",
+ "compare_to": "c4_pcef_hedge"
+}

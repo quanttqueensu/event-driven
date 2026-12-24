@@ -10,8 +10,10 @@ that IBKR rewrites through the day and keeps no history of. The desk's own histo
 (data/cef/cef_borrow_history.parquet: FEERATE for 43 funds, 2021-09-13 to 2026-09-09) came
 from a fetcher deleted at the 2026-09-28 clean slate, and nothing was kept between that day and
 this module. A day not collected cannot be fetched later from anywhere. So this module does
-one thing, collect, and never decides anything: no book reads a fee to choose a position, and
-the fee is reported beside gross, never used to reject an idea.
+one thing, collect, and never decides anything itself. The fee is reported beside gross and
+never used to reject an idea. One shadow book family reads it to choose positions:
+c4_fee_cut and c4_fee_cut_cefetf (2026-12-05) cut C4's shorts by the fee, through the small
+panel shadow/fetch/c4_etf.py builds from the stamps stored here.
 
 THE SOURCE (docs/REFERENCES.md, IBKR short-stock availability file). No key, public HTTPS:
 URL below; IBKR also serves it by FTP (ftp2.interactivebrokers.com, user `shortstock`), which
@@ -35,8 +37,9 @@ as written (naive), and `fetched_at` (UTC, our clock) sits beside it so the reco
 The values change between stamps (PCN's fee went from 0.2500 to 0.6859 between 13:21:59 and
 13:37:36 that day), which is why every new stamp a run sees is kept.
 
-WHAT IT REFUSES, by raising (the nightly run then prints REFRESH FAILED and exits 3; no
-other book's decision reads anything this module writes):
+WHAT IT REFUSES, by raising (the nightly run then prints REFRESH FAILED and exits 3; only
+c4_fee_cut and c4_fee_cut_cefetf read what this module writes, through c4_etf's fee panel,
+and they decide on the stamps already stored, or are UNMEASURED if none is recent enough):
   * a first line that is not `#BOF|YYYY.MM.DD|HH:MM:SS`, a last line that is not `#EOF|<n>`,
     or a header that is not exactly the one above (a moved column is a different file);
   * an #EOF count that differs from the rows between the frame lines (a truncated download);
