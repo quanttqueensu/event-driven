@@ -7364,3 +7364,18 @@ that adds it does not exist when it is written.
 - source: `ops/twin/ibkr_twin.json` @ `7b599de2`; `quantt/twin/hold_one.py` @ `7b599de2`; the reviewers' verdicts of 2026-12-24 (a private file) and the release session's read-backs of 2026-12-25
 - supports: §5
 - status: current; it is the entry on the review and the install that E-2026-12-24-20 announced
+
+### E-2026-12-24-70 · Ruling: four event sleeves go back to simulation ("Move all four"): specdiv_wait, pead_small_long, units_exdate_after and units_exdate_before_after; not installed
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - `enabled` false for the four; their capital is 26,250 + 24,000 + 13,000 + 9,000 = 72,250 USD, and the four sleeves left on have 81,750 USD [V]
+  - confirmed by the team lead in the main session the same evening, with the order of the two releases: these four first, the second ruling of the day later [V]
+  - `broker.capital_usd` stays at 170,500 USD, because the collector builds every row of the record on it [V]
+  - the closing orders are not known here: they come from the twin's preview on the VM; `order-approver` gives or refuses the go, and the team lead gets the list for information (E-2026-12-24-50) [U]
+  - known gap: the public site counts strategies from the ledger's slugs, so it would go on saying eight (`dashboard/site.py` `event_strategies`) [V]
+  - two independent reviews on 2026-12-24, of be76c007 and of 4b5856a5: GO WITH FIXES, no path found to a wrong-way order, a double order or a hedge left alone. The second says to install after the send of 2026-12-28 and not before it, because Monday's list would be too long for a late slot [V]
+- source: the team lead's answer on a decision card, 2026-12-24 14:31 ET, and their words in the main session at about 18:34; the research and the review notes are private; `ops/sleeves/events_sleeves.json` @ `28c49b3b` (before the change)
+- supports: §5
+- status: current; not installed at the time of writing

@@ -779,7 +779,10 @@ def test_the_released_book_file_loads_and_every_slug_is_a_shadow_book():
     old = ["cef_exdate_after", "cef_exdate_before_after"]
     capped = {f"{s}_cap": s for s in old}
     assert cfg.book == "events" and len(cfg.sleeves) == 10
-    assert sorted(s.slug for s in cfg.sleeves if not s.enabled) == sorted(old)
+    # team lead, 2026-12-24 ("Move all four"): four more sleeves go back to their shadow books
+    simulated = ["specdiv_wait", "pead_small_long", "units_exdate_after", "units_exdate_before_after"]
+    assert sorted(s.slug for s in cfg.sleeves if not s.enabled) == sorted(old + simulated)
+    assert all(read(sr.REPO / "shadow" / "books" / f"{s}.json")["enabled"] is True for s in simulated)
     full = {"cef_exdate_after": 132000, "cef_exdate_before_after": 97000, "units_exdate_after": 52000,
             "units_exdate_before_after": 36000, "specdiv_wait": 105000, "specdiv_wait_small": 25000,
             "pead_small_long": 96000,
@@ -830,7 +833,7 @@ def test_the_released_book_file_loads_and_every_slug_is_a_shadow_book():
     # the eighth sleeve at its quarter: a long-only book capped at 10% a fund, so its largest
     # name is far under max_name_usd, and the account's sleeves together are under its equity
     assert 0.10 * c["uit_termination"] <= cfg.max_name_usd and sum(
-        s.capital_usd for s in cfg.sleeves if s.enabled) == 154000.0
+        s.capital_usd for s in cfg.sleeves if s.enabled) == 81750.0
 
 
 def test_send_exposure_at_the_released_cap():
