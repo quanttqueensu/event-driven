@@ -1,0 +1,214 @@
+"""One unanswered read, or one bad book, must not cost the day for every book (2026-12-24 reliability audit).
+
+THE INCIDENTS. On 2026-12-07 the Gateway did not answer one startup request, the 15:30 run ended there,
+and the backup ran out of time with 108 of 112 orders placed. The rest here were reproduced offline by the
+audit, never seen in prod: a bad field in the events plan refusing the core and C4, and a run that found no
+plan at all writing DONE, so plans saved before the backup slot were not sent and verify said PASS.
+
+What must stay true: an attempt that asks again never follows one that wrote STARTED, and a refusal that is
+an answer (a halt, a ledger break, the wrong account) is final at once."""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from quantt.broker.alpaca import AlpacaHTTPError
+from quantt.twin import run, verify
+from quantt.twin.tests import fakes as F
+from quantt.twin.tests.test_send import A, S, armed, world_and_books
+
+DAY = "2026-11-27"
+
+
+def _records(st):
+    return sorted(p.name for p in (st["twin"] / DAY).glob("send*.json"))
+
+
+def _gates(st):
+    return {r["gate"] for r in run.latest_send_record(st["twin"] / DAY)["refusals"]}
+
+
+def _failing_ibkr(d, w, times, *, attr="reachable", bad=False, good=True):
+    """The first `times` connections meet a broken Gateway, the later ones a healthy one."""
+    real, seen = d.ibkr, []
+
+    def ibkr(mode):
+        seen.append(mode)
+        setattr(w, attr, bad if len(seen) <= times else good)
+        return real(mode)
+    d.ibkr = ibkr
+    return seen
+
+
+def test_a_startup_request_that_times_out_once_does_not_cost_the_slot(tmp_path):
+    """2026-12-07. Fails on 9c2f176: the run ended at the first timeout with nothing sent."""
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    seen = _failing_ibkr(d, w, 2, attr="sync_error", bad="executions request timed out", good=None)
+    assert run.send(d) == run.EXIT_SENT, out.getvalue()
+    assert len(seen) == 3
+    syms = [(s, o.action) for _c, s, o in w.placed]
+    assert syms and len(syms) == len(set(syms)), "one set, once"
+    assert (st["twin"] / DAY / "DONE").exists()
+
+
+def test_a_gateway_that_stays_down_gives_way_to_the_next_slot_and_each_try_is_recorded(tmp_path):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    w.reachable = False
+    assert run.send(d) == run.EXIT_REFUSED and w.placed == []
+    assert F.et(2026, 11, 27, 12, 32, 30) < mk.now < F.et(2026, 11, 27, 12, 34)   # never past the 12:34 timer
+    assert len(_records(st)) > 10 and _gates(st) == {"gateway"}
+    mk.now = F.et(2026, 11, 27, 12, 40, 5)                                        # the last slot has its own room
+    assert run.send(d) == run.EXIT_REFUSED
+    assert F.et(2026, 11, 27, 12, 43) < mk.now < F.et(2026, 11, 27, 12, 45)       # and stops before it is too late
+    assert _gates(st) == {"gateway"}                                              # verify reads the cause, not "clock"
+
+
+def test_an_answer_is_final_a_halt_the_ledger_and_the_wrong_account_are_not_asked_again(tmp_path):
+    for i, break_it in enumerate((lambda st, w: (st["twin"] / "HALT").write_text("stop"),
+                                  lambda st, w: w.positions.update(ZZZ=5),
+                                  lambda st, w: setattr(w, "accounts", ["DU0000002"]))):
+        root = tmp_path / str(i)
+        root.mkdir()
+        st, w, mk, d, out = world_and_books(root)
+        armed(st)
+        break_it(st, w)
+        seen = _failing_ibkr(d, w, 0)
+        assert run.send(d) == run.EXIT_REFUSED and w.placed == []
+        assert len(seen) == 1, out.getvalue()
+
+
+def test_a_halt_beside_an_unanswered_rate_is_final(tmp_path):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    w.base, w.fx_bars = "CAD", []
+    (st["twin"] / "HALT").write_text("stop")
+    seen = _failing_ibkr(d, w, 0)
+    run.send(d)
+    assert len(seen) == 1 and {"halt", "buying_power"} <= _gates(st)
+
+
+def test_an_order_that_got_no_answer_is_never_followed_by_another_attempt(tmp_path):
+    """The one case where asking again would double the book."""
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+
+    def lost(*_a):
+        raise ConnectionError("the session dropped")
+    w.before_place = lost
+    seen = _failing_ibkr(d, w, 0)
+    assert run.send(d) == run.EXIT_FAIL
+    assert len(seen) == 1 and (st["twin"] / DAY / "STARTED").exists()
+
+
+def test_a_dry_check_asks_once(tmp_path):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    w.reachable = False
+    seen = _failing_ibkr(d, w, 99)
+    run.send(d, dry=True)
+    assert len(seen) == 1
+
+
+def test_a_clock_that_does_not_answer_is_asked_again(tmp_path):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    real, n = mk.clock, []
+
+    def clock():
+        n.append(1)
+        if len(n) <= 2:
+            raise AlpacaHTTPError("GET /v2/clock: no answer", status=None)
+        return real()
+    mk.clock = clock
+    assert run.send(d) == run.EXIT_SENT, out.getvalue()
+
+
+def test_an_alpaca_outage_through_the_slot_leaves_a_record_naming_it(tmp_path):
+    """Fails on 9c2f176: no record at all, so verify could only say that no send ran."""
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    real = mk.clock
+
+    def clock():
+        raise AlpacaHTTPError("GET /v2/clock: 503", status=503)
+    mk.clock = clock
+    assert run.send(d) == run.EXIT_FAIL and w.placed == []
+    mk.clock = real
+    mk.now = F.et(2026, 11, 27, 17, 45)
+    assert verify.verify(d) == 1
+    assert "/v2/clock: 503" in json.loads((st["twin"] / DAY / "verify.json").read_text())["reason"]
+
+
+@pytest.mark.parametrize("when", [F.et(2026, 11, 26, 12, 30, 5), F.et(2026, 11, 27, 9, 0), F.et(2026, 11, 27, 15, 30, 5)])
+def test_an_unread_clock_outside_a_slot_writes_no_send_record(tmp_path, when):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    mk.now = when
+
+    def clock():
+        raise AlpacaHTTPError("no answer", status=None)
+    mk.clock = clock
+    assert run.send(d) == run.EXIT_FAIL
+    assert not list(st["twin"].glob("2026-*/send*.json"))
+
+
+def test_no_plan_from_any_book_is_a_refusal_and_the_backup_sends_the_plans_that_came(tmp_path):
+    """Fails on 9c2f176: the first run wrote DONE, the backup idled, verify said PASS."""
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    saved = {b: (st[b] / DAY / "plan.json").read_text() for b in ("cef", "c4", "events")}
+    for b in saved:
+        (st[b] / DAY / "plan.json").unlink()
+    assert run.send(d) == run.EXIT_REFUSED and _gates(st) == {"no_plans"}
+    assert not (st["twin"] / DAY / "DONE").exists()
+    for b, text in saved.items():
+        (st[b] / DAY / "plan.json").write_text(text)
+    mk.now = F.et(2026, 11, 27, 12, 34, 5)
+    assert run.send(d) == run.EXIT_SENT and w.placed
+
+
+def test_no_plan_all_day_is_a_failed_day(tmp_path):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    for b in ("cef", "c4", "events"):
+        (st[b] / DAY / "plan.json").unlink()
+    run.send(d)
+    mk.now = F.et(2026, 11, 27, 17, 45)
+    assert verify.verify(d) == 1
+    assert "no_plans" in json.loads((st["twin"] / DAY / "verify.json").read_text())["reason"]
+
+
+def test_a_decided_book_with_nothing_to_change_is_still_nothing_to_send(tmp_path):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    F.write_core_plan(st["cef"], "cef", S, A, {}, {}, {})
+    for b in ("c4", "events"):
+        (st[b] / DAY / "plan.json").unlink()
+    assert run.send(d) == run.EXIT_NOTHING, out.getvalue()
+
+
+@pytest.mark.parametrize("closes,extra", [({"IWM": 229.0, "PDI": 0.0}, {}), ({"IWM": 229.0}, {"break_sum": "IWM"})])
+def test_a_bad_events_plan_holds_the_events_book_alone(tmp_path, closes, extra):
+    """Fails on 9c2f176: the core and C4 were refused with it."""
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    F.write_events_plan(st["events"], S, A, {"specdiv_wait": {"IWM": -10}}, {}, closes, **extra)
+    assert run.send(d) == run.EXIT_SENT, out.getvalue()
+    assert {s for _c, s, _o in w.placed} == {"PDI", "NAD", "MHD"}
+
+
+def test_reductions_need_no_exchange_rate_and_openings_still_do(tmp_path):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    s = {"buying_power": 1.0, "base_currency": "CAD", "usd_per_base": None, "fx": {"why": "no bar"}}
+    from types import SimpleNamespace as N
+    sell = N(symbol="PDI", side="sell", qty=10, est_price=20.0, opens_short=False, leg=1, signed_qty=-10)
+    assert run.bp_check([sell], {"PDI": 10}, s, 0.97)[1] is None
+    buy = N(symbol="PDI", side="buy", qty=10, est_price=20.0, opens_short=False, leg=1, signed_qty=10)
+    assert "no usable USD exchange rate" in run.bp_check([buy], {}, s, 0.97)[1]
+
+
+def test_the_newest_record_is_by_number_not_by_spelling(tmp_path):
+    for n in ("send_1230.json", "send_1230_9.json", "send_1230_10.json"):
+        (tmp_path / n).write_text(json.dumps({"name": n}))
+    assert run.latest_send_record(tmp_path)["name"] == "send_1230_10.json"

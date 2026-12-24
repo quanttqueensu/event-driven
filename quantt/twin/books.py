@@ -253,7 +253,21 @@ def read_events_book(state: Path, F: dt.date, asof: dt.date) -> BookRead:
         return hold("events", f"not a sendable plan: {type(e).__name__}: {e}")
     if plan.get("asof") != asof.isoformat():
         return hold("events", f"the plan's as-of {plan.get('asof')} is not the session before {F} ({asof})")
-    book_t = _whole_targets(plan["targets"], str(path))
+    # A plan that cannot be read, or split between its sleeves, HOLDS THIS BOOK, as the core's and C4's
+    # reader above does. Until 2026-12-24 these raised, so one bad field in the events plan refused the
+    # core's and C4's orders as well.
+    try:
+        slugs, book_t, closes = _split_events(plan, str(path))
+    except (KeyError, TypeError, AttributeError, TwinRefused) as e:
+        return hold("events", f"the plan cannot be split between its strategies ({type(e).__name__}: {e})")
+    return BookRead(book="events", status="decided", why="", plan_sha=plan["plan_sha"],
+                    record_sha=plan["record_sha"], asof=plan["asof"], slugs=tuple(slugs),
+                    closes=closes, notes=dict(plan.get("notes") or {}), book_targets=book_t)
+
+
+def _split_events(plan: dict, path: str) -> tuple:
+    """(slug plans, the book's targets, closes) of the events plan; raises naming what is wrong."""
+    book_t = _whole_targets(plan["targets"], path)
     slugs, total = [], {}
     for s in plan["sleeves"]:
         tg = s.get("targets")
@@ -266,10 +280,8 @@ def read_events_book(state: Path, F: dt.date, asof: dt.date) -> BookRead:
     bad = sorted(sym for sym in set(total) | set(book_t) if total.get(sym, 0) != book_t.get(sym, 0))
     if bad:
         raise TwinRefused(f"{path}: the sleeves' targets do not sum to the book's targets in {bad}; the "
-                          "plan cannot be split between its strategies, so nothing is sent")
-    return BookRead(book="events", status="decided", why="", plan_sha=plan["plan_sha"],
-                    record_sha=plan["record_sha"], asof=plan["asof"], slugs=tuple(slugs),
-                    closes=_closes(plan, str(path)), notes=dict(plan.get("notes") or {}), book_targets=book_t)
+                          "book's orders cannot be attributed")
+    return slugs, book_t, _closes(plan, path)
 
 
 def read_books(states: dict, F: dt.date, asof: dt.date) -> dict:
