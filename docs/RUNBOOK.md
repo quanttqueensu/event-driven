@@ -933,6 +933,20 @@ a fault with a dated open item in its `KNOWN` list, printed and counted; anythin
 It exits 0 on CLEAR, 1 on ATTENTION, 2 when the VM cannot be read. Read it before
 `systemctl --failed`, whose list is mostly normal outcomes.
 
+It also judges every timer: **MISSED** is a firing that was due and whose job has not run since;
+FAIL a timer that is disabled, stopped or gone; UNMEASURED one nobody can judge, which after a
+reboot is every job until its next firing. `TWIN ARMED BUT DRY`, at the top, means AUTO_ARMED is
+there and the loaded send unit has DRY_RUN other than 0: no book's orders go, though verify passes.
+A timer turned off with a book that is disarmed (halting step 4) is WATCH. A unit removed for good
+goes in the board's `RETIRED` list, or it reads FAIL.
+
+**The operator page:** `python3 -m ops.operator_page` (read-only, two ssh calls) writes one private
+HTML page to `~/quantt_state_view/operator.html` and prints its path: today's sends per book,
+judged from the last send slot (12:40 on a 13:00 close), open breaks, reconciliation, P&L, every
+job's last and next run, releases and arming. It exits 0 only when the verdict is OK. It does not
+refresh itself, so read its "Measured" time. It refuses to write inside a git worktree, under
+`/srv`, or into a directory other users can open. Never copy it to the site.
+
 **Tonight's plan:** `python3 -m ops.orient` PROD prints the VM's `newest plan`:
 its date, status, order count, whether it was sent, and its evening pre-flight.
 `PRE-FLIGHT WARNING` means a day as bad as the worst of the last year would get
