@@ -478,7 +478,9 @@ def test_the_report_imports_no_order_code_and_writes_nothing():
 
 def test_the_released_book_file_is_on_the_ladder():
     cfg = pm.config.load(pm.BOOK_PATH)
-    assert {pm.stage_of(s) for s in cfg.sleeves} == {"QUARTER"}
+    # every sleeve at a quarter but one: the team lead put unit trusts at half on 2026-12-24
+    assert {s.slug for s in cfg.sleeves if pm.stage_of(s) != "QUARTER"} == {"uit_termination"}
+    assert {pm.stage_of(s) for s in cfg.sleeves if s.slug == "uit_termination"} == {"HALF"}
 
 
 # ------------------------------------------------------------------ the book at IBKR (2026-12-23)

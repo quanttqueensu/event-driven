@@ -7284,3 +7284,19 @@ that adds it does not exist when it is written.
 - source: the team lead's answer on a decision card, 2026-12-24 14:31 ET; the desk audit is private, on the team lead's laptop (`quantt_research/desk_audit_2026-12-24`); `ops/sleeves/events_sleeves.json` @ `28c49b3b` (before the change)
 - supports: §5
 - status: current; not installed at the time of writing
+
+### E-2026-12-24-80 · Ruling: unit trusts to $59,500 without listed lenders, the two capped ex-date sleeves back to simulation; not installed
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - `uit_termination`: full size 73,000 to 119,000 USD (11,232 / 0.0944, one family's risk unit over the backtest volatility without lenders), capital 18,250 to 59,500 USD, half, ahead of the ladder by ruling [S: private research, `desk_audit_2026-12-24`]
+  - the stored calendar holds no listed lender: 0 of 6,876 rows, 307 funds, against the 65 names in `shadow/universes/uit_funds_v1.csv` [V]; that list has not been checked against the SEC's register [U]
+  - `enabled` false for `cef_exdate_after_cap` and `cef_exdate_before_after_cap`, 57,250 USD; two event sleeves stay on with 65,750 USD [V]
+  - closing orders: 190 names were held on the twin's ledger of 2026-12-22 by the six sleeves that go back to simulation, against 105 for E-2026-12-24-70 alone; the count on the day will differ [V]
+  - unit trusts at 59,500 USD: about 3,300 orders and 3,900 USD a year on IBKR's fixed schedule, modelled; about 5,800 USD if scaled to the audit's live sends [U]
+  - independent order-safety review on 2026-12-24: GO WITH FIXES, on invented prices; no wrong, doubled or oversized order found; its fixes are the count above, and the two conditions now in the settings file's note (the bar on the `shadow` branch first; two releases, or a dry-run count of about 175 orders or fewer) [V]
+  - `broker.capital_usd` stays at 170,500 USD [V]
+- source: the team lead's answer on a decision card, 2026-12-24 15:07 ET; the study is private; `ops/sleeves/events_sleeves.json` @ `e13fb301` (before the change)
+- supports: §5
+- status: current; not installed at the time of writing
