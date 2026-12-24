@@ -10,7 +10,7 @@ import pytest
 from quantt.sleeves import ledger
 from quantt.twin import residues, run, status, verify
 from quantt.twin.tests import fakes as F
-from quantt.twin.tests.test_residues import entry, extra, held_name, write_extra
+from quantt.twin.tests.test_residues import entry, extra, held_name, switch_off, write_extra
 from quantt.twin.tests.test_verify import FILLS
 
 DAY, MON = "2026-11-27", F.et(2026, 11, 30, 9, 0)
@@ -57,7 +57,7 @@ def test_an_account_at_the_ledgers_count_passes_and_says_nothing_new(tmp_path, _
     st, w, mk, d, out = held_name(tmp_path, 6)
     rc, said = probe(d)
     assert rc == 0 and [x for x in said if not x.startswith(("PROBE gateway logged in", "PROBE ExchangeRate"))] == []
-    assert left(st) == {"names": [], "names_n": 0, "why": None, "tonight": False, "at": left(st)["at"]}
+    assert left(st) == {"names": [], "names_n": 0, "recorded": [], "why": None, "tonight": False, "at": left(st)["at"]}
 
 
 def test_the_verdict_is_the_sends_function_and_nothing_else(tmp_path, _no_residues, monkeypatch):
@@ -163,6 +163,7 @@ def test_a_ledger_nobody_can_read_is_cannot_compare_and_not_a_crash(tmp_path, _n
 
 def test_a_fraction_that_refuses_the_read_still_lists_every_name_and_only_once(tmp_path, _no_residues):
     st, w, mk, d, out = held_name(tmp_path, 7.3443)
+    switch_off(d)
     w.positions["ZZX"] = 4
     rc, said = probe(d)
     assert rc == 1 and names(said) == ["TYX", "ZZX"] == left(st)["names"]

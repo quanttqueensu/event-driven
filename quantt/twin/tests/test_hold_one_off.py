@@ -10,6 +10,7 @@ send's sequence, and the ids and plan_sha that follow from it) and the backup sl
 Gateway's own noise: its contract ids, from Python's hash, and its clock, the machine's."""
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 import shutil
@@ -92,14 +93,16 @@ def _masked(day: dict) -> dict:
 
 
 @pytest.fixture
-def _shipped(monkeypatch):
-    """The settings file as the release ships it, whatever a test before did to the module."""
+def off():
+    """The settings file as the release ships it, with the switch off whatever it ships: off is the way back
+    (docs/RUNBOOK.md 9.7), so it must stay what it was before the rule existed."""
     assert config.CONFIG_PATH == config.REPO / "ops" / "twin" / "ibkr_twin.json"
+    return dataclasses.replace(config.load(), hold_one_name=False)
 
 
-def test_the_send_and_verify_records_are_those_of_the_commit_before(tmp_path, _shipped):
+def test_the_send_and_verify_records_are_those_of_the_commit_before(tmp_path, off):
     want = json.loads(GOLDEN.read_text())
-    got = json.loads(json.dumps({k: _masked(v) for k, v in days(tmp_path).items()}))
+    got = json.loads(json.dumps({k: _masked(v) for k, v in days(tmp_path, off).items()}))
     assert set(got) == set(want) == set(CASES)
     # What the probe adds since 2026-12-24, switch off or on (run.py `compare_with_ledger`), and nothing else: its
     # lines, one section of status.json, and exit 1 for the name two whole shares off, on which the send
@@ -118,7 +121,7 @@ def test_the_send_and_verify_records_are_those_of_the_commit_before(tmp_path, _s
     assert got["unrecorded"]["codes"][1] == run.EXIT_REFUSED and got["unrecorded"]["placed"] == []
 
 
-def test_absent_off_and_the_strict_reader_leave_the_same_bytes(tmp_path, monkeypatch):
+def test_absent_off_and_the_strict_reader_leave_the_same_bytes(tmp_path, monkeypatch, off):
     """Unmasked: every file, the printed text and the order list in sequence, for the key absent, for
     the key false, and with the whole of hold_one.py replaced by functions that raise."""
     from quantt.twin import hold_one
@@ -135,13 +138,13 @@ def test_absent_off_and_the_strict_reader_leave_the_same_bytes(tmp_path, monkeyp
 
     def never(*a, **kw):
         raise AssertionError("hold_one.py ran with its switch off")
-    for f in ("judge", "explain", "book_errors", "in_words", "_fraction", "mark"):
+    for f in ("judge", "explain", "book_errors", "in_words", "_fraction", "mark", "last_orders"):
         monkeypatch.setattr(hold_one, f, never)
     monkeypatch.setattr(hold_one, "read_rows", lambda rows, rule, *a, **kw: (*residues.positions_apart(rows), {}))
     monkeypatch.setattr(hold_one, "reopen", lambda read, rule: read)
     monkeypatch.setattr(hold_one, "note", lambda *a, **kw: None)
     (tmp_path / "strict").mkdir()
-    got["strict"] = days(tmp_path / "strict")
+    got["strict"] = days(tmp_path / "strict", off)
     assert got["absent"] == got["false"] == got["strict"]
     assert not any("hold_one" in json.dumps(x) for x in got.values())
 

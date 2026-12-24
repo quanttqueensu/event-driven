@@ -432,8 +432,11 @@ def compared(c: dict, now: dt.datetime) -> dict:
     names, n = c.get("names") or [], c.get("names_n") or 0
     if names:
         more = f" and {n - len(names)} more" if n > len(names) else ""
+        rec = c.get("recorded") or []                    # absent from a twin release before the hold rule's stricter measure
         return _step(FAIL, f"NOT at the ledger's count at {when:%m-%d %H:%M}: {', '.join(names)}{more}; the send would refuse "
                            "every book until each is explained (figures in the probe's output; docs/RUNBOOK.md 9.7)"
+                           + "".join(f"; {s} ALREADY HAS A RECORD in residues.json: once explained, correct that entry and add "
+                                     "no new one" for s in rec)
                            + (f"; and it could not compare the rest: {c['why']}" if c.get("why") else ""))
     if now >= at(next_trading_day(when.date()), PROBE_COMPARED):
         return _step(UNMEASURED, f"no probe has compared the positions with the ledger since {when:%m-%d %H:%M}")
@@ -504,15 +507,25 @@ def build(raw: str, now: dt.datetime, d0: dt.date, d1: dt.date) -> dict:
         # louder of the two. The twin writes the section only once its switch has been on.
         one = tw.get("hold_one_name")
         if one is not None:
+            from quantt.twin.hold_one import EQUITY_ERROR_MAX
             held = one.get("symbols") or {}
             told = {s: e.get("mark") == "ANNOUNCED" for s, e in held.items()}
+            stops = sorted({b for e in held.values() for b in e.get("books_held") or ()})
+            limit = f"the names held in it could put its equity out by more than the limit of {EQUITY_ERROR_MAX:.2%}"
+            if any(e.get("books_held") is None for e in held.values()):
+                reason = f". At the send a book sends nothing when {limit}, and the others trade"
+            elif stops:
+                reason = (f". {', '.join(stops)} sends nothing because {limit}, or by how much cannot be worked out; this does "
+                          f"not stop {', '.join(b for b in BOOKS if b not in stops) or 'any other book'}")
+            else:
+                reason = ""
             twin["held_name"] = _step(FAIL if held else PASS, (
                 "; ".join(f"{s} {'ANNOUNCED' if told[s] else 'UNEXPLAINED, look at it TODAY'}: off the ledger since "
                           f"{e.get('since')}, not traded, "
                           + ("books judged at the send" if e.get("books_held") is None else
                              f"books held: {', '.join(e['books_held'])}" if e["books_held"] else "no book held")
                           for s, e in sorted(held.items(), key=lambda kv: (told[kv[0]], kv[0])))
-                + ". A person records each (docs/RUNBOOK.md 9.7)"
+                + reason + ". A person records each (docs/RUNBOOK.md 9.7)"
                 if held else "nothing held back") + f" ({one.get('by')} of {one.get('session_date')}, switch {one.get('switch')})")
         if tw.get("probe_ledger") is not None:          # absent from a twin release before 2026-12-28's
             twin["positions"] = compared(tw["probe_ledger"], now)

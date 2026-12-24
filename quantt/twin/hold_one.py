@@ -33,6 +33,8 @@ THE RULE. After the recorded extras are taken off, a row at a fraction of a shar
     whole-share mismatch in another that nothing explains (the send's ledger check and the verify
     compare every other name exactly): two names nobody can explain are not one name's trouble
     (`quarantine.UNEXPLAINED_MAX`, team lead 2026-12-03);
+  * a name with an entry in ops/twin/residues.json is never held by this rule, so a second difference in it,
+    a fraction or whole shares, still stops every book until a person corrects its entry;
   * if the slugs' holdings of a name cancel out, its count is zero and it is still held, so an
     unexplained fraction in it can be judged against nothing, and refuses;
   * no order goes in any of them: every slug's target in it is set back to the slug's holding
@@ -52,23 +54,38 @@ book is left long the fund without its hedge until the name is released (docs/RU
 ARE THE BOOKS THAT HOLD IT HELD TOO? Only when it could matter (`book_errors`). A quarantined name
 holds its books, because nothing bounds how wrong their equity is. A recorded distribution does not,
 because a person has checked it. This is between the two: nobody has looked, and the error is known.
-The ledger values the name at its own count, the account holds IBKR's, so the books together are
-wrong by exactly |IBKR - ledger| x close, whatever caused it. Which book it belongs to cannot be read
-off a position, so each book that holds the name is charged:
-  * on the account's side of it: the whole gap, or its share of the gap by holdings if that is larger
-    (it is when another book is on the other side);
+The ledger values the name at its own count and has none of the payment in it, so the books together
+are wrong by the payment x close. Which book it belongs to cannot be read off a position, so each book
+that holds the name is charged:
+  * on the account's side of it: the whole of it, or its share by holdings if that is larger (it is when
+    another book is on the other side);
   * on the other side: its share by holdings.
+HOW LARGE THE PAYMENT CAN BE. For an announced name, what shows: a second fill beside the payment has to
+leave the total inside the payment's range, so it can hide at most the width of that range (twice the
+margin; one share more in whole shares), and the limit is not made stricter for it. For the name nothing
+explains, WHAT SHOWS IS NOT ENOUGH: a second fill the other way cancels part of the payment. 64 shares
+added to a short, and a buy of 60 filled twice, leave 4 to see (review of 2026-12-24). So it is charged
+|IBKR - ledger| + THE NAME'S LAST ORDER, as if that had filled a second time: the payment is what shows
+less the second fill, and the second fill is at most the order (`last_orders`). The last order is that of
+the newest session whose verify compared the name with IBKR (zero if it had none). A name held
+apart gets no order, so the newest session alone would say zero from the second morning, and the book
+would trade on the day after it was held. A book that traded the name in that session is charged too,
+|IBKR - ledger| + its own order, whether it still holds the name or sold it out: filled twice, it is short
+without knowing it. Where no such session can be read, every book that holds the name, or last traded it,
+is held.
 A book's charges are ADDED over every name held apart in it, announced and unexplained together, each
 at its full size: four names at 0.1% are 0.4%, and two errors are not taken to cancel. A book charged
 in total at most EQUITY_ERROR_MAX (0.25%) of the equity its plan was sized on trades. A target
 moves at most in proportion to equity, so 0.25% moves one of under 400 shares by less than one share;
 on $100,000 it is $250. A book charged more, or whose equity or whose names' closes cannot be read, is HELD
 at its holdings and its P&L is UNMEASURED, as a quarantined name's book is; the others trade. By this
-rule TY's 1.3443 shares, about $39 at 2026-12-14's close of 29.15, would hold no book; a payment of a
-third of a holding worth more than 1% of its book would.
+rule TY's 1.3443 shares, about $39 at 2026-12-14's close of 29.15, would hold no book (no order went in TY
+in the session before); a payment of a third of a holding worth more than 1% of its book would, and so
+would an unexplained fraction of any size after an order worth more than 0.25% of it.
 WHERE THE HOLDINGS CANCEL OUT, across the account or inside one book, no share of the gap can be worked
 out from them, so EVERY book that holds the name is held and the others trade.
-NOT CHARGED: a name no slug holds any more. It is in no book's equity, so it adds nothing to a book's
+NOT CHARGED: a name no slug holds any more, when a payment explains it, or when no book traded it in the
+last session that compared it. It is in no book's equity, so it adds nothing to a book's
 error, however large the payment. What the equity of the book that sold it lacks is the distribution
 itself, as this price-only ledger lacks every distribution, paid in cash or in shares.
 
@@ -103,6 +120,7 @@ PBT: IBKR voided a filled buy overnight).
 from __future__ import annotations
 
 import dataclasses
+import json
 import math
 from decimal import Decimal, InvalidOperation
 from typing import Callable
@@ -228,6 +246,71 @@ def past_counts(state, F) -> Callable[[str], dict]:
     return of
 
 
+def last_orders(state, F, names, today: dict | None = None) -> dict:
+    """{name: {"session", "order", "books"}} for what a second fill could hide in each (module docstring, HOW
+    LARGE THE PAYMENT CAN BE): the shares the twin ordered in it, both legs of a change of side added, in the
+    newest session before F whose verify compared it with IBKR, and what each book traded of that.
+
+    Going back from F: a session that held the name apart or in quarantine, or is not booked, compared
+    nothing, so it is passed, whatever it ordered counted with the rest. No session at all: the twin never sent,
+    nothing can have filled twice, zero. `order` None: a session on the way cannot be read, or none of
+    the last PAST_SESSIONS compared the name; `books` then has who traded it last, as far back as can be read.
+    A day with no STARTED whose verify says that it sent IS such a session: read as no session, its order would
+    be zero and the book would trade (review of 2026-12-24). A day that sent nothing is no session.
+
+    `today` (the verify, whose own session has sent and compared nothing yet) is {name: {"order", "books"}} of
+    F itself: an order IBKR returned no execution for can still have filled."""
+    from quantt.twin import guard
+
+    def was_sent(day) -> bool:
+        if (day / "STARTED").exists() or not (day / "verify.json").exists():
+            return (day / "STARTED").exists()
+        try:
+            v = json.loads((day / "verify.json").read_text())
+            return bool(v.get("started") or v.get("bookings"))
+        except (OSError, ValueError, AttributeError):       # it cannot say that nothing was sent
+            return True
+    days = sorted((d for d in state.iterdir() if d.is_dir() and guard._DAY.fullmatch(d.name)
+                   and d.name < F.isoformat() and was_sent(d)), reverse=True)[:PAST_SESSIONS]
+
+    def traded(day, sym) -> tuple:
+        """(shares ordered, None with STARTED gone; {book: shares}; whether the verify compared the name)."""
+        n = (sum(abs(int(o["qty"])) for o in json.loads((day / "STARTED").read_text())["orders"] if o["symbol"] == sym)
+             if (day / "STARTED").exists() else None)
+        v = json.loads((day / "verify.json").read_text()) if (day / "verify.json").exists() else {}
+        if not v.get("ledger_applied"):
+            return n, {}, False
+        by: dict = {}
+        for b in v["bookings"]:
+            if b["symbol"] == sym:
+                book = quarantine._book_of(b["slug"])
+                by[book] = by.get(book, 0) + b["shares"]
+        apart = set((v.get("quarantine") or {}).get("held") or ()) | set((v.get(SECTION) or {}).get("held") or ())
+        return n, {b: abs(q) for b, q in by.items() if q and b is not None}, sym not in apart
+
+    out = {}
+    for sym in names:
+        mine = (today or {}).get(sym) or {"order": 0, "books": {}}
+        order, by, session, unread = mine["order"], dict(mine["books"]), None, None
+        for day in days:
+            try:
+                n, some, compared = traded(day, sym)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+                unread = unread or f"{day.name}: {type(e).__name__}"
+                continue
+            if n is None:
+                unread = unread or f"{day.name}: no STARTED, and its verify says it sent"
+            order += n or 0                                  # with one unread the figure is not used
+            by = {b: by.get(b, 0) + some.get(b, 0) for b in sorted(set(by) | set(some))}
+            if compared and (unread is None or by):      # past a session nobody can read: on, to who traded it last
+                session = day.name
+                break
+        lost = unread is not None or (session is None and bool(days))
+        out[sym] = {"session": None if lost else session, "order": None if lost else order, "books": by,
+                    **({"unread": unread} if unread else {})}
+    return out
+
+
 def day_shares(executions: list) -> dict:
     """{symbol: signed shares} of a day's parsed executions, whoever's order they were: what IBKR's
     position includes. (A FOREIGN one leaves the day unbooked, in the verify.)"""
@@ -350,19 +433,35 @@ def reopen(read: dict, rule: Rule, extras: dict | None = None) -> dict:
 
 
 def _charged(sym: str, entry: dict, sleeves: dict) -> dict:
-    """{book: shares of the gap it is charged} for each book one of whose slugs holds the name (module
-    docstring, ARE THE BOOKS THAT HOLD IT HELD TOO). {} for a name no slug holds: it is in no book's
-    equity. Every value None when the holdings cancel out, across the account or inside one book."""
+    """{book: shares it is charged, or why that cannot be worked out} for each book one of whose slugs holds
+    the name, and, when nothing explains it, each that traded it last (module docstring, ARE THE BOOKS
+    THAT HOLD IT HELD TOO). {} for a name in no book. A reason and no figure when the holdings cancel out,
+    across the account or inside one book, or the last order cannot be read."""
     gross, own = {}, {}
     for slug, r in sorted(sleeves.items()):
         n, b = (r.get("shares") or {}).get(sym, 0), quarantine._book_of(slug)
         if n and b is not None:              # `legacy` is no book: nothing is sized on its value
             gross[b] = gross.get(b, 0) + abs(n)
             own[b] = own.get(b, 0) + n
-    net, gap = entry["ledger"], abs(float(Decimal(entry["gap"])))
+    net, shows = entry["ledger"], abs(float(Decimal(entry["gap"])))
+    # An announced name is charged what shows: its range bounds what a second fill can hide (module docstring).
+    last = {"order": 0, "books": {}} if "announced" in entry else entry["last_order"]
+    if last["order"] is None:
+        return dict.fromkeys(sorted(set(gross) | set(last["books"])), f"the last order in {sym} cannot be read")
     if not net or not all(own.values()):
-        return dict.fromkeys(sorted(gross))
-    return {b: gap * max(g / abs(net), 1.0 if own[b] * net > 0 else 0.0) for b, g in sorted(gross.items())}
+        out: dict = dict.fromkeys(sorted(gross), f"the holdings of {sym} cancel out")
+    else:
+        out = {b: (shows + last["order"]) * max(g / abs(net), 1.0 if own[b] * net > 0 else 0.0) for b, g in gross.items()}
+    if last["order"]:                                      # all crossed inside the account: no order to fill twice
+        for b, n in last["books"].items():
+            if not isinstance(out.get(b), str):
+                out[b] = max(out.get(b, 0.0), shows + n)
+    return dict(sorted(out.items()))
+
+
+def _twice(entry: dict) -> str:
+    last = entry.get("last_order") or {}
+    return f", its last order, {last['order']} on {last['session']}, counted as filled twice" if last.get("order") else ""
 
 
 def book_errors(held: dict, sleeves: dict, closes: dict, equities: dict) -> dict:
@@ -382,7 +481,7 @@ def book_errors(held: dict, sleeves: dict, closes: dict, equities: dict) -> dict
     for b, names in books.items():
         eq = equities.get(b)
         gaps = ([f"no usable close for {s}" for s in names if not usable(closes.get(s))]
-                + [f"the holdings of {s} cancel out" for s, n in names.items() if n is None]
+                + [n for n in names.values() if isinstance(n, str)]
                 + ([] if usable(eq) else ["no equity in the book's plan"]))
         e = {"equity_usd": eq, "book_error_usd": None, "of_equity": None, "within": False, "names": list(names)}
         if gaps:
@@ -392,10 +491,10 @@ def book_errors(held: dict, sleeves: dict, closes: dict, equities: dict) -> dict
             every = sum(usd.values())
             e.update(book_error_usd=round(every, 2), of_equity=round(every / eq, 6), within=every <= EQUITY_ERROR_MAX * eq,
                      why=f"its equity could be out by ${every:,.2f}, {every / eq:.3%} of ${eq:,.0f} ("
-                         + ", ".join(f"{s} ${v:,.2f}" for s, v in usd.items()) + ")")
+                         + ", ".join(f"{s} ${v:,.2f}" + _twice(held[s]) for s, v in usd.items()) + ")")
         total[b] = e
-    return {s: {b: {"gap_shares": None if n is None else round(n, 4),
-                    "equity_error_usd": round(n * closes[s], 2) if n is not None and usable(closes.get(s)) else None,
+    return {s: {b: {"charged_shares": None if isinstance(n, str) else round(n, 4),
+                    "equity_error_usd": round(n * closes[s], 2) if not isinstance(n, str) and usable(closes.get(s)) else None,
                     **total[b]} for b, n in by.items()} for s, by in out.items()}
 
 
@@ -410,9 +509,12 @@ def in_words(sym: str, entry: dict, books: dict | None) -> str:
     judged here, the probe reads no plan)."""
     if entry["quarantined"]:
         return f"{mark(entry)} {sym}: IBKR shows {entry['ibkr']}, a fraction, and the quarantine already holds the name"
-    out = [b for b, e in (books or {}).items() if not e["within"]]
-    held = ("the send judges which books are held" if books is None else
-            "; ".join(f"{b} is held too: {books[b]['why']}" for b in out) or "no book is held")
+    out, limit = [b for b, e in (books or {}).items() if not e["within"]], f"{EQUITY_ERROR_MAX:.2%}"
+    held = (f"the send judges which books are held: one whose equity the names held in it could put out by more than {limit} "
+            "sends nothing, and the others trade" if books is None else
+            "; ".join(f"{b} is held too: {books[b]['why']}"
+                      + ("" if books[b]["book_error_usd"] is None else f", over the limit of {limit}") for b in out)
+            + "; no other book is held for it" if out else "no book is held")
     was = entry.get("held_before")
     before = f" (it held {was['count']:+d} on {was['session']})" if was else ""
     came = entry.get("announced")

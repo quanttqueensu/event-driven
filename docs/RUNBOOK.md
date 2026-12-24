@@ -2121,6 +2121,9 @@ most one name at a fraction that nothing explains, and trades the rest until a p
 Each is marked wherever it is shown. ANNOUNCED: a fund said this payment would come, and the size fits;
 record it. UNEXPLAINED: nothing says what it is; **look at it that day**, because it may be a broker error or
 a second fill. Both are a FAIL until a person records them, and the unexplained one is listed first.
+**A name that already has an entry in `ops/twin/residues.json` is never held: a second difference in it still
+stops every book, switch on or off, until a person corrects its entry.** The probe's line for it and the board's
+`positions` line say so: it already has a record, so correct that entry and add no new one.
 The switch is read from the twin's own clone, so turning
 it on or off is a release; `false` or no key is off, and anything but `true` or `false` stops every
 phase before it connects (the installer refuses such a file, and the health board's `settings` line
@@ -2176,7 +2179,8 @@ record has fewer rows and no blank one. The reason names each name and its part 
 funds pay on one day, a book can pass the limit on the total though no name does alone: a book may be held
 from 2027-01-13, when four funds pay, until the payments are recorded. Recorded and installed before 15:20, it
 trades the same day.**
-- A name no sleeve holds any more is in no book's equity: it adds nothing to any total and holds no book.
+- A name no sleeve holds any more is in no book's equity: it adds nothing to any total and holds no book, unless
+  nothing explains it and a book sold it in the last session that compared it (below).
 - A name whose holdings cancel out, across the account or between two sleeves of one book, holds every book
   that has it: no book's part of the difference can be worked out.
 - An equity that cannot be read, or a close that is absent or whose price request fails, holds the books with
@@ -2227,14 +2231,20 @@ the last session that could have made it refuses every book; with no such order,
 a name with an entry and a holding at the ex-date, for 45 days or until a person records the difference. The
 board fails on every day of it. Accepted after the review of 2026-12-24.
 
-**Known limit: a second fill that hides inside an unexplained difference.** The limit on a book's equity is
-judged on the difference that shows. For a name that nothing announced explains, a payment and a second fill
-the other way partly cancel: the difference that shows can be a share or less, and the book then trades, though
-the account is short or long by the whole of the second fill. It takes a fill of nearly the size of the
-payment, in the last order of that name, and a payment that nobody listed. A second fill the same way as the
-payment makes the difference larger, and the book is held or every book is refused. In every one of these cases
-the board fails and marks the name UNEXPLAINED, which is why it is to be looked at the same day: compare the
-name's executions with its orders before recording anything.
+**A second fill that hides inside an unexplained difference holds the book.** For a name that nothing announced
+explains, a payment and a second fill the other way partly cancel, and the difference that shows can be a share
+or less. So the difference is not judged alone: the limit counts it PLUS the name's last order, as if that had
+filled twice. The last order is the one of the newest session whose verify compared the name with IBKR, so it
+does not become zero on the second morning, when the name was held and had no order. A book that sold the name
+out in that session is charged for its own order, and if several books traded it, each for its own. If that
+session's records cannot be read, or its `STARTED` file is gone, every book that holds the name or traded it last
+is held. The line in the
+send's output says so: "its last order, N on DATE, counted as filled twice".
+What it costs: an unexplained difference of any size, even a fraction of a share, holds each book whose last
+order in the name was worth more than 0.25% of that book, whether or not anything filled twice. Compare the
+name's executions with its orders, record the payment, and the book trades at the next send.
+**What it still does not cover:** a last order filled more than twice, and a second fill from before the newest
+session that compared the name.
 
 **Known limit: a payment in whole shares in a name the books trade most days.** A whole-share difference looks
 the same as the last session's order in that name filled a second time. When that order was on the same side
@@ -2273,11 +2283,12 @@ leave that name alone and trade the others in two cases. First, when the differe
 distribution the fund has announced, on shares we held at the ex-date: any number of names. Second, for one
 name at a fraction of a share that we cannot explain: one name only, and only if the difference is under 35%
 of what we hold or held in the last 30 sessions. In both cases no order goes in the name. A book does not
-trade if all such names together could make its equity wrong by more than 0.25%, judged on the difference we
-can see: a second fill the other way can hide part of it, and the book may then trade. The board and the verify fail
-every day until a person records each name, and a person looks at an unexplained one the same day. Anything
-else we cannot explain stops every book, as today. We accept that a scheduled exit in a held name waits while
-its hedge trades, and that a small second fill in a held name could go unseen until a person looks."
+trade if all such names together could make its equity wrong by more than 0.25%. For the name we cannot
+explain, we count the difference we can see and its last order as well, as if that order had filled twice.
+The board and the verify fail every day until a person records each name, and a person looks at an unexplained
+one the same day. Anything else we cannot explain stops every book, as today. We accept that a scheduled exit
+in a held name waits while its hedge trades, and that a small second fill in a held name could go unseen until
+a person looks."
 
 ### 9.8 The IBKR market-data feed for the shadow books (B10)
 

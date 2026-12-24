@@ -266,7 +266,8 @@ def not_current(state: Path, today: dt.date, led: dict, working: int, executions
 def compare_with_ledger(state: Path, today: dt.date, rows: list, pos: dict | None, apart: dict, working: int = 0,
                         executions: int = 0) -> dict:
     """Every position against the ledger, as the next send will compare them: {"lines": {name: one line},
-    "why": why they could not be compared, or None, "tonight": `not_current`'s second answer}.
+    "recorded": those of them residues.json has an entry for, "why": why they could not be compared, or None,
+    "tonight": `not_current`'s second answer}.
 
     WHY IN THE PROBE (2026-12-24). A name off by WHOLE shares passes the strict reader, so the 09:00 probe
     passed and the send refused every book at 15:30, with no time left to record it. THE VERDICT IS THE
@@ -278,7 +279,7 @@ def compare_with_ledger(state: Path, today: dt.date, rows: list, pos: dict | Non
 
     IT READS AND REPORTS. The send does not read what it leaves behind, and keeps its own check."""
     from quantt.broker.ibkr import IBKRError
-    out: dict = {"lines": {}, "why": None, "tonight": False}
+    out: dict = {"lines": {}, "recorded": [], "why": None, "tonight": False}
     q_held, totals, refused = {}, None, None
     try:
         q_held, led = quarantine.load(state), read_ledger(state)[0]
@@ -304,6 +305,11 @@ def compare_with_ledger(state: Path, today: dt.date, rows: list, pos: dict | Non
             if s in apart or (s in q_held and (pos is not None or (gap is not None and gap == gap.to_integral_value()))):
                 continue
             out["lines"][s] = line + (f"; in quarantine since {q_held[s]['since']}" if s in q_held else "")
+        # A second entry is the mistake to prevent: the recorder refuses it, and typed by hand it hides the first.
+        out["recorded"] = sorted(set(out["lines"]) & (set(residues.load()) | set(residues.load_stock_distributions())))
+        for s in out["recorded"]:
+            out["lines"][s] += (f"; {s} ALREADY HAS A RECORD in {residues.RESIDUES_FILE.name}: once this is explained, "
+                                "correct that entry and add no new one")
         due = announced.due(state, today)()
         for s in out["lines"]:
             for p in due.get(s, []):
@@ -324,8 +330,8 @@ def say_compared(deps, state: Path, got: dict, at: str) -> None:
     if got["why"]:
         print(f"PROBE CANNOT COMPARE with the ledger: {got['why']}", file=deps.out)
     names = sorted(got["lines"])
-    status.update(state, COMPARED, {"names": names[:NAMES_MAX], "names_n": len(names), "why": got["why"] and got["why"][:300],
-                                    "tonight": got["tonight"]}, at)
+    status.update(state, COMPARED, {"names": names[:NAMES_MAX], "names_n": len(names), "recorded": got["recorded"][:NAMES_MAX],
+                                    "why": got["why"] and got["why"][:300], "tonight": got["tonight"]}, at)
 
 
 def unbooked(state: Path, before: dt.date) -> list:
@@ -787,10 +793,15 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
         # The names held apart (quantt/twin/hold_one.py): a book whose equity they could TOGETHER put out
         # by more than the bound is held; any other book trades.
         apart = {s: h for s, h in held_one.items() if not h["quarantined"]}
+        if apart:
+            odd = [s for s, h in apart.items() if "announced" not in h]
+            for sym, last in hold_one.last_orders(state, F, odd).items():
+                apart[sym]["last_order"] = last
         planned = _prices(reads)[0] if apart else {}
         for sym, h in apart.items():
             h["close"] = planned.get(sym)
-            if h["close"] is None and h["ledger"]:       # a name no slug holds charges no book: nothing to price
+            # A name no slug holds, and no book traded last, charges no book: nothing to price.
+            if h["close"] is None and (h["ledger"] or (h.get("last_order") or {}).get("books")):
                 # A request that fails is no close: the books with the name are held, by `book_errors`, and
                 # the send does not end for the others over a price only this judgement wanted.
                 from quantt.broker.alpaca import AlpacaError

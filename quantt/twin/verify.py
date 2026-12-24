@@ -168,6 +168,23 @@ def quarantined_pnl(pnl: dict, led: dict, entries: dict) -> tuple:
     return {k: (None if k in by_slug else v) for k, v in pnl.items()}, by_slug
 
 
+def _ordered(orders: list, slugs: list, before: dict) -> dict:
+    """{symbol: {"order": shares, "books": {book: shares}}} of the session's own orders, by the plans that made
+    them: for `hold_one.last_orders`, whose other sessions have bookings to read it from."""
+    out: dict = {}
+    for o in orders:
+        e = out.setdefault(o["symbol"], {"order": 0, "books": {}})
+        e["order"] += abs(o["qty"])
+    for p in slugs:
+        had = (before["sleeves"].get(p["slug"]) or {}).get("shares", {})
+        for s in out:
+            n = p["targets"].get(s, 0) - had.get(s, 0)
+            if n and p["slug"] != LEGACY:
+                b = slug_book(p["slug"])
+                out[s]["books"][b] = out[s]["books"].get(b, 0) + n
+    return {s: {"order": e["order"], "books": {b: abs(n) for b, n in e["books"].items() if n}} for s, e in out.items()}
+
+
 def held_back_pnl(pnl: dict, led: dict, held: dict) -> dict:
     """The P&L with the names held back at a fraction of a share taken in (quantt/twin/hold_one.py): a
     slug holding one has no measured P&L when its book is outside the bound, and keeps its P&L when the
@@ -652,7 +669,7 @@ def _verify(deps, date, scheduled: bool = False) -> int:
     slugs = st["slugs"]
     syms = sorted(ledger.held_symbols(before) | {s for p in slugs for s in p["targets"]} | set(fills)
                   | {f.symbol for a in alp.values() for f in a.get("fills", [])})
-    prices, gaps = _prints(deps, day, syms, F)
+    prices, gaps = _prints(deps, day, sorted(set(syms) | set(one)), F)
 
     def fail_unbooked(msg):
         rec.write_json_atomic(vpath, {"session_date": F, "ok": False, "reason": msg, "started": True,
@@ -689,6 +706,10 @@ def _verify(deps, date, scheduled: bool = False) -> int:
 
     scores = {n: score_twin(n, slugs, before, bookings, prices, rejected, orders, fills) for n in books.BOOK_NAMES}
     pnl, pnl_q = quarantined_pnl(slug_pnl(new, prices), new, {**qd["keep"], **qd["new"]})
+    if one:
+        for s, last in hold_one.last_orders(state, F, [s for s, h in one.items() if "announced" not in h],
+                                            _ordered(orders, slugs, before)).items():
+            one[s]["last_order"] = last
     errors = hold_one.book_errors(one, new["sleeves"], {s: prices.get(s) for s in one},
                                   {n: books.saved_equity(n, states[n], F) for n in books.BOOK_NAMES}) if one else {}
     for s, h in one.items():

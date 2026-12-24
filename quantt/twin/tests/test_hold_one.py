@@ -110,7 +110,7 @@ def test_hold_replay_of_2026_12_23_with_tys_record_removed(tmp_path):
     assert {n: b["status"] for n, b in r["books"].items()} == {"cef": "decided", "c4": "decided", "events": "decided"}
     h = r["hold_one_name"]["held"]["TY"]
     assert (h["ibkr"], h["ledger"], h["gap"], h["row"]["position"]) == ("7.3443", 6, "1.3443", 7.3443)
-    assert h["books"] == {"events": {"gap_shares": 1.3443, "equity_error_usd": 40.79, "equity_usd": 1_000_000.0,
+    assert h["books"] == {"events": {"charged_shares": 1.3443, "equity_error_usd": 40.79, "equity_usd": 1_000_000.0,
                                      "book_error_usd": 40.79, "of_equity": 0.000041, "names": ["TY"], "within": True,
                                      "why": h["books"]["events"]["why"]}}
     assert "HELD BACK UNEXPLAINED TY: IBKR shows 7.3443, the ledger +6" in out.getvalue()
@@ -355,13 +355,26 @@ def test_hold_a_payment_on_a_short_that_is_not_listed(tmp_path, shown, code, why
         assert "announced" not in got["STK"] and not got["STK"]["books"]["c4"]["within"]
 
 
+def morning_after(st, mk, d, w, day, asof, cef, c4_stk):
+    """The session after `asof`, on the ledger its verify left, with the core buying 10 PDI."""
+    if w.open:
+        close(w, mk, d, asof)
+    assert verify.verify(d) == 1, d.out.getvalue()                         # the hold fails every verify
+    w.executions = []
+    held = {k: sum(s.get(k, 0) for b, s in shares(st).items() if b == ("cef" if k in ("PDI", "NAD") else "c4"))
+            for k in ("PDI", "NAD", "MHD", "STK")}
+    plans(st, day, asof, cef=cef, c4_stk=c4_stk, held=held)
+    mk.now, d.out = F.et(day.year, day.month, day.day, 15, 30, 5), io.StringIO()
+    return len(w.placed)
+
+
 @pytest.mark.parametrize("price", [39.09, 51.32])
-@pytest.mark.parametrize("again", [-15, 0, 15, 32, 40, 47, 48, 60, 63])
-def test_a_second_fill_under_an_unlisted_payment_on_a_short(tmp_path, again, price):
-    """A KNOWN LIMIT, written down (docs/RUNBOOK.md 9.7), not a behaviour anyone wants. C4's last order in STK is
-    filled a second time just as a payment no entry lists is added to its short. The book's limit is
-    judged on the difference that shows, so a second BUY that nearly cancels the payment leaves a small one,
-    and C4 trades. The board fails in every case, until a person records it."""
+@pytest.mark.parametrize("again", [-15, 0, 15, 30, 40, 47, 48, 60, 63])
+def test_a_second_fill_under_an_unlisted_payment_holds_the_book_every_morning(tmp_path, again, price):
+    """C4's last order in STK is filled a second time just as a payment no entry lists is added to its short. A
+    second BUY that nearly cancels the payment leaves a share or two to see. Judged on what shows, C4 traded;
+    counting its last order, it does not. Nor on the mornings after, when the newest session has no order in
+    STK because the name was held. The board fails on each."""
     from ops.tests import test_health_board as B
     paid, c4 = 189 * 13.2298 / price, -192 + again
     st, w, mk, d, out = account(tmp_path)
@@ -373,18 +386,218 @@ def test_a_second_fill_under_an_unlisted_payment_on_a_short(tmp_path, again, pri
     assert verify.verify(d) == 0, d.out.getvalue()
     w.executions = []
     w.positions["STK"] = round(w.positions["STK"] + again - paid, 4)
-    n = monday(st, mk, d, w, c4_stk=c4)
-    rc = run.send(d)
-    left = paid - again                                                    # what shows, of the payment
-    if left < 0 or left >= 0.35 * abs(c4 + 3):             # fewer shares short, or 35% and more: every book is refused
-        assert rc == run.EXIT_REFUSED and len(w.placed) == n
-        return
-    assert rc == 0, d.out.getvalue()
-    got = sent(st, MON.isoformat())["hold_one_name"]["held"]["STK"]
-    assert got["books"]["c4"]["within"] == (left * price <= 0.0025 * 99_900)
-    assert (left * price > 0.0025 * 99_900) or again >= 47                 # C4 trades only at the far end
-    line = B.board(B.t(B.D1, 9), status=json.dumps({**json.loads(B._q_status({})), **run.status.read(st["twin"])}))["twin"]["held_name"]
-    assert line["verdict"] == "FAIL" and "STK UNEXPLAINED, look at it TODAY" in line["text"]
+    n, shows = monday(st, mk, d, w, c4_stk=c4), paid - again
+    for day, asof, cef in ((MON, S, 110), (dt.date(2026, 12, 1), MON, 120), (dt.date(2026, 12, 2), dt.date(2026, 12, 1), 130)):
+        if day != MON:
+            n = morning_after(st, mk, d, w, day, asof, cef, c4 - 7)
+        rc = run.send(d)
+        if shows < 0 or shows >= 0.35 * abs(c4 + 3):       # fewer shares short, or 35% and more: every book is refused
+            assert rc == run.EXIT_REFUSED and len(w.placed) == n
+            return
+        assert rc == 0 and went(w, n) == {("PDI", "BUY", 10)}, d.out.getvalue()
+        got = sent(st, day.isoformat())
+        e = got["hold_one_name"]["held"]["STK"]
+        assert e["last_order"] == {"session": DAY, "order": abs(again), "books": {"c4": abs(again)} if again else {}}
+        assert e["books"]["c4"]["charged_shares"] >= paid - 0.001 and not e["books"]["c4"]["within"]
+        assert got["books"]["c4"]["status"] == "hold"
+        assert ("counted as filled twice" in got["books"]["c4"]["why"]) == bool(again)
+        line = B.board(B.t(B.D1, 9), status=json.dumps({**json.loads(B._q_status({})), **run.status.read(st["twin"])}))["twin"]["held_name"]
+        assert line["verdict"] == "FAIL" and "STK UNEXPLAINED, look at it TODAY" in line["text"] and "books held: c4" in line["text"]
+
+
+def test_a_small_last_order_or_none_leaves_the_book_trading(tmp_path):
+    """TY as on 2026-12-23, when no order had gone in it the session before: 1.3443 shares, about $41, on a
+    book of $100,000. A last order of two shares adds two; one of 10 holds the book."""
+    def ty(order, eq=100_000.0):
+        last = {"session": DAY, "order": order, "books": {"events": order} if order else {}}
+        return _errors({"TY": (6, "1.3443")}, {"events/a": {"TY": 6}}, {"TY": 30.34}, eq, last)["TY"]["events"]
+    assert ty(0) == {**ty(0), "equity_error_usd": 40.79, "within": True} and "twice" not in ty(0)["why"]
+    assert ty(2) == {**ty(2), "equity_error_usd": 101.47, "within": True}
+    assert ty(10) == {**ty(10), "equity_error_usd": 344.19, "within": False} and ty(10, 200_000.0)["within"]
+    for i, order in enumerate((0, 2)):
+        (tmp_path / str(i)).mkdir()
+        st, w, mk, d, out = account(tmp_path / str(i))
+        past(st, "2026-11-20", TY=17)
+        plans(st, ty=6 - order)
+        assert run.send(d) == 0 and (("TY", "SELL", 2) in went(w)) == bool(order)
+        close(w, mk, d)
+        assert verify.verify(d) == 0, d.out.getvalue()
+        w.executions = []
+        w.positions["TY"] = round(6 - order + 1.3443, 4)
+        n = monday(st, mk, d, w, ty=3)
+        assert run.send(d) == 0 and went(w, n) == {("PDI", "BUY", 10)}, d.out.getvalue()
+        got = sent(st, MON.isoformat())
+        assert got["books"]["events"]["status"] == "decided"
+        assert got["hold_one_name"]["held"]["TY"]["last_order"]["order"] == order
+
+
+def test_a_name_sold_out_charges_each_book_that_traded_it_for_its_own_order(tmp_path):
+    """C4 covers its 192 short and an events sleeve sells its 3: one order of 189, two books, opposite ways, and
+    no slug holds STK after it. A payment on the old short then shows. Once a verify has compared the name
+    again with no order in it, no book is charged."""
+    st, w, mk, d, out = account(tmp_path)
+    past(st, "2026-11-20", STK=-189)
+    plans(st, c4_stk=0, stk=0)
+    assert run.send(d) == 0 and ("STK", "BUY", 189) in went(w), out.getvalue()
+    close(w, mk, d)
+    assert verify.verify(d) == 0 and not any(s.get("STK") for s in shares(st).values()), d.out.getvalue()
+    w.executions = []
+    w.positions["STK"] = -40.5
+    n = monday(st, mk, d, w, c4_stk=0, stk=0)
+    unpriced = {s: c for s, c in CLOSES.items() if s != "STK"}             # no plan has a price for it any more
+    F.write_core_plan(st["cef"], "cef", MON, S, {"PDI": 110, "NAD": -50}, {"PDI": 100, "NAD": -50}, unpriced)
+    F.write_core_plan(st["c4"], "c4", MON, S, {"MHD": 40}, {"MHD": 30}, unpriced)
+    F.write_events_plan(st["events"], MON, S, {"cef_exdate_after": {"TY": 4, "IWM": -10}, "pead_small_long": {"IWM": -5}}, {}, unpriced)
+    assert run.send(d) == 0 and went(w, n) == {("PDI", "BUY", 10)}, d.out.getvalue()
+    got = sent(st, MON.isoformat())
+    e = got["hold_one_name"]["held"]["STK"]
+    assert e["close"] == 39.09                                             # so the send asked for it
+    assert e["ledger"] == 0 and e["last_order"] == {"session": DAY, "order": 189, "books": {"c4": 192, "events": 3}}
+    assert {b: x["charged_shares"] for b, x in e["books"].items()} == {"c4": 232.5, "events": 43.5}
+    assert got["books"]["c4"]["status"] == "hold" and got["books"]["events"]["status"] == "decided"      # its equity is larger
+    # The same payment a session later. Friday's figure agreed, and Monday's set has no order in STK.
+    for when in ("before Monday's verify", "after it"):
+        (tmp_path / when).mkdir()
+        st, w, mk, d, out = account(tmp_path / when)
+        past(st, "2026-11-20", STK=-189)
+        plans(st, c4_stk=0, stk=0)
+        assert run.send(d) == 0
+        close(w, mk, d)
+        assert verify.verify(d) == 0, d.out.getvalue()
+        w.executions = []
+        monday(st, mk, d, w, c4_stk=0, stk=0)
+        F.write_core_plan(st["c4"], "c4", MON, S, {"MHD": 40}, {"MHD": 30}, CLOSES)
+        assert run.send(d) == 0, d.out.getvalue()
+        close(w, mk, d, MON, change={"STK": -40.5} if when.startswith("before") else {})
+        mk.prints["STK"] = 39.0
+        assert verify.verify(d) == (1 if when.startswith("before") else 0), d.out.getvalue()
+        if when.startswith("before"):              # the verify goes back to Friday, whose order it was, and finds a price
+            e = booked(st, MON.isoformat())["hold_one_name"]["held"]["STK"]
+            assert e["last_order"]["session"] == DAY and not e["books"]["c4"]["within"] and e["close"] == 39.0
+            continue
+        w.executions, w.positions["STK"] = [], -40.5
+        tue = dt.date(2026, 12, 1)
+        plans(st, tue, MON, cef=120, c4_stk=0, stk=0, held={"PDI": 110, "NAD": -50, "MHD": 40, "STK": 0}, mhd=44)
+        mk.now, d.out = F.et(2026, 12, 1, 15, 30, 5), io.StringIO()
+        n = len(w.placed)
+        assert run.send(d) == 0 and went(w, n) == {("PDI", "BUY", 10), ("MHD", "BUY", 4)}, d.out.getvalue()
+        assert sent(st, "2026-12-01")["hold_one_name"]["held"]["STK"]["books"] == {}
+
+
+def test_the_verify_counts_its_own_sessions_order_that_came_back_with_no_execution(tmp_path):
+    """C4 orders 60 STK, IBKR returns no execution for it, and the position shows a payment less nearly 60."""
+    st, w, mk, d, out = account(tmp_path)
+    past(st, "2026-11-20", STK=-189)
+    plans(st, c4_stk=-132)
+    assert run.send(d) == 0 and ("STK", "BUY", 60) in went(w), out.getvalue()
+    close(w, mk, d)
+    w.executions = [e for e in w.executions if e.contract.symbol != "STK"]
+    w.positions["STK"] = round(-189 + 60 - 63.966, 4)
+    assert verify.verify(d) == 1, d.out.getvalue()
+    e = booked(st)["hold_one_name"]["held"]["STK"]
+    assert e["last_order"] == {"session": None, "order": 60, "books": {"c4": 60}} and not e["books"]["c4"]["within"]
+
+
+def test_last_orders_goes_back_to_the_newest_session_that_compared_the_name(tmp_path):
+    def day(name, orders, bookings=(), **v):
+        (tmp_path / name).mkdir(exist_ok=True)
+        (tmp_path / name / "STARTED").write_text(json.dumps({"orders": [{"symbol": "X", "side": "buy", "qty": q} for q in orders]}))
+        (tmp_path / name / "verify.json").write_text(json.dumps({"ledger_applied": True, "bookings": [
+            {"slug": s, "symbol": "X", "shares": q} for s, q in bookings], **v}))
+    ask = lambda F_=MON, **kw: hold_one.last_orders(tmp_path, F_, ["X"], **kw)["X"]
+    zero = {"session": None, "order": 0, "books": {}}
+    assert ask() == zero                                                                     # the twin has never sent
+    day("2026-11-23", [60, 9], [("c4", 60), ("events/a", 4), ("events/b", 5), ("legacy", 3)])
+    want = {"session": "2026-11-23", "order": 69, "books": {"c4": 60, "events": 9}}
+    assert ask() == want and ask(dt.date(2026, 11, 23)) == zero                              # never F itself
+    for name, held in (("2026-11-24", {"hold_one_name": {"held": {"X": {}}}}), ("2026-11-25", {"quarantine": {"held": ["X"]}})):
+        day(name, [], **held)
+        assert ask() == want
+    assert ask(today={"X": {"order": 7, "books": {"cef": 7}}}) == {**want, "order": 76, "books": {**want["books"], "cef": 7}}
+    day("2026-11-27", [])                                                                    # compared, and no order in it
+    assert ask() == {"session": "2026-11-27", "order": 0, "books": {}}
+    day("2026-11-27", [], ledger_applied=False)                                              # not booked: compared nothing
+    assert ask() == want
+    # One that cannot be read: no figure, and who traded it last is still looked for.
+    for text in ("{cut", "[]", json.dumps({"ledger_applied": True}), json.dumps({"ledger_applied": True, "bookings": [1]})):
+        (tmp_path / "2026-11-27" / "verify.json").write_text(text)
+        got = ask()
+        assert (got["order"], got["session"], got["books"]) == (None, None, want["books"]) and got["unread"].startswith("2026-11-27")
+    # STARTED gone, and its verify says that it sent: the orders are not known, who traded the name still is.
+    day("2026-11-27", [5], [("cef", 5)], started=True)
+    (tmp_path / "2026-11-27" / "STARTED").unlink()
+    assert ask() == {"session": None, "order": None, "books": {"cef": 5}, "unread": "2026-11-27: no STARTED, and its verify says it sent"}
+    for text, sent_ in ((json.dumps({"ledger_applied": True, "bookings": [{"slug": "cef", "symbol": "Y", "shares": 5}]}), True),
+                        (json.dumps({"ledger_applied": False, "started": True}), True), ("{cut", True),
+                        (json.dumps({"ledger_applied": False, "started": False}), False), (None, False)):    # nothing sent
+        p = tmp_path / "2026-11-27" / "verify.json"
+        p.unlink() if text is None else p.write_text(text)
+        assert (ask()["order"] is None and ask()["unread"].startswith("2026-11-27")) if sent_ else ask() == want, text
+    # Days that sent nothing are no sessions: any number of them, and the last one that sent is still found.
+    for n in range(1, hold_one.PAST_SESSIONS + 5):
+        p = tmp_path / (MON + dt.timedelta(days=n)).isoformat()
+        p.mkdir()
+        (p / "verify.json").write_text(json.dumps({"ledger_applied": False, "started": False}))
+    assert ask(MON + dt.timedelta(days=n + 1)) == want
+    day("2026-11-27", [])
+    # None of them compared it.
+    for name in ("2026-11-23", "2026-11-24", "2026-11-25", "2026-11-27"):
+        day(name, [], hold_one_name={"held": {"X": {}}})
+    assert ask() == {"session": None, "order": None, "books": {}}
+
+
+def test_a_last_order_nobody_can_read_holds_every_book_with_the_name_or_that_traded_it_last(tmp_path):
+    got = _errors({"X": (100, "0.5")}, {"c4": {"X": 100}}, {"X": 1.0}, last={"session": None, "order": None, "books": {"cef": 5}})["X"]
+    assert set(got) == {"c4", "cef"} and not any(e["within"] for e in got.values())
+    assert "the last order in X cannot be read" in got["cef"]["why"] and got["c4"]["charged_shares"] is None
+    st, w, mk, d, out = account(tmp_path)
+    past(st, "2026-11-20", TY=17)
+    assert run.send(d) == 0
+    close(w, mk, d)
+    assert verify.verify(d) == 0, d.out.getvalue()
+    w.executions = []
+    w.positions["TY"] = 5.3443
+    n = monday(st, mk, d, w)
+    assert run.send(d) == 0 and sent(st, MON.isoformat())["books"]["events"]["status"] == "decided"
+    n = morning_after(st, mk, d, w, dt.date(2026, 12, 1), MON, 120, -192)
+    (st["twin"] / DAY / "STARTED").write_text("{cut")                      # Friday's, which ordered TY; Monday held it
+    assert run.send(d) == 0 and went(w, n) == {("PDI", "BUY", 10)}, d.out.getvalue()
+    got = sent(st, "2026-12-01")
+    assert got["books"]["events"]["status"] == "hold" and "the last order in TY cannot be read" in got["books"]["events"]["why"]
+
+
+@pytest.mark.parametrize("sent_", [True, False])
+def test_a_past_day_whose_started_file_is_gone_holds_the_book_and_a_day_that_sent_nothing_does_not(tmp_path, sent_):
+    """C4 bought 60 STK on Friday, the buy filled twice, and what shows is under a share. With STARTED gone the last
+    order read zero and C4 traded, with 60 shares in its account that its ledger did not have. A Friday whose send
+    refused has no STARTED either, and its verify says that nothing was sent: that holds nobody."""
+    st, w, mk, d, out = account(tmp_path)
+    day = st["twin"] / DAY
+    if sent_:
+        plans(st, c4_stk=-132)
+        assert run.send(d) == 0 and ("STK", "BUY", 60) in went(w), out.getvalue()
+        close(w, mk, d)
+        assert verify.verify(d) == 0, d.out.getvalue()
+        (day / "STARTED").unlink()
+    else:
+        w.positions["PDI"] = 81
+        assert run.send(d) == run.EXIT_REFUSED and not w.placed
+        w.positions["PDI"], mk.now = 80, F.et(2026, 11, 27, 17, 45, 5)
+        assert verify.verify(d) == 1 and booked(st)["started"] is False and not (day / "STARTED").exists()
+    w.executions = []
+    w.positions["STK"] = round(w.positions["STK"] - 0.9663, 4)
+    held = {k: sum(s.get(k, 0) for b, s in shares(st).items() if b == ("cef" if k in ("PDI", "NAD") else "c4"))
+            for k in ("PDI", "NAD", "MHD", "STK")}
+    plans(st, MON, S, cef=110, c4_stk=held["STK"], held=held)
+    mk.now, d.out = F.et(2026, 11, 30, 15, 30, 5), io.StringIO()
+    assert run.send(d) == 0, d.out.getvalue()
+    got = sent(st, MON.isoformat())
+    last, c4 = got["hold_one_name"]["held"]["STK"]["last_order"], got["books"]["c4"]
+    if sent_:
+        assert c4["status"] == "hold" and "the last order in STK cannot be read" in c4["why"]
+        assert last["order"] is None and last["books"] == {"c4": 60} and last["unread"].startswith(DAY)
+    else:
+        assert c4["status"] == "decided" and last == {"session": None, "order": 0, "books": {}}
 
 
 NEAR = Decimal("1.3443")                # TY: 17 at its ex-date x $2.3050 / 29.15, and 15% either way: 1.1427 to 1.5458
@@ -733,7 +946,7 @@ def test_hold_a_name_whose_side_changed_after_its_ex_date(tmp_path):
     assert run.send(d) == 0 and went(w) == WHOLE_DAY, out.getvalue()
     h = sent(st)["hold_one_name"]["held"]["STK"]
     assert h["held_before"] == {"count": 200, "session": "2026-11-20"} and h["gap"] == "4.5"
-    assert h["books"]["c4"]["within"] and h["books"]["c4"]["gap_shares"] == pytest.approx(4.5 * 192 / 189, abs=1e-3)
+    assert h["books"]["c4"]["within"] and h["books"]["c4"]["charged_shares"] == pytest.approx(4.5 * 192 / 189, abs=1e-3)
 
 
 @pytest.mark.parametrize("shown, day, was, why", [
@@ -1341,9 +1554,12 @@ def test_hold_the_probe_names_it_hours_before_the_send(tmp_path):
     assert run.probe(d) == 0 and status(st)["hold_one_name"]["symbols"] == {}
 
 
-def _errors(held, sleeves, closes, eq=100_000.0):
-    """`held` {symbol: (the ledger's net, the gap)}; `sleeves` {slug: {symbol: shares}}."""
-    return hold_one.book_errors({s: {"ledger": n, "gap": g, "quarantined": False} for s, (n, g) in held.items()},
+NO_ORDER = {"session": "2026-11-27", "order": 0, "books": {}}
+
+
+def _errors(held, sleeves, closes, eq=100_000.0, last=NO_ORDER):
+    """`held` {symbol: (the ledger's net, the gap)}; `sleeves` {slug: {symbol: shares}}; `last` every name's last order."""
+    return hold_one.book_errors({s: {"ledger": n, "gap": g, "quarantined": False, "last_order": last} for s, (n, g) in held.items()},
                                 {k: {"shares": v} for k, v in sleeves.items()}, closes, {b: eq for b in ("cef", "c4", "events")})
 
 
@@ -1361,6 +1577,33 @@ def test_what_each_book_is_charged():
     # the holdings cancel out, across the account or inside one book: every book with the name is held
     assert charged({"c4": 30, "cef": -30}, net=0) == {"c4": (None, False), "cef": (None, False)}
     assert charged({"c4": 100, "events/a": 30, "events/b": -30}) == {"c4": (None, False), "events": (None, False)}
+
+
+def test_the_last_order_is_charged_whole_to_a_holder_and_each_trader_pays_for_its_own():
+    """10 shares show at $1; the account holds 100 (c4 120, events -20)."""
+    def charged(order, books, sleeves=None, net=100, **entry):
+        held = {"X": {"ledger": net, "gap": "-10", "quarantined": False, **entry,
+                      **({} if "announced" in entry else {"last_order": {"session": "2026-11-27", "order": order, "books": books}})}}
+        got = hold_one.book_errors(held, {k: {"shares": {"X": q}} for k, q in (sleeves or {"c4": 120, "events/a": -20}).items()},
+                                   {"X": 1.0}, {b: 1e6 for b in ("cef", "c4", "events")})["X"]
+        return {b: e["charged_shares"] for b, e in got.items()}
+    assert charged(0, {}) == {"c4": 12.0, "events": 2.0}
+    assert charged(60, {"cef": 60}) == {"c4": 84.0, "events": 14.0, "cef": 70.0}      # cef sold out; c4's payment can hide under it
+    assert charged(10, {"c4": 30, "events": 20}) == {"c4": 40.0, "events": 30.0}      # opposite ways: each its own, not the net 10
+    assert charged(10, {"c4": 1, "events": 11}) == {"c4": 24.0, "events": 21.0}       # the larger of the two charges
+    assert charged(0, {"c4": 20, "events": 20}) == {"c4": 12.0, "events": 2.0}        # all crossed inside: nothing was sent
+    assert charged(5, {"cef": 5}, {"c4": 30, "events/a": -30}, 0) == {"c4": None, "events": None, "cef": 15.0}
+    assert charged(5, {"c4": 5}, {"c4": 30, "events/a": -30}, 0) == {"c4": None, "events": None}       # still not worked out
+    # An announced payment is charged what shows: its range bounds what a second fill can hide.
+    assert charged(None, None, announced={"amount": "1"}) == {"c4": 12.0, "events": 2.0}
+    with pytest.raises(KeyError, match="last_order"):                                 # a caller that never looked
+        hold_one.book_errors({"X": {"ledger": 5, "gap": "1", "quarantined": False}}, {"c4": {"shares": {"X": 5}}}, {"X": 1.0}, {})
+    # Every size from 0 to 70, both ways, at both sizes of STK's payment: never within a $100,000 book's limit.
+    for paid, px in ((63.966, 39.09), (48.7224, 51.32)):
+        for n in range(-70, 71):
+            e = _errors({"STK": (-189 + n, str(round(n - paid, 4)))}, {"c4": {"STK": -192 + n}, "events/a": {"STK": 3}}, {"STK": px},
+                        last={"session": DAY, "order": abs(n), "books": {"c4": abs(n)}})["STK"]["c4"]
+            assert not e["within"] and e["equity_error_usd"] >= paid * px - 0.01
 
 
 def test_the_bound_is_on_the_total_of_every_name_held_apart_in_a_book():

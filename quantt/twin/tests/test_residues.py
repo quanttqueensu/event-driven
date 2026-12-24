@@ -3,6 +3,7 @@ trade (2026-12-02: PBT.ESC, the escrow unit of Permian Basin Royalty Trust's reo
 must neither order it nor refuse on it; the verify must book around it; any other quantity refuses."""
 from __future__ import annotations
 
+import dataclasses
 import json
 from decimal import Decimal
 
@@ -175,8 +176,14 @@ def test_the_send_holds_the_name_and_sends_every_other_order(tmp_path, _no_resid
     assert rec["books"]["events"]["status"] == "decided"
 
 
+def switch_off(d):
+    """The hold rule off (quantt/twin/hold_one.py), whatever ops/twin/ibkr_twin.json ships."""
+    d.cfg = dataclasses.replace(d.cfg, hold_one_name=False)
+
+
 def test_without_a_record_the_fraction_stops_every_book(tmp_path, _no_residues):
     st, w, mk, d, out = held_name(tmp_path)
+    switch_off(d)
     assert run.send(d) == run.EXIT_REFUSED and not w.placed
     rec = run.latest_send_record(st["twin"] / "2026-11-27")
     assert [r["gate"] for r in rec["refusals"]] == ["ibkr_read"]
@@ -193,6 +200,7 @@ def test_the_send_refuses_when_the_extra_or_the_holding_changed(tmp_path, _no_re
 
 def test_the_probe_reads_an_account_with_a_recorded_extra(tmp_path, _no_residues):
     st, w, mk, d, out = held_name(tmp_path)
+    switch_off(d)
     assert run.probe(d) == 1 and "PROBE FAIL: UnexpectedReply: position TYX" in out.getvalue()
     write_extra(_no_residues, {"TYX": extra("1.3443")})
     assert run.probe(d) == 0, out.getvalue()
