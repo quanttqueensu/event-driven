@@ -1,0 +1,19 @@
+{
+ "slug": "cef_exdate_after_yield",
+ "card": "private: simonjarviss/quantt-research, desk/",
+ "signal": "shadow.signals.cef_exdate_variants:after_yield",
+ "panels": {
+  "px": {"path": "cef_v1_px.parquet", "date_col": "date", "required_asof": true},
+  "exdates": {"path": "cef_v1_exdates.parquet", "date_col": "first_seen", "required_asof": false},
+  "exdates_seen": {"path": "cef_v1_exdates_seen.parquet", "date_col": "date", "required_asof": true},
+  "hist": {"path": "cef_v1_hist_px.parquet", "date_col": "date", "required_asof": true},
+  "divhist": {"path": "cef_v1_divhist.parquet", "date_col": "ex_date", "required_asof": false}
+ },
+ "refresh": [],
+ "fill": "next_close",
+ "notional_usd": 1000000,
+ "started": "2026-12-24",
+ "enabled": true,
+ "public": false,
+ "compare_to": "cef_exdate_after"
+}

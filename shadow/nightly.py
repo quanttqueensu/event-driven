@@ -17,6 +17,13 @@ session, which is the morning backstop's case.
 A BOOK THAT DECIDES IN THE MORNING (`"decides": "morning"`) is skipped, refresh and decide, when
 the New York date is its as-of date: its input for that as-of lands later that night.
 
+BOOKS RUN OLDEST FIRST, by `started` then slug (team lead, 2026-12-06). This run also writes
+the decision files the live events book trades, and a book's refresh may wait up to
+REFRESH_TIMEOUT_S inside the unit's start timeout. In file order a new book's fetch could sort
+ahead of a live sleeve and spend the time that sleeve needs. Oldest first, no book added later
+can delay a book that was already running. A book that reads a panel another book fetches
+must not start before that book (pinned in shadow/tests/test_nightly.py).
+
 A FAILED STEP DOES NOT STOP THE OTHERS, and is never silent: a refresh command that
 fails is printed with its exit code, and the freshness gate then sees a stale panel and
 refuses to decide. The exit code is 0 only if every book decided or already had, every
@@ -152,9 +159,15 @@ def update_marks(state: Path, books: list, src, check, sessions: list, asof: dt.
     return n_gaps
 
 
+def run_order(books: list) -> list:
+    """The order books refresh and decide in: by start date, then slug (module docstring)."""
+    return sorted(books, key=lambda b: (b.started, b.slug))
+
+
 def run(state: Path, books: list, src, *, check, now: dt.datetime | None = None) -> int:
     now = now or dt.datetime.now(dt.timezone.utc)
-    enabled = [b for b in books if b.enabled]
+    # Oldest first (module docstring): a book added later never runs ahead of one already running.
+    enabled = run_order([b for b in books if b.enabled])
     if not enabled:
         print("no enabled book under shadow/books/: nothing to do")
         return 0

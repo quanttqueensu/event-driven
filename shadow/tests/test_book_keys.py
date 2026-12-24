@@ -10,9 +10,13 @@ BOOKS = Path(__file__).resolve().parents[1] / "books"
 C4 = ("c4_mirror", "c4_spy_hedge")
 # Born after the optional keys and carrying them (team lead 2026-12-02, the CIO review); each is
 # pinned by its own test: the capped ex-date books in test_cef_exdate.py, specdiv_wait_beta in
-# test_specdiv_beta.py, core_rates_hedge in test_rates_regime.py, borrow_collect in test_ibkr_borrow.py.
+# test_specdiv_beta.py, core_rates_hedge in test_rates_regime.py, borrow_collect in test_ibkr_borrow.py,
+# c4_fee_cut, c4_fee_cut_cefetf, c4_pcef_hedge and c4_pcef_const (2026-12-05/06) in test_c4_fee_cut.py.
 LATER = ("cef_exdate_after_cap", "cef_exdate_before_after_cap", "units_exdate_after_cap",
-         "units_exdate_before_after_cap", "specdiv_wait_beta", "core_rates_hedge", "borrow_collect")
+         "units_exdate_before_after_cap", "specdiv_wait_beta", "core_rates_hedge", "borrow_collect", "c4_fee_cut",
+         "c4_fee_cut_cefetf", "c4_pcef_hedge", "c4_pcef_const",
+         # 2026-12-05, the CEF after-ex variants: pinned in test_cef_exdate_variants.py
+         "cef_exdate_after_yield", "cef_exdate_after_cap_yield", "cef_exdate_after_cap_risk")
 BASE = {"slug": "t1", "card": "none", "signal": "shadow.tests._signals:last_return", "fill": "next_close",
         "panels": {}, "refresh": [], "notional_usd": 1_000_000, "started": "2026-01-05", "enabled": True}
 

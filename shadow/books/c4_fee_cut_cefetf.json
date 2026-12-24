@@ -1,0 +1,18 @@
+{
+ "slug": "c4_fee_cut_cefetf",
+ "card": "private: simonjarviss/quantt-research, desk/",
+ "signal": "shadow.signals.c4_fee_cut:fee_cut_cefetf",
+ "panels": {
+  "plans": {"path": "c4_plans_v1.parquet", "date_col": "asof", "required_asof": true},
+  "etf_px": {"path": "c4_etf_px_v1.parquet", "date_col": "date", "required_asof": true},
+  "fees": {"path": "c4_fee_v1.parquet", "date_col": "first_seen", "required_asof": false}
+ },
+ "refresh": [],
+ "fill": "next_close",
+ "notional_usd": 1000000,
+ "started": "2026-12-24",
+ "enabled": true,
+ "public": false,
+ "decides": "morning",
+ "compare_to": "c4_fee_cut"
+}
