@@ -257,7 +257,7 @@ def read_events_book(state: Path, F: dt.date, asof: dt.date) -> BookRead:
     # reader above does. Until 2026-12-24 these raised, so one bad field in the events plan refused the
     # core's and C4's orders as well.
     try:
-        slugs, book_t, closes = _split_events(plan, str(path))
+        slugs, book_t, closes = _split_events(plan, f"{F}/plan.json")   # short: the health board shows 200 characters
     except (KeyError, TypeError, AttributeError, TwinRefused) as e:
         return hold("events", f"the plan cannot be split between its strategies ({type(e).__name__}: {e})")
     return BookRead(book="events", status="decided", why="", plan_sha=plan["plan_sha"],

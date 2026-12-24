@@ -58,7 +58,7 @@ class PathRefused(RuntimeError):
 
 # ------------------------------------------------------------------ text
 
-_ACCOUNT = re.compile(r"\b(?:D?[UF][A-Z]?\d{5,}|PA[0-9A-Z]{8,})\b")       # IBKR's and Alpaca paper's account numbers
+_ACCOUNT = re.compile(r"(?<![A-Za-z0-9])(?:D?[UF][A-Z]?[ -]?\d{5,}|PA[0-9A-Z]{8,})(?![A-Za-z0-9])", re.I)       # IBKR's and Alpaca paper's account numbers
 
 
 def esc(x) -> str:
@@ -179,13 +179,20 @@ def sends(day: dt.date, got: dict, missing: dict, board: dict, now: dt.datetime)
             read = (record.get("books") or {}).get(b) or {}
             bad = {r.get("symbol") for r in record["rejected"]} & syms
             went = ({o.get("symbol") for o in record["orders"]} & syms) - bad
-            rest = len(syms - went - bad)
+            rest = syms - went - bad
+            # Names the twin kept out on purpose: quarantined, paid in shares, or under the events minimum.
+            # A planned name in neither list netted to zero against another book's order.
+            small = record.get("events_below_minimum") or []
+            kept = rest & ({*(record.get("quarantine") or {}), *(record.get("stock_distributions") or {})}
+                           | {x.get("symbol") if isinstance(x, dict) else x for x in small})
             if read.get("status") != "decided":
                 rows.append(_row(b, hb.FAIL, f"held by the twin: {read.get('why') or 'no reason recorded'}", n, 0, 0))
             else:
-                rows.append(_row(b, hb.WATCH if bad or not went else hb.PASS, "sent" if went else "no order of its own in the set", n, len(went), len(bad)))
+                rows.append(_row(b, hb.WATCH if bad or kept or not went else hb.PASS, "sent" if went else "no order of its own in the set", n, len(went), len(bad)))
                 if rest:
-                    rows[-1]["text"] += f"; {rest} not in the net set (crossed inside the account, or held back)"
+                    parts = ([f"{len(kept)} HELD BACK by the twin: {', '.join(sorted(kept))}"] if kept else []) + (
+                        [f"{len(rest - kept)} not in the net set (crossed inside the account)"] if rest - kept else [])
+                    rows[-1]["text"] += "; " + "; ".join(parts)
     return rows
 
 

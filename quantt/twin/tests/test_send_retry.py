@@ -179,13 +179,106 @@ def test_no_plan_all_day_is_a_failed_day(tmp_path):
     assert "no_plans" in json.loads((st["twin"] / DAY / "verify.json").read_text())["reason"]
 
 
-def test_a_decided_book_with_nothing_to_change_is_still_nothing_to_send(tmp_path):
+def _nothing_to_change(st):
+    for b in ("cef", "c4"):
+        F.write_core_plan(st[b], b, S, A, {}, {}, {})
+    F.write_events_plan(st["events"], S, A, {"specdiv_wait": {}}, {}, {})
+
+
+def test_plans_with_nothing_to_change_are_nothing_to_send(tmp_path):
     st, w, mk, d, out = world_and_books(tmp_path)
     armed(st)
-    F.write_core_plan(st["cef"], "cef", S, A, {}, {}, {})
-    for b in ("c4", "events"):
-        (st[b] / DAY / "plan.json").unlink()
+    _nothing_to_change(st)
     assert run.send(d) == run.EXIT_NOTHING, out.getvalue()
+
+
+def test_an_empty_list_with_a_book_held_is_refused_and_its_late_plan_still_goes(tmp_path):
+    """Release check, 2026-12-24: with the other books quiet, the held book's day was DONE and PASS."""
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    late = (st["c4"] / DAY / "plan.json").read_text()
+    _nothing_to_change(st)
+    (st["c4"] / DAY / "plan.json").unlink()
+    assert run.send(d) == run.EXIT_REFUSED and _gates(st) == {"no_plans"}
+    assert "c4: no plan" in run.latest_send_record(st["twin"] / DAY)["refusals"][0]["detail"]
+    assert not (st["twin"] / DAY / "DONE").exists()
+    (st["c4"] / DAY / "plan.json").write_text(late)
+    mk.now = F.et(2026, 11, 27, 12, 34, 5)
+    assert run.send(d) == run.EXIT_SENT, out.getvalue()
+
+
+def test_a_book_a_person_disarmed_does_not_refuse_a_quiet_day(tmp_path):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    _nothing_to_change(st)
+    (st["c4"] / DAY / "plan.json").unlink()
+    (st["c4"] / "AUTO_ARMED").unlink()
+    assert run.send(d) == run.EXIT_NOTHING, out.getvalue()
+
+
+def _unit(d, value):
+    real = d.unit_env
+    d.unit_env = lambda u: value() if u == run.OWN_SEND_UNIT else real(u)
+
+
+def test_dry_run_set_in_the_unit_while_a_run_waits_stops_it(tmp_path):
+    """Order-path rule 4: DRY_RUN=1 always wins. The process still holds the DRY_RUN=0 it started with."""
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    loaded, real = {"env": "DRY_RUN=0"}, d.sleep
+    _unit(d, lambda: loaded["env"])
+
+    def sleep(s):
+        loaded["env"] = "DRY_RUN=1"
+        real(s)
+    d.sleep = sleep
+    _failing_ibkr(d, w, 1)
+    assert run.send(d) == run.EXIT_DRY and w.placed == [], out.getvalue()
+    assert not (st["twin"] / DAY / "STARTED").exists()
+
+
+def test_dry_run_set_between_the_gates_and_started_stops_the_set(tmp_path):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    seen = []
+    _unit(d, lambda: seen.append(1) or ("DRY_RUN=0" if len(seen) == 1 else "DRY_RUN=1"))
+    assert run.send(d) == run.EXIT_DRY and w.placed == [] and len(seen) == 2
+    assert not (st["twin"] / DAY / "STARTED").exists()
+
+
+@pytest.mark.parametrize("env", ["", "DRY_RUN=1", "DRY_RUN=0 DRY_RUN=1", "DRY_RUN=00"])
+def test_only_exactly_dry_run_0_in_the_loaded_unit_transmits(tmp_path, env):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    _unit(d, lambda: env)
+    assert run.send(d) == run.EXIT_DRY and w.placed == []
+
+
+def test_a_send_unit_that_cannot_be_read_refuses_and_is_asked_again(tmp_path):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    seen = []
+
+    def once():
+        seen.append(1)
+        if len(seen) == 1:
+            raise RuntimeError("systemctl show exited 1")
+        return "DRY_RUN=0"
+    _unit(d, once)
+    assert run.send(d) == run.EXIT_SENT and "own_unit" in out.getvalue(), out.getvalue()
+
+
+def test_a_failed_read_after_a_dry_run_does_not_turn_the_day_into_a_failure(tmp_path):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    d.env["DRY_RUN"] = "1"
+    assert run.send(d) == run.EXIT_DRY
+    mk.now = F.et(2026, 11, 27, 12, 34, 5)
+    _flaky(mk, "clock", 1)
+    run.send(d)
+    mk.now = F.et(2026, 11, 27, 17, 45)
+    assert verify.verify(d) == 0
+    assert "by choice" in json.loads((st["twin"] / DAY / "verify.json").read_text())["reason"]
 
 
 @pytest.mark.parametrize("closes,extra", [({"IWM": 229.0, "PDI": 0.0}, {}), ({"IWM": 229.0}, {"break_sum": "IWM"})])
@@ -230,9 +323,7 @@ def test_a_failed_read_after_a_finished_day_does_not_turn_it_into_a_failed_one(t
     """Independent review, 2026-12-24: 12:30 had nothing to send, one 503 at 12:34, and verify said FAILED."""
     st, w, mk, d, out = world_and_books(tmp_path)
     armed(st)
-    F.write_core_plan(st["cef"], "cef", S, A, {}, {}, {})
-    for b in ("c4", "events"):
-        (st[b] / DAY / "plan.json").unlink()
+    _nothing_to_change(st)
     assert run.send(d) == run.EXIT_NOTHING
     mk.now = F.et(2026, 11, 27, 12, 34, 5)
     _flaky(mk, read, 1)
@@ -271,4 +362,4 @@ def test_verify_names_a_held_book_and_why(tmp_path):
     mk.now = F.et(2026, 11, 27, 17, 45)
     verify.verify(d)
     reason = json.loads((st["twin"] / DAY / "verify.json").read_text())["reason"]
-    assert "HELD events" in reason and "IWM" in reason
+    assert reason.startswith("HELD events") and "IWM" in reason[:200]          # what the health board shows

@@ -482,7 +482,8 @@ def write_events_plan(state: Path, F: dt.date, asof: dt.date, sleeves: dict, cur
 REPO = Path(__file__).resolve().parents[3]
 UNIT_ENV = {"quantt-cef-session.service": "DRY_RUN=0 QUANTT_STATE_DIR=/x",
             "quantt-c4-session.service": "DRY_RUN=0 QUANTT_STATE_DIR=/y",
-            "quantt-events-send.service": "DRY_RUN=0 QUANTT_STATE_DIR=/z"}
+            "quantt-events-send.service": "DRY_RUN=0 QUANTT_STATE_DIR=/z",
+            "quantt-twin-send.service": "DRY_RUN=0 QUANTT_STATE_DIR=/t"}        # the twin's own, read again before it sends
 
 
 def make_states(tmp_path: Path) -> dict:

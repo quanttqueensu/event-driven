@@ -21,15 +21,15 @@ HALF = dt.date(2026, 12, 24)          # NYSE closes at 13:00
 
 
 def status(day=None, exit_="REFUSED", gates=("gateway",), orders=0):
-    s = {"updated_utc": "2026-12-03T13:50:00+00:00", "gateway": {"logged_in": True, "at": "x"},
+    s = {"updated_utc": "2026-12-03T13:50:00+00:00", "gateway": {"logged_in": True, "at": "2026-12-03T13:50:00+00:00"},
          "last_verify": {"session_date": D0.isoformat(), "ok": True, "reason": "sent"}}
     if day:
         s["last_session_send"] = {"session_date": day.isoformat(), "exit": exit_, "orders": orders, "refusals": list(gates)}
     return json.dumps(s)
 
 
-def send(symbols=("S0", "S1"), rejected=(), name="SENT", held=(), sent=None, stopped=None):
-    return json.dumps({"exit": {"code": 0, "name": name}, "orders": [{"symbol": s} for s in symbols], "stopped": stopped,
+def send(symbols=("S0", "S1"), rejected=(), name="SENT", held=(), sent=None, stopped=None, **more):
+    return json.dumps({**more, "exit": {"code": 0, "name": name}, "orders": [{"symbol": s} for s in symbols], "stopped": stopped,
                        "sent": len(symbols) - len(rejected) if sent is None else sent, "rejected": [{"symbol": s} for s in rejected],
                        "books": {b: {"status": "hold" if b in held else "decided", "why": "not armed"} for b in hb.BOOKS}})
 
@@ -256,5 +256,14 @@ def test_a_book_with_none_of_its_orders_in_the_set_is_watched():
 
 
 def test_every_form_of_ibkr_account_number_is_masked():
-    for a in ("DU1234567", "U1234567", "DUM123456"):
+    for a in ("DU1234567", "U1234567", "DUM123456", "du1234567", "acct_DU1234567", "DU1234567_x", "DU 1234567"):
         assert a not in op.esc(f"account {a} here")
+
+
+@pytest.mark.parametrize("why", [{"quarantine": {"S1": {}}}, {"stock_distributions": {"S1": {}}}, {"events_below_minimum": ["S1"]}])
+def test_an_order_the_twin_kept_out_is_watched_and_a_crossed_one_is_not(why):
+    """Release check, 2026-12-24: 1 of 2 planned orders held back read PASS, and the page OK."""
+    f = facts(t(D1, 15, 46), record=send(symbols=("S0",), **why))
+    assert today(f)["cef"]["verdict"] == hb.WATCH and "HELD BACK by the twin: S1" in today(f)["cef"]["text"] and f["verdict"] != hb.OK
+    f = facts(t(D1, 15, 46), record=send(symbols=("S0",)))
+    assert today(f)["cef"]["verdict"] == hb.PASS and "crossed inside the account" in today(f)["cef"]["text"]

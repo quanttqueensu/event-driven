@@ -110,8 +110,8 @@ def reply(units=(), plans=None, eods=None, twin_verify=None, events_send=None, f
     parts.append(section(f"twin_verify_{D0}", twin_verify) if twin_verify else f"{M}twin_verify_{D0} /x")
     parts.append(section(f"twin_started_{D0}", "yes") if started else f"{M}twin_started_{D0} /x")
     parts.append(section("twin_status", status or json.dumps(
-        {"gateway": {"logged_in": True, "at": "x"}, "last_verify": {"session_date": D0.isoformat(), "ok": True,
-                                                                    "reason": "sent"}})))
+        {"gateway": {"logged_in": True, "at": now.isoformat()},
+         "last_verify": {"session_date": D0.isoformat(), "ok": True, "reason": "sent"}})))
     return "\n".join([*parts, *extra, dp.DONE])
 
 
@@ -306,16 +306,16 @@ def test_a_retired_unit_is_neither_judged_nor_counted():
 def test_the_next_sessions_verify_before_the_board_moves_to_it_is_not_a_fail():
     """2026-12-03 17:47: the twin had verified that day at 17:45, the board judges the day before until
     18:00, and read FAIL 'newest verify is 2026-12-03, not 2026-12-02'."""
-    st = json.dumps({"gateway": {"logged_in": True, "at": "x"},
+    st = json.dumps({"gateway": {"logged_in": True, "at": t(D1, 9).isoformat()},
                      "last_verify": {"session_date": D1.isoformat(), "ok": True, "reason": "sent"}})
     assert board(t(D1, 17, 47), status=st)["twin"]["verify"]["verdict"] == hb.PASS
-    st_bad = json.dumps({"gateway": {"logged_in": True, "at": "x"},
+    st_bad = json.dumps({"gateway": {"logged_in": True, "at": t(D1, 9).isoformat()},
                          "last_verify": {"session_date": D1.isoformat(), "ok": False, "reason": "x"}})
     assert board(t(D1, 17, 47), status=st_bad)["twin"]["verify"]["verdict"] == hb.FAIL
 
 
 def _q_status(symbols):
-    return json.dumps({"gateway": {"logged_in": True, "at": "x"},
+    return json.dumps({"gateway": {"logged_in": True, "at": t(D1, 9).isoformat()},
                        "last_verify": {"session_date": D0.isoformat(), "ok": True, "reason": "sent"},
                        "quarantine": {"session_date": D0.isoformat(), "symbols": symbols}})
 
@@ -515,3 +515,42 @@ def test_a_timer_whose_job_is_running_is_not_called_off():
         jobs = board(now, units=[unit_line(f"{n}.service", exited=stamp(t(D0, 16, 20)), active=active)],
                      timers={f"{n}.timer": timer_block(f"{n}.timer", ["Mon..Fri *-*-* 16:20:00"], stamp(t(D0, 16, 20)))})["jobs"]
         assert jobs[f"{n}.service"]["next"] == want
+
+
+def _books_day(orders, full=0, held=None, n=2):
+    v = json.loads(verify())
+    v["scores"]["c4"] = {"full": full, "orders": orders, "bp": None}
+    if held is not None:
+        v["held_books"] = held
+    plans = dict(ALL_PLANS, **{f"plan_c4_{D0}": plan(orders=n)})
+    return board(t(D1, 9), twin_verify=json.dumps(v), plans=plans)["books"]["c4"]["steps"]["sent"]
+
+
+def test_a_held_books_zero_of_zero_never_reads_as_sent():
+    """Release check, 2026-12-24: a held book scored 0/0, and the board said PASS and CLEAR."""
+    s = _books_day(0, held={"c4": "the plan cannot be read"})
+    assert s["verdict"] == hb.FAIL and "HELD" in s["text"] and "cannot be read" in s["text"]
+    assert _books_day(0)["verdict"] == hb.WATCH                 # a record from before held_books
+    assert _books_day(0, held={})["verdict"] == hb.WATCH        # crossed inside the account
+    assert _books_day(0, held={}, n=0)["verdict"] == hb.PASS    # nothing planned, nothing sent
+
+
+def test_flags_that_could_not_be_read_are_unmeasured_never_absent():
+    a = board(t(D1, 9), flags=["cef armed no-halt"])["arming"]
+    assert a["cef"]["verdict"] != hb.UNMEASURED and a["twin"]["verdict"] == hb.UNMEASURED
+
+
+def test_the_flags_script_reports_what_is_there_and_nothing_when_it_cannot_look(tmp_path):
+    (tmp_path / "cef").mkdir()
+    (tmp_path / "cef" / "AUTO_ARMED").touch()
+    (tmp_path / "c4").mkdir()
+    (tmp_path / "c4" / "HALT").touch()
+    script = hb.remote_script(D0, D1).replace(hb.STATE_ROOT, str(tmp_path)).replace("sudo -n ", "")
+    part = script[script.index(f'echo "{B}flags"'):script.index(f'echo "{E}flags"')]
+    got = hb.flags(subprocess.run(["sh"], input=part, capture_output=True, text=True).stdout)
+    assert got == {"cef": {"auto_armed": True, "halt": False}, "c4": {"auto_armed": False, "halt": True}}
+
+
+def test_an_old_login_stamp_is_unmeasured():
+    st = json.dumps({"gateway": {"logged_in": True, "at": "2026-11-02T14:00:00+00:00"}, "last_verify": {}})
+    assert board(t(D1, 9), status=st)["twin"]["gateway"]["verdict"] == hb.UNMEASURED

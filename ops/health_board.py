@@ -188,8 +188,11 @@ def remote_script(d0: dt.date, d1: dt.date) -> str:
              '"$(sudo -n -u "$(sudo -n stat -c %U "$d")" git -C "$d" describe --tags 2>&1 | head -1)"; fi; done',
              f'echo "{E}clones"',
              f'echo "{B}flags"',
-             *[f'printf "%s %s %s\\n" {b} "$(sudo -n test -e {STATE_ROOT}/{b}/AUTO_ARMED && echo armed || echo no-auto-armed)" '
-               f'"$(sudo -n test -e {STATE_ROOT}/{b}/HALT && echo HALT || echo no-halt)"' for b in (*BOOKS, "twin")],
+             # Read inside one sudo that must list the directory first: a sudo that fails prints nothing, so
+             # the flags are "not read", never "absent".
+             *[f"""sudo -n sh -c 'cd {STATE_ROOT}/{b} && ls >/dev/null && printf "%s %s %s\\n" {b} """
+               """"$(test -e AUTO_ARMED && echo armed || echo no-auto-armed)" "$(test -e HALT && echo HALT || echo no-halt)"'"""
+               for b in (*BOOKS, "twin")],
              f'echo "{E}flags"',
              f'echo "{B}now"', "date -u +%Y-%m-%dT%H:%M:%SZ", f'echo "{E}now"']
     for b in BOOKS:
@@ -249,6 +252,15 @@ def _json(got: dict, missing: dict, name: str):
         return json.loads(got[name]), None
     except json.JSONDecodeError as e:
         return None, f"{name} is not JSON ({e.msg})"
+
+
+def _iso(text):
+    """An ISO time with its zone, or None when it is not one."""
+    try:
+        t = dt.datetime.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
+    return t if t.tzinfo else None
 
 
 def _ts(text: str):
@@ -409,9 +421,17 @@ def book_chain(book: str, d0: dt.date, got: dict, missing: dict, now: dt.datetim
                                       "no order for this book" if n == 0 else f"the plan had {n} order(s) and the twin scored none")
             else:
                 full, orders = sc.get("full"), sc.get("orders")
-                steps["sent"] = _step(PASS if full == orders else WATCH,
-                                      f"{full}/{orders} full at IBKR, fill vs close {sc.get('bp'):+.1f}bp"
-                                      if isinstance(sc.get("bp"), (int, float)) else f"{full}/{orders} full at IBKR")
+                held = (v.get("held_books") or {}).get(book)
+                if held:
+                    # 0 of 0 orders is "full" too: a held book's plan must never read as sent.
+                    steps["sent"] = _step(FAIL, f"HELD by the twin, none of its {n} planned order(s) sent: {str(held)[:200]}")
+                elif n and not orders:
+                    steps["sent"] = _step(WATCH, f"the plan had {n} order(s) and the twin sent none of its own: crossed "
+                                                 "inside the account, or held")
+                else:
+                    steps["sent"] = _step(PASS if full == orders else WATCH,
+                                          f"{full}/{orders} full at IBKR, fill vs close {sc.get('bp'):+.1f}bp"
+                                          if isinstance(sc.get("bp"), (int, float)) else f"{full}/{orders} full at IBKR")
             sp = v.get("slug_pnl") or {}
             mine = _slugs(book, sp)
             null = [s for s in mine if not isinstance(sp.get(s), (int, float)) or isinstance(sp.get(s), bool)]
@@ -660,6 +680,8 @@ def build(raw: str, now: dt.datetime, d0: dt.date, d1: dt.date) -> dict:
         dry, auto, halt = u.get("dry_run"), f.get("auto_armed"), f.get("halt")
         if halt:
             v, t = FAIL, "HALT file present"
+        elif b not in fl:
+            v, t = UNMEASURED, "whether AUTO_ARMED and HALT are there could not be read"
         elif b == "twin" and auto and dry != "0":
             # The one contradiction the records cannot show: AUTO_ARMED says every plan is sent, the loaded
             # unit sends nothing, and verify books that day PASS "by choice" (quantt/twin/run.py DELIBERATE).
@@ -680,9 +702,14 @@ def build(raw: str, now: dt.datetime, d0: dt.date, d1: dt.date) -> dict:
         twin["gateway"] = _step(UNMEASURED, twhy)
     else:
         g = tw.get("gateway") or {}
-        twin["gateway"] = _step(PASS if g.get("logged_in") else FAIL,
-                                f"{'logged in' if g.get('logged_in') else 'NOT logged in'} at {g.get('at')}"
-                                + ("" if g.get("logged_in") else f" ({g.get('why')})"))
+        seen = _iso(g.get("at"))
+        if g.get("logged_in") and (seen is None or seen < at(d0, dt.time(0))):
+            # The probe, the send and the verify each stamp this: none since D0 began says nothing about now.
+            twin["gateway"] = _step(UNMEASURED, f"last seen logged in at {g.get('at')}, before {d0}")
+        else:
+            twin["gateway"] = _step(PASS if g.get("logged_in") else FAIL,
+                                    f"{'logged in' if g.get('logged_in') else 'NOT logged in'} at {g.get('at')}"
+                                    + ("" if g.get("logged_in") else f" ({g.get('why')})"))
         lv = tw.get("last_verify") or {}
         lvd = lv.get("session_date")
         if lvd == d0.isoformat():

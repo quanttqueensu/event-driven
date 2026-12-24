@@ -751,10 +751,11 @@ books run byte-identically, and the twin only imports their checks and the ledge
   again from the top every 10 s until a minute before the next slot (in the last slot, a minute before
   close − 15). Each try is a whole send, every gate and rule 2 included, and leaves its own
   `send_<HHMM>_<n>.json`. None follows a STARTED. Any other refusal is final at once.
-- **No plan is not "nothing to send"** (2026-12-24). With no book decided while at least one is armed, the
-  send is REFUSED [no_plans] and writes no DONE, so a later slot sends the plans that arrive, and verify
-  FAILs the day if none does. An events plan that cannot be read or split holds the events book alone.
-- **The gates at the send**: DRY_RUN exactly "0" (rule 4); not staging (`QUANTT_TWIN_STAGING`
+- **An empty list with a book held is not "nothing to send"** (2026-12-24). With no order to send and an
+  armed book whose plan is missing or cannot be used, the send is REFUSED [no_plans] and writes no DONE, so
+  a later slot sends the plan that arrives, and verify FAILs the day if none does. An events plan that cannot be read or split holds the events book alone.
+- **The gates at the send**: DRY_RUN exactly "0" (rule 4), in the process and in the loaded send unit, which
+  is read again on every try and just before STARTED, so DRY_RUN=1 set while a run waits stops it; not staging (`QUANTT_TWIN_STAGING`
   set refuses whatever else is set); armed (`<state>/AUTO_ARMED`, or `<F>/APPROVED` naming this
   plan_sha and session F, from `approve --session F --sha` after `send --dry --session F`); no
   global or twin halt; the Gateway

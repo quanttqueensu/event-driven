@@ -626,11 +626,12 @@ def _verify(deps, date, scheduled: bool = False) -> int:
         s = scores[n]
         head += (f"; {n} {s['full']}/{s['orders']} full, fill vs close {_f(s['bp'], 1) or 'none'}bp, "
                  f"{s['crossed_shares']:.0f} share(s) crossed inside the account")
-    # A book the send held sent nothing of its own. The day still books, so say it here, with the send's reason.
-    for n in books.BOOK_NAMES:
-        b = (st.get("books") or {}).get(n) or {}
-        if b.get("status") == "hold":
-            head += f"; HELD {n}: {str(b.get('why'))[:400]}"
+    # A book the send held sent nothing of its own. The day still books, so say it, with the send's reason,
+    # and say it FIRST: status.json keeps 300 characters of this and the health board shows 200.
+    held = {n: str(b.get("why")) for n, b in ((n, (st.get("books") or {}).get(n) or {}) for n in books.BOOK_NAMES)
+            if b.get("status") == "hold"}
+    if held:
+        head = f"HELD {', '.join(held)}: " + "; ".join(f"{n}: {w[:160]}" for n, w in held.items()) + " | " + head
     reason = ("; ".join(fails) + " | " + head) if fails else head
     rec.write_json_atomic(day / "ledger_before.json", before)
     rec.write_json_atomic(led_path, new)
@@ -643,7 +644,7 @@ def _verify(deps, date, scheduled: bool = False) -> int:
         for s_, e in sorted({**qd["keep"], **qd["new"]}.items())}}, at)
     rec.write_json_atomic(vpath, {
         "session_date": F, "ok": not fails, "reason": reason, "started": True, "ledger_applied": True,
-        "read_at": now, "ibkr_read": source, "fills_by_symbol": {s: {"shares": q, "avg_price": p} for s, (q, p) in fills.items()},
+        "held_books": held, "read_at": now, "ibkr_read": source, "fills_by_symbol": {s: {"shares": q, "avg_price": p} for s, (q, p) in fills.items()},
         "bookings": bookings, "positions_after": pos, "official_closes": prices, "official_close_gaps": gaps,
         "residues": {"held": resid, "stock_distributions": read.get("stock_distributions") or {}, "marked": False,
                      "note": "corporate-action residues (quantt/twin/residues.py, recorded in ops/twin/residues.json): "

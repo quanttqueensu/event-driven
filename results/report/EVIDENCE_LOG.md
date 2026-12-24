@@ -7164,6 +7164,8 @@ that adds it does not exist when it is written.
   - `ops/health_board.py` called a job that had never run, or last ran ten days before, OK; it now reads the timers and says MISSED, FAIL or UNMEASURED [V]
   - run once against the VM from the laptop, 2026-12-24 13:36 ET, with five of the new reads left out (they need the team lead's go): 36 of 36 jobs read OK with none UNMEASURED; it called one enabled timer "off" while its job was running, fixed with a test [V]
   - two independent reviews of 10c2b4e9: GO on the order path (no sequence found that sends two sets or passes a gate) with four defects, and NO-GO on the operator page for one; all seven defects fixed, each with a test [V]
+  - two more independent reviews, of cc3d85d9: GO for both the order path and the install. One ran 2,996 randomised days on the test fakes, 697 of which sent: no order placed twice, none after STARTED. They found that a waiting send did not see DRY_RUN=1 set in its unit, that a held book on a quiet day read PASS "nothing to send", and that the board and the operator page could read a held order as sent; each fixed with a test, and not reviewed again yet [V]
+  - ruling (team lead, 2026-12-24 14:37 ET, decision card): "VS Code's release only" for Monday 2026-12-28. PR #160 is that release; this branch waits for the next one and is to be rebuilt on it [V]
   - nothing is installed: the VM's code, units and arming are unchanged [V]
 - source: `quantt/twin/run.py` @ `9c2f176` (the base); the change on branch `claude/project-thread-aabniq`
 - supports: §5
