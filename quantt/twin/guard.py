@@ -21,6 +21,8 @@ FOUR SOURCES, ANY ONE OF WHICH REFUSES (contract §4.4; October §2.3; ported fr
      one: an order it did not place.
   4. TODAY'S EXECUTIONS. The twin's own MOC orders fill at the close, so before the send nothing
      should have executed today. An execution says something traded the account today.
+A FIFTH, only while a name is held back at a fraction of a share (quantt/twin/hold_one.py), where
+that name's figure can no longer show a second fill by itself: `unaccounted`, below.
 When the sources disagree, the refusal says so; refusing is the direction that cannot double the
 book. A source that cannot be read REFUSES (`GuardUnknown`): not knowing is not "nothing pending".
 
@@ -84,6 +86,63 @@ def pending_in_logs(state: Path, now_et: dt.datetime) -> list:
             if closes > now_et:
                 out.append({"symbol": r.get("symbol"), "side": r.get("side"), "qty": r.get("qty"),
                             "session_date": r.get("session_date"), "close_et": r["close_et"]})
+    return out
+
+
+def unaccounted(state: Path, before: dt.date, counts: dict, other_size: dict | None = None,
+                whole: dict | None = None) -> dict:
+    """{symbol: why} for the names of `counts` ({symbol: the ledger's net shares now}) that the newest
+    session before `before` to write STARTED sent an order in, and whose verify did not account for
+    those orders in full. Accounted is all of: the session is booked; the executions add up to the
+    orders' shares; the name was in neither the quarantine nor the hold that evening; and IBKR's figure
+    for it, then, was the whole count the ledger has now.
+
+    WHY ONLY THEN (review of 2026-12-24). A name at a fraction is off the ledger check, so a second fill
+    in it alone would not show there. When the evening's figure already agreed to the share, a second
+    fill of that session was not in the account, and a fraction the next morning is the ordinary
+    distribution; refusing on the order alone stopped every book until a person recorded the extra.
+    When it did not agree, or an order filled short of its size, a late or a second fill may be under
+    the fraction, and nothing is sent until a person has looked.
+
+    `other_size` {symbol: the announced payment due in it, in words}: names whose difference is NOT the size
+    of the payment due (quantt/twin/announced.py). Ordered by that session, such a name is refused even
+    when its verify matched: a payment and a second fill in one figure look like that.
+
+    `whole` {symbol: the difference}: names a payment explains by a WHOLE number of shares. A fraction says
+    a payment came; whole shares could also be that session's order filled again, all or part, with no
+    payment at all. So such a name is refused when that session's order was the same way and at least as
+    large. An order the other way, or a smaller one, cannot have made the difference."""
+    days = sorted(d for d in Path(state).iterdir() if d.is_dir() and _DAY.fullmatch(d.name)
+                  and d.name < before.isoformat() and (d / "STARTED").exists())
+    if not counts or not days:
+        return {}
+    day = days[-1]
+    try:
+        sent = {}
+        for o in json.loads((day / "STARTED").read_text())["orders"]:
+            sent[o["symbol"]] = sent.get(o["symbol"], 0) + (o["qty"] if o["side"] == "buy" else -o["qty"])
+        v = json.loads((day / "verify.json").read_text()) if (day / "verify.json").exists() else {}
+        apart = set((v.get("quarantine") or {}).get("held") or ()) | set((v.get("hold_one_name") or {}).get("held") or ())
+        filled = {s: f["shares"] for s, f in (v.get("fills_by_symbol") or {}).items()}
+        shown = v.get("positions_after") or {}
+        if not isinstance(shown, dict):
+            raise TypeError("positions_after is not an object")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        raise GuardUnknown(f"{day}: what that session sent and booked cannot be read ({type(e).__name__})") from None
+    out = {}
+    for s in sorted(set(counts) & set(sent)):
+        if not v.get("ledger_applied"):
+            out[s] = f"{day.name} ordered it and is not booked"
+        elif s in apart:
+            out[s] = f"{day.name} ordered it and its verify could not compare it"
+        elif filled.get(s, 0) != sent[s]:
+            out[s] = f"{day.name} ordered {sent[s]:+d} and its verify had executions for {filled.get(s, 0):+d}"
+        elif shown.get(s, 0) != counts[s]:
+            out[s] = f"IBKR showed {shown.get(s, 0):+d} at the verify of {day.name}, the ledger has {counts[s]:+d}"
+        elif s in (other_size or {}):
+            out[s] = f"{day.name} ordered it, and the difference is not the payment due in it ({other_size[s]})"
+        elif s in (whole or {}) and sent[s] * whole[s] > 0 and abs(sent[s]) >= abs(whole[s]):
+            out[s] = f"{day.name} ordered {sent[s]:+d}, and a second fill of {whole[s]:+d} would look like the payment due"
     return out
 
 

@@ -4,8 +4,9 @@ WHY A FILE ("No phone", team lead 2026-11-25). Nothing on the VM sends an alert.
 Gateway is logged in, how the last send and verify ended, and the side-by-side tally are written
 here by every phase, and the read-only readers (`ops/prod_state.py` TWIN, `ops/daily_page.py`)
 carry this one file off the VM over their existing ssh call. It holds counts, verdicts and bp
-figures only: no symbol, quantity, price, account id or order id, so it may cross the wire and be
-pasted into a tracked note (the repository keeps aggregates only, team lead 2026-11-03).
+figures only: no quantity, price, account id or order id, so it may cross the wire and be
+pasted into a tracked note (the repository keeps aggregates only, team lead 2026-11-03). Three sections
+name symbols, for the health board: the quarantine, the names held apart, and the probe's comparison.
 """
 from __future__ import annotations
 

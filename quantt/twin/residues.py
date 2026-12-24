@@ -42,6 +42,7 @@ decimal arithmetic.
   * Read here by the send, the verify, the probe and the Flex read. `flex-check`,
     `ops/rebuild_twin_read.py` and the one-time epoch still use the strict reader, so they refuse
     while an extra is held.
+A fraction nobody has recorded here is quantt/twin/hold_one.py's subject, behind a switch that is off.
 """
 from __future__ import annotations
 
@@ -131,15 +132,13 @@ def load_stock_distributions(path: Path | None = None) -> dict:
     return parsed
 
 
-def positions_apart(rows: list, extras: dict | None = None) -> tuple:
-    """(positions, conflicts, {symbol: extra shares as a string}) from `IBKRClient.raw_positions`
-    rows: `quantt.broker.ibkr.position_rows`, with each recorded stock distribution taken off its
-    name's row first (module docstring). `rows` is not changed: the verify saves it as IBKR sent it.
+def less_extras(rows: list, extras: dict | None = None) -> tuple:
+    """(rows with each recorded stock distribution taken off its name's row, {symbol: extra shares as
+    a string}). `rows` is not changed: the verify saves it as IBKR sent it.
 
     Raises ResidueError when a recorded name is not on exactly one row, or when what is left is not
-    whole shares: the extra changed, and a person must look. Every other fraction still raises
-    UnexpectedReply, naming the name."""
-    from quantt.broker.ibkr import from_ib_symbol, position_rows
+    whole shares: the extra changed, and a person must look."""
+    from quantt.broker.ibkr import from_ib_symbol
     extras = load_stock_distributions() if extras is None else extras
     rows = [dict(r) for r in rows]
     held = {}
@@ -159,5 +158,44 @@ def positions_apart(rows: list, extras: dict | None = None) -> tuple:
                                f"not whole shares; {what}")
         mine[0]["position"] = float(left)
         held[s] = str(e["shares"])
+    return rows, held
+
+
+def off_the_ledger(rows: list, totals: dict | None) -> dict:
+    """{name: (one line, the difference as a Decimal or None)} for EVERY name whose figure at IBKR, less what this
+    file records, is not the ledger's count (`totals`; None when there is no ledger to compare with, and then
+    only the fractions). For a person, after a read was refused: the refusal names the first one it met, and a
+    person who records that one and releases it would meet the next only then, with the day's send gone (review
+    of 2026-12-24). It decides nothing, so a figure that is no number is listed as it came."""
+    from quantt.broker.ibkr import from_ib_symbol
+    take = {s: e["shares"] for s, e in load_stock_distributions().items()}
+    take.update({s: Decimal(e["shares"]) for s, e in load().items()})
+    got: dict = {}
+    for r in rows:
+        s = from_ib_symbol(r.get("local_symbol") or r.get("symbol") or "")
+        got.setdefault(s, []).append(r.get("position"))
+    out = {}
+    for s in sorted(set(got) | set(totals or {}) | set(take)):
+        shown, count, less = got.get(s, [0]), (totals or {}).get(s, 0), take.get(s, Decimal(0))
+        try:
+            q = sum((Decimal(str(x)) for x in shown), Decimal(0)) - less
+            fine = q.is_finite() and (q == count if totals is not None else q == q.to_integral_value())
+        except InvalidOperation:
+            q, fine = None, False
+        if fine and len(shown) == 1:
+            continue
+        gap = None if q is None or not q.is_finite() or totals is None else q - count
+        out[s] = (f"{s}: IBKR {' and '.join(str(x) for x in shown)}" + (f", recorded {less:+}" if less else "")
+                  + ("" if totals is None else f", the ledger {count:+d}")
+                  + ("" if gap is None else f", difference {gap:+}"), gap)
+    return out
+
+
+def positions_apart(rows: list, extras: dict | None = None) -> tuple:
+    """(positions, conflicts, {symbol: extra shares as a string}) from `IBKRClient.raw_positions`
+    rows: `quantt.broker.ibkr.position_rows` over `less_extras` (module docstring). Every fraction
+    no entry records still raises UnexpectedReply, naming the name."""
+    from quantt.broker.ibkr import position_rows
+    rows, held = less_extras(rows, extras)
     pos, conflicts = position_rows(rows)
     return pos, conflicts, held
