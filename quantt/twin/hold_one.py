@@ -1,10 +1,10 @@
 """Hold every name whose difference at IBKR is a payment in shares a fund has announced, and at most ONE
 at a fraction of a share that nothing explains, and trade the rest.
 
-NOT RULED, AND OFF. The team lead ruled on 2026-12-23 that TY be held apart (quantt/twin/residues.py).
-Holding any such name is wider, so all of this sits behind `hold_one_name` in ops/twin/ibkr_twin.json,
-which ships false (quantt/twin/config.py `load`). Off or absent, `read_rows` is `residues.positions_apart`
-and nothing below runs.
+ON FOR THE PAPER ACCOUNT, by the team lead's ruling of 2026-12-24 (docs/SYSTEM.md section 5); the ruling of
+2026-12-23 covered TY alone (quantt/twin/residues.py). All of this sits behind `hold_one_name` in
+ops/twin/ibkr_twin.json (quantt/twin/config.py `load`). Off or absent, `read_rows` is
+`residues.positions_apart` and nothing below runs. A real-money account needs its own ruling.
 
 WHY. On 2026-12-23 IBKR listed TY at 7.3443 after a distribution paid in shares. The strict reader
 (`quantt.broker.ibkr.position_rows`) refuses a fraction for the whole account, so no book traded in

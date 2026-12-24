@@ -1669,8 +1669,9 @@ def settings(tmp_path, text):
     return p
 
 
-def test_the_switch_ships_off_and_reads_only_true_or_false(tmp_path):
-    assert config.load().hold_one_name is False
+def test_the_switch_ships_on_as_ruled_and_reads_only_true_or_false(tmp_path):
+    """On by the team lead's ruling of 2026-12-24 (docs/SYSTEM.md section 5); absent is still off."""
+    assert config.load().hold_one_name is True
     base = {"bp_fit_fraction": 0.97, "nlv_report_only": True}
     assert config.load(settings(tmp_path, json.dumps(base))).hold_one_name is False
     for v in (True, False):

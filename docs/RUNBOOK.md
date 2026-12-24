@@ -2114,7 +2114,8 @@ a difference.
 record that figure's extra, not the one expected.
 
 **A name held at a fraction of a share (`hold_one_name` in `ops/twin/ibkr_twin.json`,
-`quantt/twin/hold_one.py`; OFF, and turning it on needs the team lead's ruling).** With the switch
+`quantt/twin/hold_one.py`; ON for the paper account by the team lead's ruling of 2026-12-24,
+`docs/SYSTEM.md` §5; a real-money account needs its own).** With the switch
 off, a fraction nobody has recorded refuses every book, as the paragraph above says. With it on, the
 twin holds apart every name whose difference is a payment a fund has announced (next paragraph), and at
 most one name at a fraction that nothing explains, and trades the rest until a person records them.
@@ -2123,7 +2124,10 @@ record it. UNEXPLAINED: nothing says what it is; **look at it that day**, becaus
 a second fill. Both are a FAIL until a person records them, and the unexplained one is listed first.
 **A name that already has an entry in `ops/twin/residues.json` is never held: a second difference in it still
 stops every book, switch on or off, until a person corrects its entry.** The probe's line for it and the board's
-`positions` line say so: it already has a record, so correct that entry and add no new one.
+`positions` line say so: it already has a record, so correct that entry and add no new one. A person corrects it
+by hand, once the second difference is explained: the recording command refuses a second entry. The new `shares` is
+the old extra plus the difference shown, signs kept and written as text, as in the file. Made-up figures: an
+entry of "10.1010" and a difference of +0.5000 become "10.6010". It goes out as any record does (steps 4 and 5 above).
 The switch is read from the twin's own clone, so turning
 it on or off is a release; `false` or no key is off, and anything but `true` or `false` stops every
 phase before it connects (the installer refuses such a file, and the health board's `settings` line
@@ -2162,6 +2166,13 @@ every verify FAIL until then. An announced payment stops explaining anything 45 
 from then the name is the one unexplained name, and a second one refuses every book. After it is recorded,
 the FAIL ends and the held book trades, but the name itself still gets no order, from any sleeve, until the
 team lead rules on the extra (sell it, or release the name) and the entry is taken out.
+
+**Read the health board every morning, not only the probe** (`python3 -m ops.health_board`, line `held_name`),
+**and run it from a checkout of the tag the twin's clone is on.** An older checkout has no `held_name` line and
+says nothing about a held name.
+When a held name is the only difference, the probe exits 0 and its job looks healthy: it prints the name, and
+nothing fails. The board's FAIL is the only alarm before the send, nobody is messaged, and somebody has to open
+the board to see it. The verify fails too, but only that evening, after the send.
 
 *Where it shows.* The 09:00, 12:00 and 15:15 probes print `PROBE HELD BACK UNEXPLAINED <name>` or
 `PROBE HELD BACK ANNOUNCED <name>`. The morning health board has a twin line `held_name`, FAIL every
@@ -2244,7 +2255,8 @@ What it costs: an unexplained difference of any size, even a fraction of a share
 order in the name was worth more than 0.25% of that book, whether or not anything filled twice. Compare the
 name's executions with its orders, record the payment, and the book trades at the next send.
 **What it still does not cover:** a last order filled more than twice, and a second fill from before the newest
-session that compared the name.
+session that compared the name. So a second fill of the last order that IBKR shows only days later, on the same
+day as the payment, can go unseen, up to the full size of that order, and the book trades with its equity wrong by it.
 
 **Known limit: a payment in whole shares in a name the books trade most days.** A whole-share difference looks
 the same as the last session's order in that name filled a second time. When that order was on the same side
@@ -2277,18 +2289,25 @@ the clone, and run `sudo sh $TW/quantt/deploy/vm/run_twin.sh --tree $TW --python
 send: it books that day whole from its saved read. The 07:00 verify does the same by itself if the clone was
 moved before it. **Switch off: the day stays unbooked; record the extra and run verify again.**
 
-*Proposed ruling, for the team lead to make or change (NOT made; the switch stays false until it is).*
-"When IBKR shows more or fewer shares of a name than our ledger, and nobody has recorded why, the twin may
-leave that name alone and trade the others in two cases. First, when the difference is the size of a
-distribution the fund has announced, on shares we held at the ex-date: any number of names. Second, for one
-name at a fraction of a share that we cannot explain: one name only, and only if the difference is under 35%
-of what we hold or held in the last 30 sessions. In both cases no order goes in the name. A book does not
-trade if all such names together could make its equity wrong by more than 0.25%. For the name we cannot
-explain, we count the difference we can see and its last order as well, as if that order had filled twice.
-The board and the verify fail every day until a person records each name, and a person looks at an unexplained
-one the same day. Anything else we cannot explain stops every book, as today. We accept that a scheduled exit
-in a held name waits while its hedge trades, and that a small second fill in a held name could go unseen until
-a person looks."
+*The ruling, and the limits.* The team lead ruled on 2026-12-24 that the switch goes on for the paper account
+once its order-safety review passes (`docs/SYSTEM.md` §5 has the words). The limits are the rule's own, as built
+and reviewed, and are not in those words. When IBKR shows more or fewer shares of a name than our ledger, and
+nobody has recorded why, the twin leaves that name alone and trades the others in two cases. First, when the
+difference is the size of a distribution the fund has announced, on shares we held at the ex-date: any number of
+names. Second, for one name at a fraction of a share that we cannot explain: one name only, and only if the
+difference is under 35% of what we hold or held in the last 30 sessions. In both cases no order goes in the
+name. A book does not trade if all such names together could make its equity wrong by more than 0.25%. For the
+name we cannot explain, the difference we can see and its last order are both counted, as if that order had
+filled twice. The board and the verify fail every day until a person records each name, and a person looks at an
+unexplained one the same day. Anything else we cannot explain stops every book, as with the switch off. **Three
+cases it does not cover, so every book still stops: a difference in whole shares that no announced payment
+explains; a payment of 35% or more of the holding; and any second difference in a name that already has a record
+in `ops/twin/residues.json`.** What this accepts: a scheduled exit in a held name waits while its hedge trades, and a second fill can
+go unseen: a second fill of the last order that IBKR shows only days later, on the same day as the payment, up to
+the full size of that order. The twin cannot tell it from the payment; a person who compares the name's executions
+with its orders can. To go back, set `hold_one_name` to `false` and release the twin's
+clone again. While a name is held, every book then stops until that name is recorded. **Never change the switch
+between a send and its verify:** the verify would refuse the day it has to book.
 
 ### 9.8 The IBKR market-data feed for the shadow books (B10)
 

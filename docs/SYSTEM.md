@@ -1327,6 +1327,20 @@ Said in the session, after the plan still had the team lead read the order list 
 | Who gives the go before a paper book is armed or sends | **"Make a agent to do that, i dont want to be in the loop, i only want to see progress and good outputs"**, and later the same day, about the session of 2026-12-28: **"no manuel approve, full systamtoc"**. The agent `order-approver` (`.claude/agents/order-approver.md`) checks the exact order list and gives or refuses the go, in writing, before anything is armed. It has built, reviewed and released none of it, and a refusal stands. Once armed, the daily sends run by themselves until the next install |
 | What stays the team lead's | Real money, new accounts and credentials, spending, a source's terms, what is made public, and any change to this ruling, to the approver's checks or to a limit it reads |
 
+### Team lead, 2026-12-24 — the hold rule on the paper account
+
+The rule is `hold_one_name` in `ops/twin/ibkr_twin.json` (`quantt/twin/hold_one.py`): when IBKR shows a name at
+a figure the ledger does not have, and the difference is inside the rule's limits, the twin sends no order in that
+name and trades the rest, where it refused every book before. A book whose equity the
+names held in it could put out by more than 0.25% sends nothing, and the others trade. It does not cover every
+difference. Three still stop every book: whole shares that no announced payment explains; 35% or more of the
+holding; and a second difference in a name that already has a record in `ops/twin/residues.json`. It was built
+with the switch off.
+
+| question | ruling |
+|---|---|
+| Whether to turn the hold rule on | **"set hold_one_name to true on the paper account once its order-safety review passes. Record it in docs/SYSTEM.md §5 and aim to have it installed before the 29 December session."** It covers the paper account only. It is not a go to arm: the installer writes `DRY_RUN=1` and the twin is then armed on `order-approver`'s recorded GO (the section above), while moving only the twin's clone to a new tag leaves it as it was, armed or not (`docs/RUNBOOK.md` §9.3). What the rule holds, its limits, and the way back: `docs/RUNBOOK.md` §9.7 |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |
@@ -1398,3 +1412,4 @@ Said in the session, after the plan still had the team lead read the order list 
 | 2026-12-23 | §5 records the team lead's rulings of 2026-12-23: a session with no ledger value gives the next row a change across it (two-day change, logged), shipped tonight if the release check passes, with every book kept armed through the installs. | team lead, in the session |
 | 2026-12-23 | §5 records the team lead's go to hold TY's distribution paid in shares apart and install it before the 15:30 send, with TY held and every other name trading. | team lead, in the session |
 | 2026-12-24 | §5 records the team lead's ruling on the paper books: `order-approver` gives the go before a paper book is armed; real money is unchanged. | team lead, in the session |
+| 2026-12-24 | §5 records the team lead's ruling of 2026-12-24 to turn the hold rule (`hold_one_name`) on for the paper account once its order-safety review passes. | team lead, in the session |
