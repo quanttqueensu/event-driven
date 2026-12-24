@@ -373,6 +373,7 @@ def bp_check(orders, positions: dict, summary: dict, fraction: float) -> tuple:
 # -------------------------------------------------------------------- the send
 
 RETRY_PAUSE_S = 10.0         # between two attempts of one run: a Gateway that answered late is asked again at once
+SLOT_JITTER = dt.timedelta(seconds=5)   # a timer's run whose clock reads just before its slot is that slot's
 RETRY_STOP_S = 60.0          # no new attempt starts this close to the next slot, or to the refuse time
 
 
@@ -422,12 +423,18 @@ def _time_to_retry(deps, ctx: dict) -> bool:
     """Is there room for another attempt in this run's own slot? The next slot's timer starts a fresh
     process, so a run gives way to it rather than holding it back until it is too late to send."""
     slots, refuse_from = ctx["record"].get("slots"), ctx["record"].get("refuse_from")
-    if not slots:
-        return False
     began = ctx["record"]["clock"]
+    if not slots:                                # the calendar did not answer: the repo's own close, for this alone
+        try:
+            close = config.close_et(ctx["F"], config.expected_close(ctx["F"]))
+        except (LookupError, ValueError):
+            return False
+        if config.slot_state(began, close) != "slot":
+            return False
+        slots, refuse_from = config.times(close)["slots"], config.times(close)["refuse_from"]
     # The machine's clock corrected to Alpaca's, as the batch's own deadline is (`_transmit`).
     now = deps.utcnow() + ctx["skew"]
-    ends = min([s for s in slots if s > began] + [refuse_from])
+    ends = min([s for s in slots if s > began + SLOT_JITTER] + [refuse_from])
     return now + dt.timedelta(seconds=RETRY_PAUSE_S + RETRY_STOP_S) < ends
 
 
@@ -439,7 +446,8 @@ def _record_unfinished(deps, ctx: dict, e: BaseException, code: int) -> int | No
     none, is the truth), or for one whose record was already finished. Returns the exit code, or None."""
     record, state, F = ctx.get("record"), ctx.get("state"), ctx.get("F")
     if record is None or state is None or F is None or record.get("mode") != "send" \
-            or record.get("wrote_started") or record.get("finished"):
+            or record.get("wrote_started") or record.get("finished") \
+            or (rec.day_dir(state, F) / "DONE").exists():     # a finished day: a later slot's failed read changes nothing
         return None
     gate = "refused" if code == EXIT_REFUSED else "error"
     record["refusals"].append({"gate": gate, "detail": f"{type(e).__name__}: {e}"[:600]})
@@ -565,7 +573,7 @@ def _clock_unread(deps, ctx: dict, state: Path) -> None:
         close = config.close_et(F, config.expected_close(F))
     except LookupError:                          # no early-close list for this year: the send refuses by name
         return
-    if config.slot_state(now, close) != "slot":
+    if config.slot_state(now, close) != "slot" or (state / F.isoformat() / "DONE").exists():
         return
     t = config.times(close)
     rec.day_dir(state, F).mkdir(exist_ok=True)

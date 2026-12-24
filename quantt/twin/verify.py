@@ -626,6 +626,11 @@ def _verify(deps, date, scheduled: bool = False) -> int:
         s = scores[n]
         head += (f"; {n} {s['full']}/{s['orders']} full, fill vs close {_f(s['bp'], 1) or 'none'}bp, "
                  f"{s['crossed_shares']:.0f} share(s) crossed inside the account")
+    # A book the send held sent nothing of its own. The day still books, so say it here, with the send's reason.
+    for n in books.BOOK_NAMES:
+        b = (st.get("books") or {}).get(n) or {}
+        if b.get("status") == "hold":
+            head += f"; HELD {n}: {str(b.get('why'))[:400]}"
     reason = ("; ".join(fails) + " | " + head) if fails else head
     rec.write_json_atomic(day / "ledger_before.json", before)
     rec.write_json_atomic(led_path, new)

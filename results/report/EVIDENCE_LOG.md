@@ -7163,6 +7163,7 @@ that adds it does not exist when it is written.
   - after it: the tests in `quantt/twin/tests/test_send_retry.py` pin each case, and that no attempt follows a STARTED or an answer such as a halt, a ledger break or the wrong account [V]
   - `ops/health_board.py` called a job that had never run, or last ran ten days before, OK; it now reads the timers and says MISSED, FAIL or UNMEASURED [V]
   - `ops/operator_page.py` has been run on fakes only, never against the VM [V]
+  - two independent reviews of 10c2b4e9: GO on the order path (no sequence found that sends two sets or passes a gate) with four defects, and NO-GO on the operator page for one; all seven defects fixed, each with a test [V]
   - nothing is installed: the VM's code, units and arming are unchanged [V]
 - source: `quantt/twin/run.py` @ `9c2f176` (the base); the change on branch `claude/project-thread-aabniq`
 - supports: §5

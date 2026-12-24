@@ -95,7 +95,7 @@ def reply(units=(), plans=None, eods=None, twin_verify=None, events_send=None, f
     parts = [section("units", "\n".join(lines)), section("timers", "\n\n".join(blocks)),
              section("boot", str(int((boot or t(dt.date(2026, 11, 1), 12)).timestamp()))),
              section("clones", "/home/quantt/prod/quantt-alpaca\trelease-20261201-1"),
-             section("twin_unbooked", unbooked),
+             section("twin_unbooked", None if unbooked is None else f"{unbooked}\n{hb.LISTED}"),
              section("flags", "\n".join(flags or [f"{b} armed no-halt" for b in (*hb.BOOKS, "twin")])),
              section("now", f"{now.astimezone(dt.timezone.utc):%Y-%m-%dT%H:%M:%SZ}")]
     plans = plans if plans is not None else {}
@@ -496,3 +496,11 @@ def test_a_session_sent_and_never_booked_fails_but_todays_waits_for_its_verify()
     assert board(t(D1, 9), unbooked="2026-11-30")["twin"]["unbooked"]["verdict"] == hb.FAIL
     assert board(t(D0, 16), unbooked=str(D0))["twin"]["unbooked"]["verdict"] == hb.PASS
     assert board(t(D0, 18, 5), unbooked=str(D0))["twin"]["unbooked"]["verdict"] == hb.FAIL
+
+
+def test_a_list_of_unbooked_sessions_that_was_cut_short_is_not_an_empty_list():
+    """Independent review, 2026-12-24: the section was there and empty when its shell died, and read PASS."""
+    raw = reply(now=t(D1, 9), plans=ALL_PLANS, eods=ALL_EOD, twin_verify=verify())
+    assert hb.build(raw, t(D1, 9), D0, D1)["twin"]["unbooked"]["verdict"] == hb.PASS
+    cut = raw.replace(f"\n{hb.LISTED}\n", "\n")
+    assert cut != raw and hb.build(cut, t(D1, 9), D0, D1)["twin"]["unbooked"]["verdict"] == hb.UNMEASURED

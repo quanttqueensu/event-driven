@@ -212,3 +212,63 @@ def test_the_newest_record_is_by_number_not_by_spelling(tmp_path):
     for n in ("send_1230.json", "send_1230_9.json", "send_1230_10.json"):
         (tmp_path / n).write_text(json.dumps({"name": n}))
     assert run.latest_send_record(tmp_path)["name"] == "send_1230_10.json"
+
+
+def _flaky(mk, name, times):
+    real, n = getattr(mk, name), []
+
+    def read(*a):
+        n.append(1)
+        if len(n) <= times:
+            raise AlpacaHTTPError(f"GET {name}: 503", status=503)
+        return real(*a)
+    setattr(mk, name, read)
+
+
+@pytest.mark.parametrize("read", ["clock", "calendar"])
+def test_a_failed_read_after_a_finished_day_does_not_turn_it_into_a_failed_one(tmp_path, read):
+    """Independent review, 2026-12-24: 12:30 had nothing to send, one 503 at 12:34, and verify said FAILED."""
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    F.write_core_plan(st["cef"], "cef", S, A, {}, {}, {})
+    for b in ("c4", "events"):
+        (st[b] / DAY / "plan.json").unlink()
+    assert run.send(d) == run.EXIT_NOTHING
+    mk.now = F.et(2026, 11, 27, 12, 34, 5)
+    _flaky(mk, read, 1)
+    run.send(d)
+    mk.now = F.et(2026, 11, 27, 17, 45)
+    assert verify.verify(d) == 0, out.getvalue()
+
+
+def test_a_calendar_that_does_not_answer_is_asked_again_but_only_in_a_slot(tmp_path):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    _flaky(mk, "calendar", 2)
+    assert run.send(d) == run.EXIT_SENT, out.getvalue()
+    (tmp_path / "b").mkdir()
+    st, w, mk, d, out = world_and_books(tmp_path / "b")
+    armed(st)
+    mk.now = before = F.et(2026, 11, 27, 9, 0)          # hours before the slot: no waiting for it
+    _flaky(mk, "calendar", 1)
+    assert run.send(d) == run.EXIT_FAIL and mk.now == before
+
+
+def test_a_run_whose_clock_reads_a_second_early_still_asks_again(tmp_path):
+    st, w, mk, d, out = world_and_books(tmp_path, now=F.et(2026, 11, 27, 12, 39, 59))
+    armed(st)
+    _failing_ibkr(d, w, 1)
+    assert run.send(d) == run.EXIT_SENT, out.getvalue()
+
+
+def test_verify_names_a_held_book_and_why(tmp_path):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    F.write_events_plan(st["events"], S, A, {"specdiv_wait": {"IWM": -10}}, {}, {"IWM": 229.0}, break_sum="IWM")
+    assert run.send(d) == run.EXIT_SENT
+    from quantt.twin.tests.test_send import PRINTS
+    w.fill_all_at(dict(PRINTS), F.et(2026, 11, 27, 13, 0, 1))
+    mk.now = F.et(2026, 11, 27, 17, 45)
+    verify.verify(d)
+    reason = json.loads((st["twin"] / DAY / "verify.json").read_text())["reason"]
+    assert "HELD events" in reason and "IWM" in reason

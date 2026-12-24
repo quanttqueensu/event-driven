@@ -85,7 +85,7 @@ def rows_text(f):
 def test_an_early_close_is_judged_by_its_own_slots():
     d = (dt.date(2026, 12, 23), HALF)
     assert today(facts(t(HALF, 12, 20), d=d))["cef"]["verdict"] == hb.PENDING
-    assert "12:30 and 12:40" in rows_text(facts(t(HALF, 12, 20), d=d))
+    assert "12:30, 12:34, 12:40" in rows_text(facts(t(HALF, 12, 20), d=d))
     assert today(facts(t(HALF, 12, 42), d=d))["cef"]["verdict"] == hb.MISSED
 
 
@@ -241,3 +241,20 @@ def test_the_module_never_names_a_way_to_send():
     src = op.Path(op.__file__).read_text()
     for word in ("place_moc", "submit_order", "quantt.broker", "smtplib", "requests"):
         assert word not in src, word
+
+
+def test_planned_orders_the_twin_had_nothing_to_send_for_are_never_ok():
+    """Independent review, 2026-12-24: a book the twin held read PASS, planned 2, sent 0, and the page OK."""
+    f = facts(t(D1, 15, 46), status=status(D1, "NOTHING_TO_SEND", ()))
+    assert {b: today(f)[b]["verdict"] for b in hb.BOOKS} == dict.fromkeys(hb.BOOKS, hb.WATCH)
+    assert f["verdict"] != hb.OK and any("held by the twin, or crossed" in x[2] for x in f["breaks"])
+
+
+def test_a_book_with_none_of_its_orders_in_the_set_is_watched():
+    f = facts(t(D1, 15, 46), record=send(symbols=("ZZ",)))
+    assert today(f)["cef"]["verdict"] == hb.WATCH
+
+
+def test_every_form_of_ibkr_account_number_is_masked():
+    for a in ("DU1234567", "U1234567", "DUM123456"):
+        assert a not in op.esc(f"account {a} here")

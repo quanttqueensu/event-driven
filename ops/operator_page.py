@@ -58,7 +58,7 @@ class PathRefused(RuntimeError):
 
 # ------------------------------------------------------------------ text
 
-_ACCOUNT = re.compile(r"\b(?:D?[UF]\d{5,}|PA[0-9A-Z]{8,})\b")       # IBKR's and Alpaca paper's account numbers
+_ACCOUNT = re.compile(r"\b(?:D?[UF][A-Z]?\d{5,}|PA[0-9A-Z]{8,})\b")       # IBKR's and Alpaca paper's account numbers
 
 
 def esc(x) -> str:
@@ -167,6 +167,10 @@ def sends(day: dt.date, got: dict, missing: dict, board: dict, now: dt.datetime)
             rows.append(_row(b, UNM, "this plan does not name IBKR, and this page reads only the IBKR twin's sends", n))
         elif not n:
             rows.append(_row(b, hb.PASS, "no order planned", 0, 0, 0))
+        elif record is None and whole["verdict"] == hb.PASS:
+            # The twin ended "nothing to send" while this book planned orders: it held the book, or the
+            # orders crossed inside the account. Its status does not say which, so this is never a PASS.
+            rows.append(_row(b, hb.WATCH, f"{n} planned and the twin had nothing to send: held by the twin, or crossed inside the account", n, 0, 0))
         elif record is None:
             text = whole["text"] if whole["verdict"] != hb.FAIL or whole["sent"] == 0 else "the set failed; what went for this book is not known"
             none = whole["sent"] == 0 or whole["verdict"] in (hb.PENDING, hb.MISSED)
@@ -179,7 +183,7 @@ def sends(day: dt.date, got: dict, missing: dict, board: dict, now: dt.datetime)
             if read.get("status") != "decided":
                 rows.append(_row(b, hb.FAIL, f"held by the twin: {read.get('why') or 'no reason recorded'}", n, 0, 0))
             else:
-                rows.append(_row(b, hb.WATCH if bad else hb.PASS, "sent" if went else "no order of its own in the set", n, len(went), len(bad)))
+                rows.append(_row(b, hb.WATCH if bad or not went else hb.PASS, "sent" if went else "no order of its own in the set", n, len(went), len(bad)))
                 if rest:
                     rows[-1]["text"] += f"; {rest} not in the net set (crossed inside the account, or held back)"
     return rows

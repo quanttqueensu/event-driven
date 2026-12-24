@@ -208,10 +208,13 @@ def remote_script(d0: dt.date, d1: dt.date) -> str:
     # Every session whose set went and that no verify has booked (the send's own rule, quantt/twin/run.py unbooked).
     lines.append(f"""if sudo -n test -d {TWIN_ROOT}; then echo "{B}twin_unbooked"; sudo -n sh -c 'for s in {TWIN_ROOT}/20*/STARTED; do """
                  """[ -e "$s" ] || continue; d=${s%/STARTED}; grep -q "\\"ledger_applied\\": true" "$d/verify.json" 2>/dev/null """
-                 f"""|| echo "${{d##*/}}"; done'; echo "{E}twin_unbooked"; else echo "{M}twin_unbooked {TWIN_ROOT}"; fi""")
+                 f"""|| echo "${{d##*/}}"; done; echo {LISTED}'; echo "{E}twin_unbooked"; else echo "{M}twin_unbooked {TWIN_ROOT}"; fi""")
     lines.append(f"emit twin_status {dp.TWIN_STATUS}")
     lines += [f"echo {DONE}", ""]
     return "\n".join(lines)
+
+
+LISTED = "listed"
 
 
 def fetch(script: str, run=None, alias: str = ps.VM_ALIAS, timeout: float = 30) -> str:
@@ -704,11 +707,13 @@ def build(raw: str, now: dt.datetime, d0: dt.date, d1: dt.date) -> dict:
                                         + (f"; a person looks at {', '.join(bad)}" if bad else ""))
                                        if held else f"nothing held back (verify of {qs.get('session_date')})")
     vm_now = vm_clock(got)
-    if "twin_unbooked" not in got:
+    # The list ends with LISTED, or the shell that wrote it did not finish and an empty list means nothing.
+    listed = got.get("twin_unbooked", "").split()
+    if listed[-1:] != [LISTED]:
         twin["unbooked"] = _step(UNMEASURED, "the list of sessions sent and not booked could not be read")
     else:
         # Today's set is booked by the evening's verify, so it is not late before that verify is due.
-        days = [x for x in got["twin_unbooked"].split() if now >= at(dt.date.fromisoformat(x), DUE["verify"])]
+        days = [x for x in listed[:-1] if now >= at(dt.date.fromisoformat(x), DUE["verify"])]
         twin["unbooked"] = _step(FAIL if days else PASS, f"sent and not booked: {', '.join(days)}" if days
                                  else "every session whose set went is booked")
     jobs = job_steps(got, us, arming, {n: explain(n, u, chains, got, missing, d0, d1, now) for n, u in us.items()
