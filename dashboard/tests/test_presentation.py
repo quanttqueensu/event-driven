@@ -86,40 +86,6 @@ def test_the_sample_previews_the_page_visitors_see(snap, html):
     assert "Alpaca" not in html and "SYN" not in json.dumps(snap)
 
 
-# ------------------------------------------------------------------ months --
-
-def _dated(*rows):
-    return list(rows)
-
-
-def test_the_months_compound_to_the_headline_and_partial_ones_say_so():
-    dated = _dated(("2026-12-02", 0.01, 100.0), ("2026-12-31", -0.02, -200.0), ("2027-01-04", 0.03, 300.0),
-                   ("2027-01-29", 0.01, 100.0), ("2027-02-01", -0.01, -100.0))
-    ms = M.monthly_record(dated, "2026-12-01")
-    assert [(m["month"], m["n"], m["pnl"], m["partial"]) for m in ms] == [
-        ("2026-12", 2, -100.0, True), ("2027-01", 2, 400.0, False), ("2027-02", 1, -100.0, True)]
-    total = 1.0
-    for m in ms:
-        total *= 1.0 + m["return"]
-    assert total - 1.0 == pytest.approx(M.profile(dated)["cum_return"])
-    assert ms[1]["return"] == pytest.approx(1.03 * 1.01 - 1.0)
-    # a record whose base is the month before holds the first month whole
-    assert M.monthly_record(dated, "2026-11-30")[0]["partial"] is False
-    # a session counted across a month's end leaves both months without all their own P&L
-    cut = M.monthly_record(dated, "2026-11-30", [("2026-12-30", "2026-12-31", ("events",)),
-                                                 ("2027-01-29", "2027-02-01", ("events",))])
-    assert [m["partial"] for m in cut] == [False, True, True]
-    assert M.monthly_record([], "2026-12-01") == []
-
-
-def test_the_monthly_table_ends_on_the_headline_figures(snap, html):
-    t = html.split("Monthly returns", 1)[1].split("</table>", 1)[0]
-    pf = B.portfolio(snap)
-    total = t.split("Whole record", 1)[1]
-    assert B.pct(pf["p"]["cum_return"], True) in total and B.usd(pf["p"]["pnl"], True) in total
-    assert 'December 2026 <span class="meta part">partial: 2 to 23 Dec</span>' in t
-
-
 # ------------------------------------------------------------------ the charts --
 
 def _svgs(h, cls):

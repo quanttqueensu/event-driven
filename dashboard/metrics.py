@@ -158,33 +158,6 @@ def monthly(rows: list) -> list:
     return [(m, by[m]["pnl"], by[m]["pnl"] / by[m]["open"]) for m in out]
 
 
-def monthly_record(dated: list, base_date: str, folded: list = ()) -> list:
-    """The record by calendar month, from the same daily series as every other figure: [{"month",
-    "return" (compounded), "pnl", "n" (sessions), "first", "last" (its counted sessions), "partial"}].
-
-    The return is `monthly` over the compounded index, so the months compound to the headline return
-    exactly. `monthly` on the books' summed equity would not once a book joined mid-month.
-
-    PARTIAL: the record began inside the month (its base close is in it); or a session was counted across
-    one of the month's ends (`folded`, composite_by_book), so its P&L sits in the next month; or no later
-    month has a session yet. This module has no exchange calendar, so a month is only known to be over
-    once the next one has begun: a finished month reads partial until then, never the reverse."""
-    if not dated:
-        return []
-    rows, idx = [{"date": base_date, "equity": 1.0, "change_usd": None}], 1.0
-    for d, r, _ in dated:
-        rows.append({"date": d, "equity": idx * (1.0 + r), "change_usd": idx * r})
-        idx *= 1.0 + r
-    cut = {m for s, d, _ in folded if s[:7] != d[:7] for m in (s[:7], d[:7])}
-    newest, out = dated[-1][0][:7], []
-    for m, _, ret in monthly(rows):
-        days = [(d, p) for d, _, p in dated if d[:7] == m]
-        out.append({"month": m, "return": ret, "pnl": sum(p for _, p in days), "n": len(days),
-                    "first": days[0][0], "last": days[-1][0],
-                    "partial": m == base_date[:7] or m == newest or m in cut})
-    return out
-
-
 def combined(series: dict) -> tuple:
     """Sum of several books' official rows over the sessions EVERY book has a row for.
 

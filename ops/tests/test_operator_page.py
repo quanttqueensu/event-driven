@@ -70,10 +70,11 @@ def test_a_clean_day_is_ok_and_shows_what_went():
 def test_the_sends_are_judged_at_the_configs_own_times():
     slots = tc.times(tc.close_et(D1, "16:00"))["slots"]
     for now, want in ((slots[0] - dt.timedelta(minutes=1), hb.PENDING), (slots[0] + dt.timedelta(minutes=2), hb.PENDING),
-                      (slots[1] + dt.timedelta(minutes=2), hb.MISSED)):
+                      (slots[1] + dt.timedelta(minutes=2), hb.PENDING),
+                      (slots[-1] + dt.timedelta(minutes=2), hb.MISSED)):
         rows = today(facts(now))
         assert {r["verdict"] for r in rows.values()} == {want}, now
-    assert facts(slots[1] + dt.timedelta(minutes=2))["verdict"] == hb.MISSED
+    assert facts(slots[-1] + dt.timedelta(minutes=2))["verdict"] == hb.MISSED
     assert "not yet due" in rows_text(facts(slots[0] - dt.timedelta(minutes=1)))
 
 

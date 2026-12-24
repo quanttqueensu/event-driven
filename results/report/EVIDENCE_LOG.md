@@ -7152,3 +7152,18 @@ that adds it does not exist when it is written.
 - source: the fund's press release (columbiathreadneedleus.com, q4_special_2026_press_release_-_seligman_premium_tech_growth_11.20.pdf), fetched 2026-12-23; the twin's `verify.json` of 2026-12-23 and ledger of 2026-12-22 on the VM; `quantt/twin/verify.py` @ `3308db1c`
 - supports: §5
 - status: current
+
+### E-2026-12-24-20 · Build: the twin's send asks an unanswered read again, one bad book no longer refuses the others, and PR #151's three slots are brought onto main; the health board reports MISSED jobs; a private operator page; the public site states its P&L basis
+- kind: release
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - PR #151 (release-20261208-1, ruled 2026-12-08) had never been merged to main, and neither release-20261223-1 nor -2 holds it, so the twin's clone at release-20261223-2 has two send slots, not three [V]
+  - before this change, replayed offline on the twin's test fakes: one timed-out startup request ended the slot; a zero close in the events plan refused the core and C4; a run with no plan wrote DONE and verify said PASS; an Alpaca clock that did not answer left no send record [V]
+  - after it: the tests in `quantt/twin/tests/test_send_retry.py` pin each case, and that no attempt follows a STARTED or an answer such as a halt, a ledger break or the wrong account [V]
+  - `ops/health_board.py` called a job that had never run, or last ran ten days before, OK; it now reads the timers and says MISSED, FAIL or UNMEASURED [V]
+  - `ops/operator_page.py` has been run on fakes only, never against the VM [V]
+  - nothing is installed: the VM's code, units and arming are unchanged [V]
+- source: `quantt/twin/run.py` @ `9c2f176` (the base); the change on branch `claude/project-thread-aabniq`
+- supports: §5
+- status: current (branch `claude/project-thread-aabniq`)

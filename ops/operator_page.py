@@ -103,6 +103,7 @@ def the_set(day: dt.date, got: dict, missing: dict, board: dict, now: dt.datetim
         return _row(who, UNM, str(e)), None
     t = tc.times(tc.close_et(day, close))
     first, last = t["slots"][0], t["slots"][-1]
+    slots = ", ".join(f"{s:%H:%M}" for s in t["slots"])
     key = f"twin_send_{day}"
     record, why = hb._json(got, missing, key)
     started = f"twin_started_{day}" in got
@@ -131,15 +132,15 @@ def the_set(day: dt.date, got: dict, missing: dict, board: dict, now: dt.datetim
             return _row(who, hb.FAIL if armed else hb.WATCH, f"ran DRY, nothing sent: {_gates(run.get('refusals'))}", n, 0, 0), None
         text = f"{ended} by gate {_gates(run.get('refusals'))}, nothing sent"
         if now < last + START_SLACK or running:
-            return _row(who, hb.WATCH, f"{text}; the backup slot is {last:%H:%M} ET", n, 0, 0), None
+            return _row(who, hb.WATCH, f"{text}; the last slot is {last:%H:%M} ET", n, 0, 0), None
         return _row(who, hb.FAIL, text, n, 0, 0), None
     if now < first:
-        return _row(who, hb.PENDING, f"not yet due: slots {first:%H:%M} and {last:%H:%M} ET (close {close})"), None
+        return _row(who, hb.PENDING, f"not yet due: slots {slots} ET (close {close})"), None
     if running or now < last + START_SLACK:
-        return _row(who, hb.PENDING, f"in its send window, no record yet; the backup slot is {last:%H:%M} ET"), None
+        return _row(who, hb.PENDING, f"in its send window, no record yet; the last slot is {last:%H:%M} ET"), None
     if status is None:
         return _row(who, UNM, f"no set STARTED and the twin's status could not be read: {swhy}"), None
-    return _row(who, hb.MISSED, f"both slots passed ({first:%H:%M}, {last:%H:%M} ET) and no send left a record", None, 0, 0), None
+    return _row(who, hb.MISSED, f"every slot passed ({slots} ET) and no send left a record", None, 0, 0), None
 
 
 def sends(day: dt.date, got: dict, missing: dict, board: dict, now: dt.datetime) -> list:

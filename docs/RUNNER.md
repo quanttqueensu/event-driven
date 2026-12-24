@@ -746,6 +746,14 @@ books run byte-identically, and the twin only imports their checks and the ledge
   (15:30, 15:34, 15:40; 12:30, 12:34, 12:40 on a 13:00 close, which 2026-11-27 is), refused from close − 15,
   the batch stopped at close − 12; verify at 17:45, the same day (IBKR keeps only today's
   executions).
+- **A read that gets no answer** (`run.send`, 2026-12-24). When EVERY refusal of a run is a request that
+  timed out or a Gateway or Alpaca read that could not be reached, and no order has gone, the run starts
+  again from the top every 10 s until a minute before the next slot (in the last slot, a minute before
+  close − 15). Each try is a whole send, every gate and rule 2 included, and leaves its own
+  `send_<HHMM>_<n>.json`. None follows a STARTED. Any other refusal is final at once.
+- **No plan is not "nothing to send"** (2026-12-24). With no book decided while at least one is armed, the
+  send is REFUSED [no_plans] and writes no DONE, so a later slot sends the plans that arrive, and verify
+  FAILs the day if none does. An events plan that cannot be read or split holds the events book alone.
 - **The gates at the send**: DRY_RUN exactly "0" (rule 4); not staging (`QUANTT_TWIN_STAGING`
   set refuses whatever else is set); armed (`<state>/AUTO_ARMED`, or `<F>/APPROVED` naming this
   plan_sha and session F, from `approve --session F --sha` after `send --dry --session F`); no

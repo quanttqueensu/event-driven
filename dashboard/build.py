@@ -338,25 +338,6 @@ BASIS_NOTE = ("These results are price-only and are not total returns: dividends
               "positions, owed on short positions), borrow fees, interest and commissions are not included.")
 
 
-def monthly_table(pf: dict) -> str:
-    """The portfolio's return and P&L by calendar month over the whole record, and the record's total: the
-    headline figures. A month without all its sessions says so and names the sessions it has
-    (metrics.monthly_record)."""
-    rows = []
-    for m in M.monthly_record(pf["dated"], pf["base"], pf["folded"]):
-        name = dt.date.fromisoformat(m["month"] + "-01").strftime("%B %Y")
-        if m["partial"]:
-            d0, d1 = int(m["first"][8:]), int(m["last"][8:])         # one calendar month: its name is beside it
-            mon = fmt_short(m["last"]).split()[1]
-            span = f"{d0} {mon} only" if d0 == d1 else f"{d0} to {d1} {mon}"
-            name += f' <span class="meta part">partial: {span}</span>'
-        rows.append([name, _sgn(m["return"]), f'<span class="{tone(m["pnl"])}">{usd(m["pnl"], True)}</span>', str(m["n"])])
-    p = pf["p"]
-    rows.append(["<b>Whole record</b>", _sgn(p["cum_return"]),
-                 f'<span class="{tone(p["pnl"])}">{usd(p["pnl"], True)}</span>', str(p["n"])])
-    return '<div class="months">' + tbl(["Month", "Return", "P&L", "Sessions"], rows, right=(1, 2, 3)) + "</div>"
-
-
 def newest_row(b: dict) -> tuple:
     """(row, kind, None): the newest row of a book's daily record (daily_record) and its kind, "official"
     (the P&L of record: Alpaca's end-of-day figure, or from the switch the IBKR ledger's at the official close)
@@ -730,8 +711,7 @@ def portfolio_section(snap: dict, pf: dict) -> str:
             + charts.bar_chart([(d, v) for d, _, v in pf["dated"]], "Portfolio P&L of each session")
             + '<h3 class="chart-title">Risk: drawdown from peak</h3>'
             + charts.line_chart(under, "Drawdown of the portfolio and of each book", fmt="pct", height=240)
-            + '<h3 class="block-title">Key figures</h3>' + stats_table(cols, pf["first"])
-            + '<h3 class="block-title">Monthly returns</h3>' + monthly_table(pf) + '</div></section>')
+            + '<h3 class="block-title">Key figures</h3>' + stats_table(cols, pf["first"]) + '</div></section>')
 
 
 def render_body(snap: dict) -> str:

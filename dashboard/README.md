@@ -71,8 +71,7 @@ event-driven.quantt.ca  =  Cloudflare Worker `quantt-event-driven`, deployed fro
   book one of them, change that sentence in the same release. "Data as of" is the newest session the
   portfolio counts; "Updated" is when the snapshot was read.
 - **Every chart is drawn twice**, for a wide screen and for a phone (`dashboard/charts.py`), and the
-  stylesheet shows one: an SVG shrinks its labels with its drawing. A month in the monthly table reads
-  "partial" until it is known to hold all its sessions (`dashboard/metrics.py` `monthly_record`).
+  stylesheet shows one: an SVG shrinks its labels with its drawing.
 - **Snapshots stay on the VM.** The 2026-10-26 plan to commit a nightly snapshot to
   `dashboard/snapshots/` is superseded (team lead, 2026-11-23): the page is built where the
   records are, and nothing about positions or P&L is committed to the repository.
