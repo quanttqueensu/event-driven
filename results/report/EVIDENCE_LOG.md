@@ -7069,3 +7069,32 @@ that adds it does not exist when it is written.
 - source: the VM's /home/quantt/quantt_state/twin/2026-12-23/verify.json and prints.json, ledger.json, verify.log, status.json, read 2026-12-23 18:15 ET; `quantt/twin/verify.py` @ `dac1f6b`
 - supports: §5
 - status: current
+
+### E-2026-12-23-11 · Release: release-20261223-2 (TY's distribution paid in shares held apart) on the twin's clone at 22:05 ET; it missed the day's send, so no order went to IBKR on 2026-12-23
+- kind: release
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - the 15:30 and 15:40 sends refused, `ibkr_read`: "position TY = 7.3443 is not a whole number of shares"; no order went for any book; the day's P&L is the drift of the holdings of 2026-12-22 [V]
+  - why it was late: CI on the corrected commit d0f0918b passed at 14:35 ET, and the command that merged the pull request returned at 22:04 ET; the reason for the delay is not known; the laptop's power log shows no sleep in that time [V]
+  - release check: quant-reviewer GO and execution-engineer GO on 434c44e4 (d0f0918b changes only this log's wording); the full suite passed in CI on d0f0918b; the tag's tree equals d0f0918b's [V]
+  - installed by moving the twin's clone alone from release-20261206-1: units, Gateway, `DRY_RUN=0` and AUTO_ARMED unchanged; `check-books-clone` PASS; the twin's own probe then logged in and read 191 positions; with TY's extra and PBT.ESC set aside, IBKR equals the ledger on every symbol [V]
+  - rehearsed at 14:10 ET on a throwaway copy of the state: the send would have been 69 MOC orders, est. $89,815, none in TY, core and C4 holding for want of plans; that run's USDCAD bar timed out, and one of two probes after it could not connect ("executions request timed out"), so a slow Gateway can still refuse a slot [V]
+  - known limits, from the reviews: an extra that changes after a send leaves the whole day unbooked until the entry is corrected; a sale of the fraction would make the day's executions unreadable (`executions_from_raw`); the Gateway watchdog (release-20261222-1) is in the tag but not installed [V]
+- source: `quantt/twin/residues.py` @ `3308db1c`; the VM's twin state and logs, read 2026-12-23
+- supports: §5
+- status: current
+
+### E-2026-12-23-12 · STK's $13.2298 special distribution: C4 is short 192, so its P&L of record for 2026-12-23 counts the price drop as a gain and not the distribution it owes
+- kind: incident
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - the fund's release of 2026-11-20: $13.2298 a share, record date 2026-12-02, paid 2026-12-22, ex-date 2026-12-23, due bills from the record date to the close of 2026-12-22, paid in stock unless the holder elected cash [V]
+  - STK's official close 51.32 on 2026-12-22 and 39.09 on 2026-12-23 (the twin's prints, read by the other session) [S]
+  - the ledger at the 2026-12-22 close: C4 -192, `events/cef_exdate_after` +3; the price move alone books +$2,348.16 on C4's short; the distribution owed on 192 shares is $2,540.12, and $39.69 is due on the 3 long [V]
+  - C4's record for 2026-12-23 reads +$2,369.41; with the distribution it would be -$170.71. Since 2 Dec the record's portfolio reads -$412.59; with this one distribution booked it would be -$2,913.02. No other distribution is in either figure [V]
+  - IBKR at 22:05 ET: STK -189, unchanged; how it settles a stock distribution against a short is not known, and a fractional STK would refuse every book's send again until it is recorded [U]
+- source: the fund's press release (columbiathreadneedleus.com, q4_special_2026_press_release_-_seligman_premium_tech_growth_11.20.pdf), fetched 2026-12-23; the twin's `verify.json` of 2026-12-23 and ledger of 2026-12-22 on the VM; `quantt/twin/verify.py` @ `3308db1c`
+- supports: §5
+- status: current
