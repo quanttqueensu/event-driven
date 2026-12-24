@@ -170,7 +170,7 @@ def test_every_start_of_the_unit_removes_a_saved_session_first(tmp_path):
     (jts / "abcdef/keep.xml").write_text("settings")
     for p, body in ((ibc / "scripts/ibcstart.sh", f'echo "IBC sees: [$(find {jts} -name autorestart)]"'),
                     (jts / "ibgateway/1050/jre/bin/java", ":"), (fake / "xauth", "cat > /dev/null"),
-                    (fake / "Xvfb", "exec /bin/sleep 3"), (fake / "sleep", ":")):
+                    (fake / "Xvfb", "exec /bin/sleep 30 > /dev/null 2>&1"), (fake / "sleep", ":")):
         p.write_text(f"#!/bin/sh\n{body}\n")
         p.chmod(0o755)
     script = tmp_path / "ibgw_run.sh"

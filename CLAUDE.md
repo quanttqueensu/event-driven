@@ -102,10 +102,18 @@ that cannot be undone.
    recorded in `docs/SYSTEM.md` §5, no agent starts a paper book. Rules 2–5 bind
    every transmission. **It never applies to a real-money account**: there, every
    order needs the team lead's go on the full list, in the session.
+   **The go on paper (team lead, 2026-12-24, `docs/SYSTEM.md` §5).** For the paper
+   books, the agent `order-approver` gives or refuses the go in the team lead's place,
+   on the exact order list, and records it before anything is armed or sent. It counts
+   only in the team lead's sessions, and only if the approver built, reviewed and
+   released none of it. No agent may change this rule, the approver's checks or a limit
+   it reads without the team lead. A refusal stands: no agent goes round it.
    **Who runs a prod release (team lead, 2026-11-23, `docs/SYSTEM.md` §5).** An
    agent in the team lead's session runs the release check, then merges to
-   `main`, tags and installs on the VM. **Arming or disarming a book happens only
-   on the team lead's go in the session**, after the order list is shown. The
+   `main`, tags and installs on the VM. **Arming a paper book needs
+   `order-approver`'s recorded GO; arming real money needs the team lead's go in the
+   session**, after the order list is shown. Disarming to stop a fault needs nobody's
+   go: do it, then report it. The
    2026-11-02 standing authority (agents arming on their own) and the 2026-10-27
    research-loop exception stay withdrawn (`docs/SYSTEM.md` §5 keeps both as
    history).
@@ -376,6 +384,7 @@ deleted on 2026-09-28 (tag `pre-clean-slate`, under
 Subagents. The mission's six seats: `market-historian-economist`,
 `signal-hunter`, `data-scout`, `portfolio-architect`, `execution-engineer`,
 `go-live-reviewer` (go-live stage only; it does not veto ideas earlier).
+`order-approver` gives or refuses the go before a paper book is armed (order-path rule 1).
 Helpers at any stage: `quant-reviewer` (code), `beta-detector` (exposures and
 artifacts, reported, never a veto), `statistician`, `ml-engineer`,
 `data-analyst`. Domain seats: `market-structure-analyst`, `filings-analyst`,

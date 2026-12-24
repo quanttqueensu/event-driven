@@ -1008,7 +1008,7 @@ cancels an order already at Alpaca.
 
 **Updating** to a new release. Never change code under a running job.
 
-**Who runs these steps (team lead, 2026-11-23, `docs/SYSTEM.md` §5):** an agent in the team lead's session may run the merge, the tag and the install; arming or disarming a book happens only on the team lead's go in the session, after the order list is shown. (Corrected 2026-11-23: this paragraph said "Since 2026-11-02 an agent may run every step below itself, arming included", under a standing authority withdrawn on 2026-11-09.) The agent does so only through the laptop's wrapper, and only when each gate passes: a release-check GO on the exact commit, CI passed on the PR's exact head (the merge then uses the team lead's `--admin` bypass, which main's ruleset requires for every merge, with `--match-head-commit`), a replay with no run refused now, outside the send windows, and the read-back. It stops at the first failure and records the outcome in `docs/JOURNAL.md` the same day.
+**Who runs these steps (team lead, 2026-11-23, `docs/SYSTEM.md` §5):** an agent in the team lead's session may run the merge, the tag and the install; arming a paper book needs `order-approver`'s recorded GO on the order list (team lead, 2026-12-24, `docs/SYSTEM.md` §5), and arming real money needs the team lead's go in the session, after the order list is shown. Where a step in this file asks for the team lead's go on a paper book, the approver's GO is that go. (Corrected 2026-11-23: this paragraph said "Since 2026-11-02 an agent may run every step below itself, arming included", under a standing authority withdrawn on 2026-11-09.) The agent does so only through the laptop's wrapper, and only when each gate passes: a release-check GO on the exact commit, CI passed on the PR's exact head (the merge then uses the team lead's `--admin` bypass, which main's ruleset requires for every merge, with `--match-head-commit`), a replay with no run refused now, outside the send windows, and the read-back. It stops at the first failure and records the outcome in `docs/JOURNAL.md` the same day.
 **Start any `--apply` before 15:30 ET, or after 16:00.** The installer
 refuses to start inside 15:30–16:00. It also refuses to restart the timers
 from 15:52, which would leave them stopped, and the key fetch can take about 4
@@ -1914,7 +1914,8 @@ the books release that writes it.
 2. Leftover open orders refuse everything (rule 2): the TL lists and cancels them (§9.6).
 3. `run_twin.sh epoch` once: seeds the account's positions under `legacy`.
 4. `run_twin.sh send --dry --session <a session with saved plans>`: the whole order list and
-   every gate, nothing sent. Before the first armed send, the TL reads that day's list, then
+   every gate, nothing sent. **After an install or after going back, do not follow the rest of this step: arm as §9.3
+   "To go back" says, without `approve`** (2026-12-24). For the first armed send of November 2026 the TL read that day's list, then
    `run_twin.sh approve --session <YYYY-MM-DD> --sha <plan_sha>` (`--session` is required, with
    no default; since 2026-11-26 the approval is written under THAT session, so a list read on
    Thursday evening for Friday arms Friday's send and no other day's; a past session or a day

@@ -7232,6 +7232,19 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current
 
+### E-2026-12-24-50 · Ruling: an agent, `order-approver`, gives or refuses the go before a paper book is armed; the team lead is out of the loop on paper
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - the team lead's words, in the session: "Make a agent to do that, i dont want to be in the loop, i only want to see progress and good outputs"; later the same day, about the session of 2026-12-28: "no manuel approve, full systamtoc" [V]
+  - the approver built, reviewed and released none of what it approves, checks the exact order list, and records GO or NO-GO before anything is armed; a refusal stands [V]
+  - unchanged: real money needs the team lead's go in the session on the full list; new accounts, credentials, spending, a source's terms, what is made public and every limit stay the team lead's [V]
+  - no paper book has been armed under it yet; the first is planned for 2026-12-28 [V]
+- source: `docs/SYSTEM.md` @ `28c49b3b` (the base; §5 "Team lead, 2026-12-24 — the go on the paper books" is added by this commit, with `.claude/agents/order-approver.md` and `CLAUDE.md` order-path rule 1)
+- supports: §5
+- status: current
+
 ### E-2026-12-24-51 · Release check: the release for 2026-12-28, both reviews GO, their findings fixed or recorded
 - kind: release
 - era: ALPACA

@@ -1318,6 +1318,15 @@ E-2026-12-23-08).
 | Whether to build, check and install a fix on the VM before the 15:30 send, letting the armed twin send the day's orders as scheduled | **"Yes"**, to holding back only TY so the other names can trade: the extra 1.3443 is recorded in `ops/twin/residues.json` and taken off IBKR's figure, no order goes in TY while it is recorded, and the events book is not held (`quantt/twin/residues.py`) |
 | What to do with the 1.3443 shares, and when TY may trade again | Not ruled yet |
 
+### Team lead, 2026-12-24 — the go on the paper books
+
+Said in the session, after the plan still had the team lead read the order list and give the go before a book is armed.
+
+| question | ruling |
+|---|---|
+| Who gives the go before a paper book is armed or sends | **"Make a agent to do that, i dont want to be in the loop, i only want to see progress and good outputs"**, and later the same day, about the session of 2026-12-28: **"no manuel approve, full systamtoc"**. The agent `order-approver` (`.claude/agents/order-approver.md`) checks the exact order list and gives or refuses the go, in writing, before anything is armed. It has built, reviewed and released none of it, and a refusal stands. Once armed, the daily sends run by themselves until the next install |
+| What stays the team lead's | Real money, new accounts and credentials, spending, a source's terms, what is made public, and any change to this ruling, to the approver's checks or to a limit it reads |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |
@@ -1388,3 +1397,4 @@ E-2026-12-23-08).
 | 2026-12-21 | §5 records the team lead's ruling of 2026-12-21: a watchdog restarts the IB Gateway when its API port stays closed, installed the same night; the three send slots stay out. | team lead, in the session |
 | 2026-12-23 | §5 records the team lead's rulings of 2026-12-23: a session with no ledger value gives the next row a change across it (two-day change, logged), shipped tonight if the release check passes, with every book kept armed through the installs. | team lead, in the session |
 | 2026-12-23 | §5 records the team lead's go to hold TY's distribution paid in shares apart and install it before the 15:30 send, with TY held and every other name trading. | team lead, in the session |
+| 2026-12-24 | §5 records the team lead's ruling on the paper books: `order-approver` gives the go before a paper book is armed; real money is unchanged. | team lead, in the session |
