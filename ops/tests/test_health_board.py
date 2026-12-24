@@ -18,10 +18,46 @@ def t(day, hh, mm=0):
 
 
 def unit_line(name, result="success", status=0, exited="Wed 2026-12-02 15:40:07 EST", active="inactive",
-              release="release-20261201-1", dry=None):
-    cols = [f"Result={result}", f"ExecMainStatus={status}", f"ExecMainExitTimestamp={exited}",
-            f"ActiveState={active}", f"Description=QUANTT x (release {release})", ""]
+              release="release-20261201-1", dry=None, started=None, load="loaded", wd="/home/quantt/prod/quantt-alpaca"):
+    cols = [f"Result={result}", f"ExecMainStatus={status}", f"ExecMainStartTimestamp={started or exited}",
+            f"ExecMainExitTimestamp={exited}", f"ActiveState={active}", f"LoadState={load}", f"WorkingDirectory={wd}",
+            f"Description=QUANTT x (release {release})", ""]
     return f"{name}\t{chr(9).join(cols)}\t{'' if dry is None else 'DRY_RUN=' + dry}"
+
+
+def stamp(when):
+    """systemd's own timestamp text, New York."""
+    return when.astimezone(hb.ET).strftime("%a %Y-%m-%d %H:%M:%S %Z")
+
+
+# The calendars the tests name, as systemd 255 prints them back (`systemd-analyze calendar`).
+SEND_CAL = [f"Mon..Fri *-*-* {x}:00" for x in ("12:30", "12:40", "15:30", "15:40")]
+HOURLY = ["*-*-* *:10:00"]
+
+
+def timer_block(name, cal=None, last=None, enabled="enabled", active="active", since="Sun 2026-11-01 12:00:00 EST", nxt=""):
+    return "\n".join([*(f"TimersCalendar={{ OnCalendar={c} ; next_elapse={nxt} }}" for c in cal or HOURLY),
+                      f"NextElapseUSecRealtime={nxt}", f"LastTriggerUSec={last or ''}", f"Id={name}",
+                      f"Unit={name[:-6]}.service", "LoadState=loaded", f"ActiveState={active}",
+                      f"UnitFileState={enabled}", f"ActiveEnterTimestamp={since}"])
+
+
+def healthy(now, units, timers):
+    """(unit lines, timer blocks): the given ones, and every other installed job as one that ran at its
+    last hourly firing. A given unit with no timer given gets one whose firing that run answered."""
+    named = {x.split("\t")[0]: x for x in units}
+    timers = dict(timers or {})
+    ran = now - dt.timedelta(minutes=30)
+    for tm in hb.EXPECTED_TIMERS:
+        svc = tm[:-6] + ".service"
+        if tm not in timers:
+            u = hb.units(named[svc])[svc] if svc in named else None
+            at = u["exited"] if u else ran
+            cal = [f"{at:%a} *-*-* {at:%H:%M}:00"] if u else HOURLY
+            timers[tm] = timer_block(tm, cal, stamp(at.replace(second=0) if u else at), nxt=stamp(now + dt.timedelta(minutes=30)))
+        if svc not in named:
+            named[svc] = unit_line(svc, exited=stamp(ran), dry="0" if svc in hb.SEND_UNIT.values() else None)
+    return [x for x in named.values() if x], [x for x in timers.values() if x]
 
 
 def section(name, text):
@@ -53,10 +89,15 @@ def eod(*dates):
 
 
 def reply(units=(), plans=None, eods=None, twin_verify=None, events_send=None, flags=None, status=None,
-          started=True):
-    parts = [section("units", "\n".join(units)),
+          started=True, now=None, timers=None, boot=None, extra=(), unbooked=""):
+    now = now or t(D1, 9)
+    lines, blocks = healthy(now, units, timers)
+    parts = [section("units", "\n".join(lines)), section("timers", "\n\n".join(blocks)),
+             section("boot", str(int((boot or t(dt.date(2026, 11, 1), 12)).timestamp()))),
+             section("clones", "/home/quantt/prod/quantt-alpaca\trelease-20261201-1"),
+             section("twin_unbooked", unbooked),
              section("flags", "\n".join(flags or [f"{b} armed no-halt" for b in (*hb.BOOKS, "twin")])),
-             section("now", "2026-12-03T14:00:00Z")]
+             section("now", f"{now.astimezone(dt.timezone.utc):%Y-%m-%dT%H:%M:%SZ}")]
     plans = plans if plans is not None else {}
     for b in hb.BOOKS:
         for d in (D0, D1):
@@ -71,7 +112,7 @@ def reply(units=(), plans=None, eods=None, twin_verify=None, events_send=None, f
     parts.append(section("twin_status", status or json.dumps(
         {"gateway": {"logged_in": True, "at": "x"}, "last_verify": {"session_date": D0.isoformat(), "ok": True,
                                                                     "reason": "sent"}})))
-    return "\n".join(parts + [dp.DONE])
+    return "\n".join([*parts, *extra, dp.DONE])
 
 
 ALL_PLANS = {f"plan_{b}_{d}": plan() for b in hb.BOOKS for d in (D0, D1)}
@@ -82,7 +123,7 @@ def board(now, **kw):
     kw.setdefault("plans", ALL_PLANS)
     kw.setdefault("eods", ALL_EOD)
     kw.setdefault("twin_verify", verify())
-    return hb.build(reply(**kw), now, D0, D1)
+    return hb.build(reply(now=now, **kw), now, D0, D1)
 
 
 # ------------------------------------------------------------------ the pins
@@ -289,3 +330,169 @@ def test_a_quarantined_name_is_a_watch_and_one_a_person_must_see_is_a_fail():
     assert b["twin"]["quarantine"]["verdict"] == hb.FAIL and "a person looks at MHD" in b["twin"]["quarantine"]["text"]
     assert board(t(D1, 9), status=_q_status({}))["twin"]["quarantine"]["verdict"] == hb.PASS
     assert "quarantine" not in board(t(D1, 9))["twin"]       # a twin release before the quarantine
+
+
+# ------------------------------------------------------------------ MISSED: did the job run when it was due?
+
+SEND, SEND_T = "quantt-twin-send.service", "quantt-twin-send.timer"
+
+
+def job(now, name=SEND, cal=SEND_CAL, last=None, exited="", boot=None, flags=None, **unit):
+    """One job's verdict on a board where every other job is fine."""
+    tkw = {k: unit.pop(k) for k in ("enabled", "active_timer", "since") if k in unit}
+    if "active_timer" in tkw:
+        tkw["active"] = tkw.pop("active_timer")
+    unit.setdefault("dry", "0")
+    b = board(now, units=[unit_line(name, exited=exited, **unit)], boot=boot, flags=flags,
+              timers={name[:-8] + ".timer": timer_block(name[:-8] + ".timer", cal, last, **tkw)})
+    return b, b["jobs"][name]
+
+
+def test_a_job_that_ran_when_due_is_ok():
+    b, j = job(t(D1, 9), last="Wed 2026-12-02 15:40:00 EST", exited="Wed 2026-12-02 15:40:07 EST")
+    assert j["verdict"] == hb.OK and b["verdict"] == "CLEAR"
+
+
+def test_a_timer_that_never_fired_since_a_long_boot_is_missed():
+    b, j = job(t(D1, 9))
+    assert j["verdict"] == hb.MISSED and "Wed 12-02 15:40" in j["text"]
+    assert b["verdict"] == "ATTENTION" and b["counts"][hb.MISSED] == 1 and "1 MISSED" in hb.render(b)
+
+
+def test_a_stale_last_run_is_missed_although_systemd_says_success():
+    b, j = job(t(D1, 9), last="Mon 2026-11-30 15:40:00 EST", exited="Mon 2026-11-30 15:40:07 EST")
+    assert j["verdict"] == hb.MISSED and "last fired Mon 11-30" in j["text"] and b["verdict"] == "ATTENTION"
+
+
+def test_a_missed_firing_outranks_an_explained_old_failure():
+    """The events backup's refusal is ROUTINE, but only of the day it ran: with the next firing missed the job is MISSED."""
+    sent = json.dumps({"exit": "SENT", "at": "2026-12-02T20:44:37+00:00", "sent": ["a"]})
+    n = "quantt-events-send"
+    b = board(t(D1, 16), units=[unit_line(f"{n}.service", "exit-code", 11, "Wed 2026-12-02 15:47:17 EST", "failed", dry="0")],
+              events_send=sent, timers={f"{n}.timer": timer_block(f"{n}.timer", ["Mon..Fri *-*-* 15:46:00"], "Wed 2026-12-02 15:46:00 EST")})
+    assert b["jobs"][f"{n}.service"]["verdict"] == hb.MISSED
+
+
+def test_a_timer_that_fired_and_whose_job_did_not_run_is_missed():
+    _, j = job(t(D1, 9), last="Wed 2026-12-02 15:40:00 EST", exited="Tue 2026-12-01 15:40:07 EST")
+    assert j["verdict"] == hb.MISSED and "the job did not run" in j["text"]
+
+
+def test_a_missed_job_run_by_something_else_is_a_watch():
+    _, j = job(t(D1, 9), last="Tue 2026-12-01 15:40:00 EST", exited="Wed 2026-12-02 16:10:07 EST")
+    assert j["verdict"] == hb.WATCH
+
+
+def test_the_grace_keeps_a_firing_due_a_minute_ago_out_of_it():
+    kw = dict(last="Wed 2026-12-02 15:40:00 EST", exited="Wed 2026-12-02 15:40:07 EST")
+    assert job(t(D1, 12, 31), **kw)[1]["verdict"] == hb.OK
+    assert job(t(D1, 12, 36), **kw)[1]["verdict"] == hb.MISSED
+
+
+@pytest.mark.parametrize("enabled, active", [("disabled", "inactive"), ("enabled", "inactive"), ("disabled", "active"), ("masked", "inactive")])
+def test_a_disabled_or_stopped_timer_fails(enabled, active):
+    b, j = job(t(D1, 9), last="Wed 2026-12-02 15:40:00 EST", exited="Wed 2026-12-02 15:40:07 EST", enabled=enabled, active_timer=active)
+    assert j["verdict"] == hb.FAIL and b["verdict"] == "ATTENTION"
+
+
+def test_a_timer_that_is_gone_fails_with_or_without_its_service():
+    b = board(t(D1, 9), timers={SEND_T: "", "quantt-site.timer": ""})
+    assert b["jobs"][SEND]["verdict"] == hb.FAIL and "not on the VM" in b["jobs"][SEND]["text"]
+    assert b["jobs"]["quantt-site.service"]["verdict"] == hb.FAIL
+
+
+def test_a_disarmed_books_own_timers_off_are_a_watch_and_its_reports_are_still_judged():
+    """docs/RUNBOOK.md 8.6, halting step 4: a choice the arming line already shows as WATCH."""
+    off = {x: timer_block(x, enabled="disabled", active="inactive") for x in ("quantt-c4-verify.timer", "quantt-c4-risk.timer")}
+    fl = ["cef armed no-halt", "c4 no-auto-armed no-halt", "events armed no-halt", "twin armed no-halt"]
+    b = board(t(D1, 9), timers=off, flags=fl)
+    assert b["arming"]["c4"]["verdict"] == hb.WATCH
+    assert b["jobs"]["quantt-c4-verify.service"]["verdict"] == hb.WATCH
+    assert b["jobs"]["quantt-c4-risk.service"]["verdict"] == hb.FAIL
+    assert board(t(D1, 9), timers=off)["jobs"]["quantt-c4-verify.service"]["verdict"] == hb.FAIL       # armed: a fault
+
+
+def test_a_reboot_leaves_unmeasured_until_the_next_firing_then_missed():
+    boot = t(D0, 20)
+    b, j = job(t(D1, 9), boot=boot, since=stamp(boot))
+    assert j["verdict"] == hb.UNMEASURED and "reboot" in j["text"] and b["verdict"] == "ATTENTION"
+    assert job(t(D1, 12, 50), boot=boot, since=stamp(boot))[1]["verdict"] == hb.MISSED
+
+
+def test_a_timer_first_started_after_the_firing_is_unmeasured_not_missed():
+    assert job(t(D1, 9), since="Wed 2026-12-02 21:00:00 EST")[1]["verdict"] == hb.UNMEASURED
+
+
+def test_a_job_running_now_is_ok_and_one_that_hangs_is_a_watch():
+    run = dict(last="Wed 2026-12-02 15:30:00 EST", exited="", active="activating")
+    assert job(t(D0, 15, 47), started="Wed 2026-12-02 15:30:00 EST", **run)[1]["verdict"] == hb.OK
+    assert job(t(D1, 14), started="Wed 2026-12-02 15:30:00 EST", **run)[1]["verdict"] == hb.WATCH
+
+
+def test_a_holiday_is_judged_like_any_weekday():
+    """Christmas 2026 is a Friday: the timers fire and the jobs idle, so no firing there is a miss."""
+    sat = t(dt.date(2026, 12, 26), 9)
+    d0, d1 = hb.session_dates(sat)
+    assert d0 == dt.date(2026, 12, 24)
+    for last, want in (("Fri 2026-12-25 15:40:00 EST", hb.OK), ("Thu 2026-12-24 15:40:00 EST", hb.MISSED)):
+        raw = reply(now=sat, units=[unit_line(SEND, exited=last, dry="0")], timers={SEND_T: timer_block(SEND_T, SEND_CAL, last)})
+        assert hb.build(raw, sat, d0, d1)["jobs"][SEND]["verdict"] == want
+
+
+@pytest.mark.parametrize("change", [
+    lambda r: r.replace(f"{B}timers", f"{B}other").replace(f"{E}timers", f"{E}other"),
+    lambda r: r.replace(f"{B}now", f"{B}x").replace(f"{E}now", f"{E}x"),
+    lambda r: r.replace("OnCalendar=*-*-* *:10:00", "OnCalendar=monthly"),
+    lambda r: r.replace("LastTriggerUSec=Thu 2026-12-03 08:30:00 EST", "LastTriggerUSec=Thu 2026-12-03 13:30:00 UTC")])
+def test_what_cannot_be_decided_is_unmeasured_never_ok(change):
+    b = hb.build(change(reply(plans=ALL_PLANS, eods=ALL_EOD, twin_verify=verify())), t(D1, 9), D0, D1)
+    assert b["jobs"]["quantt-site.service"]["verdict"] == hb.UNMEASURED and b["verdict"] == "ATTENTION"
+
+
+def test_a_unit_no_timer_starts_is_not_ok_when_it_never_ran_and_a_stopped_gateway_fails():
+    u = [unit_line("quantt-secret.service", exited=""), unit_line("quantt-ibgw-vnc.service", exited=""),
+         unit_line("quantt-ibgw.service", exited="Wed 2026-12-02 03:00:00 EST"), unit_line("quantt-twin-secret.service", active="active")]
+    j = board(t(D1, 9), units=u)["jobs"]
+    assert j["quantt-secret.service"]["verdict"] == hb.UNMEASURED and j["quantt-ibgw-vnc.service"]["verdict"] == hb.OK
+    assert j["quantt-ibgw.service"]["verdict"] == hb.FAIL and j["quantt-twin-secret.service"]["verdict"] == hb.OK
+
+
+def test_every_calendar_the_installers_write_is_read():
+    """Each OnCalendar in the installers and templates parses, and its newest firing is one of its own times."""
+    import re
+    from pathlib import Path
+    from quantt.deploy import install_vm as iv
+    root = Path(hb.__file__).resolve().parent.parent
+    files = [*root.glob("quantt/deploy/templates/systemd/*.timer.tmpl"), root / "quantt/deploy/install_twin_vm.sh",
+             root / "quantt/sleeves/deploy/install_events_vm.sh", root / "shadow/deploy/install_shadow_vm.sh",
+             root / "dashboard/deploy/install_site_vm.sh", root / "scripts/ops/deploy/install_c4_shadow_feed_vm.sh"]
+    form = re.compile(r"(?:[A-Z][a-z]{2}[A-Za-z.,]* )?\*-\*-\* [0-9*.,]+:[0-9*.,]+:00")
+    specs = {c for f in files for c in form.findall(f.read_text())}
+    specs |= {c for vj in iv.REPORT_JOBS for c in iv.oncalendar(vj.job.schedule)}
+    assert len(specs) > 25
+    for c in specs:
+        assert next(hb.firings([c], t(D1, 9).astimezone(dt.timezone.utc)), None) is not None, c
+    f = lambda c: next(hb.firings([c], t(D1, 9).astimezone(dt.timezone.utc))).astimezone(hb.ET)  # noqa: E731
+    assert f("*-*-* *:20,50:00") == t(D1, 8, 50) and f("*-*-* 17..23:20:00") == t(D0, 23, 20)
+    assert f("Mon,Tue *-*-* 15:52:00") == t(dt.date(2026, 12, 1), 15, 52) and f("Sun *-*-* 18:20:00") == t(dt.date(2026, 11, 29), 18, 20)
+
+
+def test_the_clock_changes_move_no_due_time():
+    f = lambda c, d, h: next(hb.firings([c], t(d, h).astimezone(dt.timezone.utc))).astimezone(hb.ET)  # noqa: E731
+    assert f("*-*-* 07:00:00", dt.date(2026, 11, 1), 9) == t(dt.date(2026, 11, 1), 7)
+    assert f("*-*-* 02:10:00", dt.date(2026, 3, 8), 9) == t(dt.date(2026, 3, 7), 2, 10)      # 02:10 did not exist on the 8th
+    assert hb._utc("Sun 2026-11-01 01:30:00 EST") - hb._utc("Sun 2026-11-01 01:30:00 EDT") == dt.timedelta(hours=1)
+
+
+def test_an_auto_armed_twin_whose_loaded_unit_is_dry_fails_loudly():
+    b = board(t(D1, 9), units=[unit_line(SEND, dry="1")])
+    assert b["arming"]["twin"]["verdict"] == hb.FAIL and b["verdict"] == "ATTENTION"
+    text = hb.render(b).splitlines()
+    assert next(i for i, x in enumerate(text) if "TWIN ARMED BUT DRY" in x) < next(i for i, x in enumerate(text) if x.startswith("SESSION"))
+    assert board(t(D1, 9), units=[unit_line(SEND, dry="0")])["alerts"] == []
+
+
+def test_a_session_sent_and_never_booked_fails_but_todays_waits_for_its_verify():
+    assert board(t(D1, 9), unbooked="2026-11-30")["twin"]["unbooked"]["verdict"] == hb.FAIL
+    assert board(t(D0, 16), unbooked=str(D0))["twin"]["unbooked"]["verdict"] == hb.PASS
+    assert board(t(D0, 18, 5), unbooked=str(D0))["twin"]["unbooked"]["verdict"] == hb.FAIL
