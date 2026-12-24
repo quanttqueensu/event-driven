@@ -255,7 +255,8 @@ session of 2026-12-02 (§5, 2026-11-30 and 2026-12-01; `EVIDENCE_LOG` E-2026-12-
   its equity is its capital plus its ledger P&L. The core's and C4's capital is the
   one in their frozen specs; the events book's is `capital_usd` in
   `ops/sleeves/events_sleeves.json`, 170,500 USD at the team lead's ruling of
-  2026-11-30, the sum of its eight enabled sleeves' own capital (§5). The book's
+  2026-11-30, then the sum of its eight sleeves' own capital (§5); from the release for
+  2026-12-28 the sleeves use 154,000 of it, the unit-trust sleeve having been cut. The book's
   Alpaca send stands down by itself every session (exit 7, `AT_IBKR`). The twin sends
   a book's set only while that book's own send unit is armed (`DRY_RUN=0` with
   `AUTO_ARMED`) and no halt names it, so arming, disarming and halting a book work

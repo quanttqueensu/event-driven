@@ -1,0 +1,17 @@
+{
+ "slug": "c4_spy_hedge",
+ "card": "private: simonjarviss/quantt-research, desk/ (team lead, 2026-11-24: new research is private)",
+ "signal": "shadow.signals.c4_hedge:spy_hedge",
+ "panels": {
+  "plans": {"path": "c4_plans_v1.parquet", "date_col": "asof", "required_asof": true},
+  "px": {"path": "c4_px_v1.parquet", "date_col": "date", "required_asof": true}
+ },
+ "refresh": [],
+ "fill": "next_close",
+ "notional_usd": 1000000,
+ "started": "2026-11-30",
+ "enabled": true,
+ "public": false,
+ "decides": "morning",
+ "compare_to": "c4_mirror"
+}

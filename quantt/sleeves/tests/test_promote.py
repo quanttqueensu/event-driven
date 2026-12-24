@@ -6,6 +6,7 @@ import ast
 import csv
 import datetime as dt
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -245,7 +246,7 @@ def test_a_row_with_no_recorded_capital_is_unmeasured_naming_its_date(tmp_path):
     assert "empty capital_usd" in s["missing"][0] and "2026-01-12" in s["missing"][0]
     rep = report(tmp_path / "x", shadow_n=60, held=60, capital=FULL / 2, no_capital=[7])
     s = rep["sleeves"][0]
-    assert s["verdict"] == pm.UNMEASURED and s["missing"][0].startswith("sigma x sqrt(T): sleeve_scores.csv has an empty")
+    assert s["verdict"] == pm.UNMEASURED and s["missing"][0].startswith("sigma x sqrt(T): sleeve_scores.csv (or, at IBKR")
     assert "2026-01-15" in s["missing"][0]
 
 
@@ -478,3 +479,147 @@ def test_the_report_imports_no_order_code_and_writes_nothing():
 def test_the_released_book_file_is_on_the_ladder():
     cfg = pm.config.load(pm.BOOK_PATH)
     assert {pm.stage_of(s) for s in cfg.sleeves} == {"QUARTER"}
+
+
+# ------------------------------------------------------------------ the book at IBKR (2026-12-23)
+
+def at_ibkr(tmp_path, n, *, sent=None, pnl=None, base=100.0, held=3, plan=True, before=2, **book_kw):
+    """The events book's state after a switch to the twin on session `before` (0-based): the old
+    sleeve_scores.csv stops the day before, and the twin has `n` verified sessions from then on.
+    `sent` lists the indices with a send (default all); `pnl` gives slug_pnl per session."""
+    tmp_path.mkdir(exist_ok=True)
+    days = weekdays(before + n + 1)[1:]
+    first = days[before]
+    ev = events_state(tmp_path, before)
+    tw = tmp_path / "twin"
+    tw.mkdir()
+    led = {"session": days[before - 1].isoformat(), "version": 1,
+           "sleeves": {"events/a": {"cash": 0.0, "shares": {"X": 1}, "stale_sessions": 0}, "cef": {"cash": 0.0, "shares": {}}}}
+    (tw / days[before - 1].isoformat()).mkdir()
+    (tw / days[before - 1].isoformat() / "verify.json").write_text(json.dumps(
+        {"started": True, "ledger_applied": True, "slug_pnl": {"events/a": base, "cef": 1.0}}))
+    for i, d in enumerate(days[before:]):
+        day = tw / d.isoformat()
+        day.mkdir()
+        (ev / d.isoformat()).mkdir()
+        if plan:
+            (ev / d.isoformat() / "plan.json").write_text(json.dumps({"sleeves": [{"slug": "a", "capital_usd": FULL / 4}]}))
+        ok = sent is None or i in sent
+        if ok:
+            (day / "ledger_before.json").write_text(json.dumps(led))
+            led = json.loads(json.dumps(led))
+            led["session"] = d.isoformat()
+            led["sleeves"]["events/a"]["shares"] = {f"S{k}": 1 for k in range(held)}
+        v = {"started": ok, "ledger_applied": ok,
+             "slug_pnl": {"events/a": base + 5.0 * (i + 1) if pnl is None else pnl[i], "cef": 2.0}}
+        if ok:
+            v["bookings"] = [{"slug": "events/a", "symbol": "AAA", "shares": 10, "price": 50.0, "kind": "fill"},
+                             {"slug": "a", "symbol": "AAA", "shares": 99, "price": 50.0, "kind": "fill"}]
+        (day / "verify.json").write_text(json.dumps(v))
+    (tw / "ledger.json").write_text(json.dumps(led))
+    (tw / "runs").mkdir()
+    (tw / days[before - 1].isoformat() / "ledger_before.json").write_text(      # as the twin's first day has it
+        json.dumps({"session": None, "sleeves": {"legacy": {"cash": 0.0, "shares": {"MHD": -9}}}, "version": 1}))
+    bf = book_file(tmp_path, **book_kw)
+    doc = json.loads(bf.read_text())
+    doc["broker"] = {"name": "ibkr", "from": first.isoformat(), "capital_usd": 10000.0}
+    bf.write_text(json.dumps(doc))
+    return bf, ev, tw, days[before:]
+
+
+def test_a_book_at_ibkr_is_unmeasured_without_the_twins_state_never_counted_from_the_file_that_stopped(tmp_path):
+    bf, ev, tw, _ = at_ibkr(tmp_path, 25, cost_bp=15.0)
+    s = pm.build(bf, shadow_state(tmp_path, 30), ev)["sleeves"][0]
+    assert s["verdict"] == pm.UNMEASURED and "--twin-state" in s["missing"][0]
+
+
+def test_the_twins_sessions_count_and_the_old_ones_and_the_old_pnl_do_not(tmp_path):
+    bf, ev, tw, days = at_ibkr(tmp_path, 5)
+    s = pm.build(bf, shadow_state(tmp_path, 12), ev, tw)["sleeves"][0]
+    assert (s["position_sessions"], s["first_position"]) == (5, days[0].isoformat())
+    assert s["live_pnl_usd"] == 25.0                     # 125 less the 100 the twin's ledger stood at before
+
+
+def test_a_session_with_no_send_still_counts_moves_and_trades_nothing(tmp_path):
+    bf, ev, tw, days = at_ibkr(tmp_path, 22, sent={0, 1, 5}, cost_bp=15.0)
+    s = pm.build(bf, shadow_state(tmp_path, 30), ev, tw)["sleeves"][0]
+    assert s["position_sessions"] == 22
+    assert s["tracking"]["traded"]["fills_usd"] == 3 * 500.0      # events/a only, on the three sends
+    assert s["tracking"]["paper_pnl_usd"] == 110.0
+
+
+def test_twenty_twin_sessions_reach_a_fills_track_verdict_and_sixty_the_stop(tmp_path):
+    bf, ev, tw, _ = at_ibkr(tmp_path, 60, pnl=[100.0 - 20.0 * (i + 1) for i in range(60)])
+    s = pm.build(bf, shadow_state(tmp_path, 70), ev, tw)["sleeves"][0]
+    assert s["position_sessions"] == 60 and s["stage_due"].startswith("STOPPED")
+    assert any('"enabled": false' in e for e in s["edits"])
+
+
+def test_an_unmarked_session_leaves_that_day_and_the_next_without_a_change(tmp_path):
+    bf, ev, tw, days = at_ibkr(tmp_path, 4, pnl=[105.0, None, 115.0, 120.0])
+    rows = pm.twin_rows(tw, ev, days[0], [d.isoformat() for d in weekdays(8)])["a"]
+    assert [r["day_change"] for r in rows] == ["5.0000", "", "", "5.0000"]
+    assert [r["pnl"] for r in rows] == ["5.0000", "", "15.0000", "20.0000"]
+
+
+@pytest.mark.parametrize("break_it, word", [
+    (lambda tw, ev, d: (tw / d[1].isoformat() / "verify.json").unlink(), "verify.json"),
+    (lambda tw, ev, d: (shutil.rmtree(tw / d[1].isoformat()), shutil.rmtree(ev / d[1].isoformat())), "no record of the session"),
+    (lambda tw, ev, d: shutil.rmtree(tw / weekdays(3)[2].isoformat()), "verify.json"),      # the session before the switch
+    (lambda tw, ev, d: (tw / d[2].isoformat() / "ledger_before.json").unlink(), "no ledger as booked"),
+])
+def test_a_hole_in_the_twins_record_is_unmeasured_naming_the_file(tmp_path, break_it, word):
+    bf, ev, tw, days = at_ibkr(tmp_path, 4)
+    break_it(tw, ev, days)
+    s = pm.build(bf, shadow_state(tmp_path, 12), ev, tw)["sleeves"][0]
+    assert s["verdict"] == pm.UNMEASURED and word in s["missing"][0]
+
+
+def test_only_the_newest_session_may_still_wait_for_its_verify(tmp_path):
+    bf, ev, tw, days = at_ibkr(tmp_path, 4, sent={0, 1, 2})
+    (tw / days[3].isoformat() / "verify.json").unlink()
+    assert pm.build(bf, shadow_state(tmp_path, 12), ev, tw)["sleeves"][0]["position_sessions"] == 3
+
+
+def test_twin_state_for_a_book_at_alpaca_is_refused_and_every_report_says_price_only(tmp_path):
+    ev = events_state(tmp_path, 3)
+    sh = shadow_state(tmp_path, 12)
+    with pytest.raises(pm.PromoteError, match="trades at Alpaca"):
+        pm.build(book_file(tmp_path), sh, ev, tmp_path)
+    assert pm.PRICE_ONLY in pm.render(pm.build(book_file(tmp_path), sh, ev))
+
+
+def test_the_twins_prefix_and_the_switch_date_are_the_ones_the_live_path_reads():
+    from quantt.session import switch
+    from quantt.twin import books
+    assert pm.TWIN_PREFIX == books.EVENTS_PREFIX
+    doc = json.loads(pm.BOOK_PATH.read_text())
+    st = switch.parse(doc, book="events", where="book file")
+    assert pm.ibkr_from(pm.BOOK_PATH) == (None if st is None else st.start)
+
+
+def test_capital_is_the_last_sent_plans_and_a_lost_plan_blocks_only_the_verdict_that_needs_it(tmp_path):
+    """A plan that never went sized nothing: a half-size plan on unsent days leaves the quarter in
+    force. A plan.json that is gone empties that session's cell, not the whole report."""
+    bf, ev, tw, days = at_ibkr(tmp_path, 6, sent={0, 1, 4})
+    for i in (2, 3, 4, 5):
+        (ev / days[i].isoformat() / "plan.json").write_text(json.dumps({"sleeves": [{"slug": "a", "capital_usd": FULL / 2}]}))
+    cal = [d.isoformat() for d in weekdays(10)]
+    assert [float(r["capital_usd"]) for r in pm.twin_rows(tw, ev, days[0], cal)["a"]] == [FULL / 4] * 4 + [FULL / 2] * 2
+    (ev / days[1].isoformat() / "plan.json").unlink()
+    assert [r["capital_usd"] == "" for r in pm.twin_rows(tw, ev, days[0], cal)["a"]] == [False, True, True, True, False, False]
+    assert pm.build(bf, shadow_state(tmp_path, 12), ev, tw)["sleeves"][0]["verdict"] == pm.AGREE       # under 20: not needed
+
+
+def test_a_disabled_sleeve_climbs_no_ladder_while_a_remnant_is_held(tmp_path):
+    bf, ev, tw, _ = at_ibkr(tmp_path, 25, cost_bp=15.0, enabled=False)
+    s = pm.build(bf, shadow_state(tmp_path, 30), ev, tw)["sleeves"][0]
+    assert s["verdict"] == pm.AGREE and s["edits"] == [] and "disabled" in s["stage_due"]
+
+
+def test_the_price_only_note_survives_an_unreadable_shadow_state_and_rides_on_a_stop(tmp_path):
+    ev = events_state(tmp_path, 3)
+    assert pm.PRICE_ONLY in pm.build(book_file(tmp_path), tmp_path / "none", ev)["notes"]
+    bf, ev, tw, _ = at_ibkr(tmp_path / "b", 60, pnl=[100.0 - 20.0 * (i + 1) for i in range(60)])
+    s = pm.build(bf, shadow_state(tmp_path / "b", 70), ev, tw)["sleeves"][0]
+    assert "PRICE ONLY" in s["edits"][0]

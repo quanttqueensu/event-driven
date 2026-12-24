@@ -14,6 +14,9 @@ York), which is after the close and its auction prints on a normal day and long 
 an early-close day. Before SETTLE on a session day the as-of date is the previous
 session, which is the morning backstop's case.
 
+A BOOK THAT DECIDES IN THE MORNING (`"decides": "morning"`) is skipped, refresh and decide, when
+the New York date is its as-of date: its input for that as-of lands later that night.
+
 A FAILED STEP DOES NOT STOP THE OTHERS, and is never silent: a refresh command that
 fails is printed with its exit code, and the freshness gate then sees a stale panel and
 refuses to decide. The exit code is 0 only if every book decided or already had, every
@@ -166,6 +169,10 @@ def run(state: Path, books: list, src, *, check, now: dt.datetime | None = None)
         if asof < b.started:
             print(f"{b.slug}: starts {b.started}; as-of {asof} is before it")
             continue
+        if b.decides == "morning" and today == asof:
+            # Its input for as-of `asof` lands later that night (C4's plan): an evening try would only fail.
+            print(f"{b.slug}: decides in the morning run; as-of {asof} is this evening")
+            continue
         for cmd, code in _refresh(b, state):
             print(f"{b.slug}: REFRESH FAILED ({code}): {cmd}")
             rc = 3
@@ -197,5 +204,13 @@ def run(state: Path, books: list, src, *, check, now: dt.datetime | None = None)
             bad = [r["date"] for r in rows if r["status"] == "UNMEASURED"]
             print(f"mark {b.slug}: {len(rows)} new session(s)" + (f", UNMEASURED on {bad}" if bad else ""))
         late = {b.slug: engine.late_decisions(b, state, sessions) for b in books}
-        (state / "SCOREBOARD.md").write_text(scoreboard.render(books, state, late=late, today=asof))
+        _write(state / "SCOREBOARD.md", scoreboard.render([b for b in books if b.public], state, late=late, today=asof))
+        _write(state / "SCOREBOARD_ALL.md", scoreboard.render(books, state, late=late, today=asof, private=True))
     return rc
+
+
+def _write(path: Path, text: str) -> None:
+    """Temp file and rename, so a reader (the site's copy) never sees half a page."""
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.write_text(text)
+    os.replace(tmp, path)

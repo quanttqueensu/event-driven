@@ -275,11 +275,15 @@ POD_BOOKS = {
 def event_strategies(snap: dict):
     """How many strategies the event book runs, from its sleeve reading; None when that could not be read.
     WHY (release-check review of b76a7f4): "Eight strategies" was written into the text twice, and would
-    have gone on saying eight after a sleeve was added or dropped."""
+    have gone on saying eight after a sleeve was added or dropped.
+
+    A strategy and its `_cap` version count once (release check, 2026-12-24): the capped rule replaces a
+    sleeve by a new slug, and the ledger keeps the old slug's rows for good, so counting slugs would say
+    ten while eight run."""
     ev = next((b for b in snap["books"] if b["name"] == "events"), None)
     if ev is None or "value" not in ev["sleeves"]:
         return None
-    return len({r["slug"] for r in ev["sleeves"]["value"]["rows"] if r["slug"] != "_book"})
+    return len({r["slug"].removesuffix("_cap") for r in ev["sleeves"]["value"]["rows"] if r["slug"] != "_book"})
 
 
 def pod_line(snap: dict, b: dict) -> str:

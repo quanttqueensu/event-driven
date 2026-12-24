@@ -22,7 +22,8 @@ import pandas as pd
 from . import common
 
 
-def fetch(symbols: list, days: int, last: dt.date) -> pd.DataFrame:
+def fetch(symbols: list, days: int, last: dt.date, *, adjusted: bool = False) -> pd.DataFrame:
+    """`adjusted=True` adds Yahoo's split- and distribution-adjusted close as `adj_close`; the default is unchanged."""
     import yfinance as yf
     raw = yf.download(symbols, start=(last - dt.timedelta(days=days)).isoformat(),
                       end=(last + dt.timedelta(days=1)).isoformat(),
@@ -30,8 +31,13 @@ def fetch(symbols: list, days: int, last: dt.date) -> pd.DataFrame:
     if raw is None or raw.empty:
         raise RuntimeError("Yahoo returned no rows at all")
     out = (raw["Close"].stack().rename("close").to_frame()
-           .join(raw["Volume"].stack().rename("volume")).reset_index())
-    out.columns = ["date", "symbol", "close", "volume"]
+           .join(raw["Volume"].stack().rename("volume")))
+    if adjusted:
+        if "Adj Close" not in raw.columns.get_level_values(0):
+            raise RuntimeError("Yahoo returned no 'Adj Close'; total returns cannot be built")
+        out = out.join(raw["Adj Close"].stack().rename("adj_close"))
+    out = out.reset_index()
+    out.columns = ["date", "symbol", *out.columns[2:]]
     out["date"] = pd.to_datetime(out["date"]).dt.tz_localize(None)
     out = out.dropna(subset=["close"])
     return out[out["date"].dt.date <= last].sort_values(["date", "symbol"]).reset_index(drop=True)

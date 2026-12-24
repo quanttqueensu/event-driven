@@ -1,0 +1,17 @@
+{
+ "slug": "cef_exdate_after_cap",
+ "card": "results/ideas/2026-11-10_cef_exdate_drift.md",
+ "signal": "shadow.signals.cef_exdate:after_capped",
+ "panels": {
+  "px": {"path": "cef_v1_px.parquet", "date_col": "date", "required_asof": true},
+  "exdates": {"path": "cef_v1_exdates.parquet", "date_col": "first_seen", "required_asof": false},
+  "exdates_seen": {"path": "cef_v1_exdates_seen.parquet", "date_col": "date", "required_asof": true}
+ },
+ "refresh": [],
+ "fill": "next_close",
+ "notional_usd": 1000000,
+ "started": "2026-12-02",
+ "enabled": true,
+ "public": false,
+ "compare_to": "cef_exdate_after"
+}

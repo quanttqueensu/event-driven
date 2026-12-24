@@ -166,7 +166,7 @@ def test_a_failed_first_send_then_a_refused_backup_still_fails_verify(tmp_path):
     st, w, mk, d, out = world_and_books(tmp_path)
     armed(st)
     w.reject = {"MHD"}
-    stop_on("PDI", w)
+    stop_on("NAD", w)                                        # sent after MHD (combine.send_sequence)
     first = run.send(d)
     assert first not in (run.EXIT_SENT, run.EXIT_NOTHING), out.getvalue()
     mk.now = F.et(2026, 11, 27, 12, 40, 5)

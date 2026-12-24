@@ -357,8 +357,9 @@ def test_a_reverse_split_is_held_back_unmarked_and_fails_until_a_person_settles_
     assert v["slug_pnl"]["c4"] is None and v["slug_pnl_unmeasured"] == {"c4": ["MHD"]}
     tue = dt.date(2026, 12, 1)
     plans_for(st, mk, d, tue, MON, 120)
+    before = len(w.placed)
     assert run.send(d) == run.EXIT_SENT, d.out.getvalue()
-    assert all(s != "MHD" for _, s, _ in w.placed[-5:])
+    assert len(w.placed) > before and all(s != "MHD" for _, s, _ in w.placed[before:])    # Tuesday's orders only
     w.fill_all_at(FILLS, F.et(2026, 12, 1, 15, 59, 50))
     mk.now = F.et(2026, 12, 1, 17, 45, 5)
     d.out = io.StringIO()
