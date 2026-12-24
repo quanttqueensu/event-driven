@@ -7040,6 +7040,65 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current
 
+### E-2026-12-23-09 · Release: release-20261223-1 (the two-day change and the site's fold) installed on the site's and the books' clones; every book read back armed; the Event Book back on the site
+- kind: release
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - PR #153 admin-merged at f8e73f5e with --match-head-commit dac1f6b0; the merge was made when `gh pr checks` reported no checks, before CI had started on the head (the runbook asks for CI passed first); CI then passed on the head dac1f6b0 and on the merge f8e73f5e, and the tag was made only after both [V]
+  - tag release-20261223-1 (object 3006a0c5) at dac1f6b0, on origin; the push printed "Cannot create ref due to creations being restricted" and the tag is on origin all the same [V]
+  - site clone release-20261204-1 -> release-20261223-1 at 14:01 ET (its installer refused once at 14:00 while the core and C4 sessions of 14:00 ran); the first build differed from the 13:50 build only in its "Updated" line [V]
+  - books' clone release-20261206-1 -> release-20261223-1 at 16:32 ET: C4's timers disabled first (the core install refuses to move the shared clone under them), the core installed --apply --enable --armed, then C4 (--eod-from 2026-09-29, from its installed collector unit) the same; read back: cef and c4 session units DRY_RUN=0, events send DRY_RUN=0 (its units not re-installed, still saying release-20261201-1), twin send DRY_RUN=0, AUTO_ARMED present for cef, c4, events and twin, every timer enabled and active [V]
+  - the events collector's 17:20 run on the new code wrote 2026-12-18 change_usd 504.20 (logged EOD_REVISED "change_usd empty -> 504.20" and EOD_SPAN "runs from the ledger's value at the close of 2026-12-16: 2026-12-17 had no value of its own") and exited 5 for the unfinished day as designed; the 17:50 run completed 2026-12-23 [V]
+  - the site's 17:50 build shows the Event Book and the note "17 Dec 2026 is counted with 18 Dec 2026: Event Book has no value for it in its record, so every book's P&L from 17 Dec 2026 to 18 Dec 2026 is shown as one session"; on a snapshot exported at 18:10 each book's site P&L equals the sum of its record's changes since its base: cef +887.98, c4 +3,183.74, events -4,484.29, portfolio -412.57 [V]
+  - the twin's clone was not moved by this release: the watchdog waits for a tag that also holds the TY fix (PR #154, E-2026-12-23-08); release-20261223-2 (3308db1c, the merge of #154 at 22:04 ET) holds the watchdog, dac1f6b and the fix, and the twin's install at it is the TY session's; at 22:04 the twin clone was at release-20261206-1 with its send armed [V]
+- source: `quantt/collect/collect.py` @ `dac1f6b`; `dashboard/build.py` @ `dac1f6b`; the VM's units, records and logs, read 2026-12-23 16:32 to 18:15 ET
+- supports: §5
+- status: current
+
+### E-2026-12-23-10 · Observation: C4's 2026-12-23 change of +$2,369.41 is +$2,348.16 from a short of 192 STK whose close fell 51.32 -> 39.09 on a gap at the open; likely an ex-distribution the twin ledger does not book for a short
+- kind: incident
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - the twin's 2026-12-23 verify.json slug_pnl: c4 2,459.93 (12-22: 90.52 in the record), so the day's change is +2,369.41; split by symbol over the ledger's shares and the twin's M prints, STK (-192 shares, 51.32 -> 39.09) is +2,348.16 and the other 16 names +21.25 [V]
+  - STK's 2026-12-23 bar in data/cef_c4/cef_prices.parquet: open 38.90, high 40.10, low 38.10, close 39.09, volume 209,281 (12-17 to 12-22: 70,700 to 88,000) [V]
+  - that it is an ex-distribution, and its amount: unconfirmed; data/cef_c4/cef_distributions.parquet has no STK entry after 2026-10-19 (0.463), and the Alpaca corporate-actions read from the laptop returned 401 [U]
+  - if it is a distribution, the short owes it on the pay date and C4's 2026-12-23 P&L of record is overstated by about that amount; STK is a Columbia fund like TY, whose capital gain IBKR paid in shares (E-2026-12-23-08), so the short's position at IBKR may change on the pay date [U]
+  - passed to the session building the TY fix (PR #154) at 18:20 ET; the twin's 2026-12-23 verify FAILED for the TY read (verify.log: "[ibkr_read] UnexpectedReply: position TY = 7.3443 is not a whole number of shares"), and the twin's sends of 15:30 and 15:40 refused (status.json last_send: REFUSED, refusals ['ibkr_read'], orders 0) [V]
+- source: the VM's /home/quantt/quantt_state/twin/2026-12-23/verify.json and prints.json, ledger.json, verify.log, status.json, read 2026-12-23 18:15 ET; `quantt/twin/verify.py` @ `dac1f6b`
+- supports: §5
+- status: current
+
+### E-2026-12-23-11 · Release: release-20261223-2 (TY's distribution paid in shares held apart) on the twin's clone at 22:05 ET; it missed the day's send, so no order went to IBKR on 2026-12-23
+- kind: release
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - the 15:30 and 15:40 sends refused, `ibkr_read`: "position TY = 7.3443 is not a whole number of shares"; no order went for any book; the day's P&L is the drift of the holdings of 2026-12-22 [V]
+  - why it was late: CI on the corrected commit d0f0918b passed at 14:35 ET, and the command that merged the pull request returned at 22:04 ET; the reason for the delay is not known; the laptop's power log shows no sleep in that time [V]
+  - release check: quant-reviewer GO and execution-engineer GO on 434c44e4 (d0f0918b changes only this log's wording); the full suite passed in CI on d0f0918b; the tag's tree equals d0f0918b's [V]
+  - installed by moving the twin's clone alone from release-20261206-1: units, Gateway, `DRY_RUN=0` and AUTO_ARMED unchanged; `check-books-clone` PASS; the twin's own probe then logged in and read 191 positions; with TY's extra and PBT.ESC set aside, IBKR equals the ledger on every symbol [V]
+  - rehearsed at 14:10 ET on a throwaway copy of the state: the send would have been 69 MOC orders, est. $89,815, none in TY, core and C4 holding for want of plans; that run's USDCAD bar timed out, and one of two probes after it could not connect ("executions request timed out"), so a slow Gateway can still refuse a slot [V]
+  - known limits, from the reviews: an extra that changes after a send leaves the whole day unbooked until the entry is corrected; a sale of the fraction would make the day's executions unreadable (`executions_from_raw`); the Gateway watchdog (release-20261222-1) is in the tag but not installed [V]
+- source: `quantt/twin/residues.py` @ `3308db1c`; the VM's twin state and logs, read 2026-12-23
+- supports: §5
+- status: current
+
+### E-2026-12-23-12 · STK's $13.2298 special distribution: C4 is short 192, so its P&L of record for 2026-12-23 counts the price drop as a gain and not the distribution it owes
+- kind: incident
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - the fund's release of 2026-11-20: $13.2298 a share, record date 2026-12-02, paid 2026-12-22, ex-date 2026-12-23, due bills from the record date to the close of 2026-12-22, paid in stock unless the holder elected cash [V]
+  - STK's official close 51.32 on 2026-12-22 and 39.09 on 2026-12-23 (the twin's prints, read by the other session) [S]
+  - the ledger at the 2026-12-22 close: C4 -192, `events/cef_exdate_after` +3; the price move alone books +$2,348.16 on C4's short; the distribution owed on 192 shares is $2,540.12, and $39.69 is due on the 3 long [V]
+  - C4's record for 2026-12-23 reads +$2,369.41; with the distribution it would be -$170.71. Since 2 Dec the record's portfolio reads -$412.59; with this one distribution booked it would be -$2,913.02. No other distribution is in either figure [V]
+  - IBKR at 22:05 ET: STK -189, unchanged; how it settles a stock distribution against a short is not known, and a fractional STK would refuse every book's send again until it is recorded [U]
+- source: the fund's press release (columbiathreadneedleus.com, q4_special_2026_press_release_-_seligman_premium_tech_growth_11.20.pdf), fetched 2026-12-23; the twin's `verify.json` of 2026-12-23 and ledger of 2026-12-22 on the VM; `quantt/twin/verify.py` @ `3308db1c`
+- supports: §5
+- status: current
+
 ### E-2026-12-23-60 · Ruling: the old agents, rulings and leftovers go, so the desk starts fresh; section 5 keeps only the rulings in force
 - kind: ruling
 - era: ALPACA
