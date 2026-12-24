@@ -7162,7 +7162,7 @@ that adds it does not exist when it is written.
   - before this change, replayed offline on the twin's test fakes: one timed-out startup request ended the slot; a zero close in the events plan refused the core and C4; a run with no plan wrote DONE and verify said PASS; an Alpaca clock that did not answer left no send record [V]
   - after it: the tests in `quantt/twin/tests/test_send_retry.py` pin each case, and that no attempt follows a STARTED or an answer such as a halt, a ledger break or the wrong account [V]
   - `ops/health_board.py` called a job that had never run, or last ran ten days before, OK; it now reads the timers and says MISSED, FAIL or UNMEASURED [V]
-  - `ops/operator_page.py` has been run on fakes only, never against the VM [V]
+  - run once against the VM from the laptop, 2026-12-24 13:36 ET, with five of the new reads left out (they need the team lead's go): 36 of 36 jobs read OK with none UNMEASURED; it called one enabled timer "off" while its job was running, fixed with a test [V]
   - two independent reviews of 10c2b4e9: GO on the order path (no sequence found that sends two sets or passes a gate) with four defects, and NO-GO on the operator page for one; all seven defects fixed, each with a test [V]
   - nothing is installed: the VM's code, units and arming are unchanged [V]
 - source: `quantt/twin/run.py` @ `9c2f176` (the base); the change on branch `claude/project-thread-aabniq`

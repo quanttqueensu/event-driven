@@ -504,3 +504,14 @@ def test_a_list_of_unbooked_sessions_that_was_cut_short_is_not_an_empty_list():
     assert hb.build(raw, t(D1, 9), D0, D1)["twin"]["unbooked"]["verdict"] == hb.PASS
     cut = raw.replace(f"\n{hb.LISTED}\n", "\n")
     assert cut != raw and hb.build(cut, t(D1, 9), D0, D1)["twin"]["unbooked"]["verdict"] == hb.UNMEASURED
+
+
+def test_a_timer_whose_job_is_running_is_not_called_off():
+    """The VM, 2026-12-24 13:36: the after-close feed was running, systemd left its timer's next firing blank,
+    and the operator page said "none: timer off" of an enabled, active timer."""
+    n = "quantt-twin-feed-close"
+    now = t(D0, 16, 30)
+    for active, want in (("activating", "after this run"), ("inactive", "none")):
+        jobs = board(now, units=[unit_line(f"{n}.service", exited=stamp(t(D0, 16, 20)), active=active)],
+                     timers={f"{n}.timer": timer_block(f"{n}.timer", ["Mon..Fri *-*-* 16:20:00"], stamp(t(D0, 16, 20)))})["jobs"]
+        assert jobs[f"{n}.service"]["next"] == want

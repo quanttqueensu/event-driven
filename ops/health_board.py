@@ -617,13 +617,16 @@ def job_steps(got: dict, us: dict, arming: dict, explained: dict, vm_now) -> dic
             # An explained ending (ROUTINE, KNOWN) keeps its own word when the job did run on time.
             s = _step(v, "; ".join(x["text"] for x in (w, s) if x and (x is w or u.get("exited"))))
             try:
-                nxt = _utc(tms[t]["NextElapseUSecRealtime"]) or "none"       # read, and systemd has none scheduled
+                nxt = _utc(tms[t]["NextElapseUSecRealtime"]) or (
+                    # systemd leaves it blank while the timer's own job is running, and gives it when that ends
+                    # (read on the VM, 2026-12-24: the after-close feed). Blank otherwise: none is scheduled.
+                    "after this run" if u.get("active") in ("active", "activating", "reloading") else "none")
             except (KeyError, ValueError):
                 nxt = None              # shown as UNMEASURED by the readers, never as "none due"
         elif s["verdict"] == OK and n not in ON_DEMAND and not u.get("exited") and u.get("active") != "active":
             s = _step(UNMEASURED, "no run since boot, and no timer says when one was due")
         ran = u.get("started") or u.get("exited")
-        out[n] = {**s, "last": ran.isoformat() if ran else None, "next": nxt if nxt in (None, "none") else nxt.astimezone(ET).isoformat(),
+        out[n] = {**s, "last": ran.isoformat() if ran else None, "next": nxt if nxt is None or isinstance(nxt, str) else nxt.astimezone(ET).isoformat(),
                   "timed": t is not None}
     return out
 

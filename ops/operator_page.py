@@ -379,7 +379,7 @@ def _jobs_html(f: dict) -> str:
     def rows(keep):
         return [[n[len("quantt-"):-len(".service")], V(s["verdict"]), when(s["last"]) if s["last"] else "none since boot",
                  age(dt.datetime.fromisoformat(s["last"]), f["vm"]) if s["last"] else "–",
-                 "no timer" if not s["timed"] else "none: timer off" if s["next"] == "none" else when(s["next"]), s["text"]]
+                 "no timer" if not s["timed"] else "none: timer off" if s["next"] == "none" else "when this run ends" if s["next"] == "after this run" else when(s["next"]), s["text"]]
                 for n, s in sorted(b["jobs"].items(), key=lambda x: (x[1]["verdict"] in (hb.ROUTINE, hb.KNOWN_V), x[0])) if keep(s["verdict"])]
     heads = ["Job", "Verdict", "Last run", "Age", "Next run", "Detail"]
     odd, fine = rows(lambda v: v != hb.OK), rows(lambda v: v == hb.OK)
