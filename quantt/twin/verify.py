@@ -318,7 +318,7 @@ def _parse_saved(day: Path, F: dt.date, raw: dict, rest: dict | None, at: str) -
     """(read, source) from the raw rows and the open orders and account summary (`rest`, read now;
     None: the raw file's own), validated by today's parsers and saved as THE read; or (None, why),
     naming the rows that could not be read and where they are kept."""
-    from quantt.broker.ibkr import IBKRError, executions_from_raw, position_rows
+    from quantt.broker.ibkr import IBKRError, executions_from_raw
     fresh = rest is not None
     rest = rest if fresh else {k: raw.get(k) for k in ("open_orders", "account")}
     missing = [k for k, v in rest.items() if v is None]
@@ -327,11 +327,11 @@ def _parse_saved(day: Path, F: dt.date, raw: dict, rest: dict | None, at: str) -
                       f"{' and '.join(missing)} could not be read that day and cannot be read now "
                       f"({REST_FILE} is not there)")
     try:
-        pos, conflicts = position_rows(raw["positions"])
+        pos, conflicts, extra = residues.positions_apart(raw["positions"])
         read = {"read_at": raw["read_at"],
                 "executions": executions_from_raw(raw["executions"], dt.datetime.fromisoformat(raw["since"])),
-                "positions": pos, "position_conflicts": conflicts, **rest}
-    except IBKRError as e:
+                "positions": pos, "position_conflicts": conflicts, "stock_distributions": extra, **rest}
+    except (IBKRError, residues.ResidueError) as e:
         return None, (f"the IBKR read could not be read ({type(e).__name__}: {e}); its rows are saved in "
                       f"{RAW_FILE}, so a fix or a repair can book {F} from them")
     if not _save_read(day, read):          # another run saved one meanwhile: that one stands
@@ -640,7 +640,7 @@ def _verify(deps, date, scheduled: bool = False) -> int:
         "session_date": F, "ok": not fails, "reason": reason, "started": True, "ledger_applied": True,
         "read_at": now, "ibkr_read": source, "fills_by_symbol": {s: {"shares": q, "avg_price": p} for s, (q, p) in fills.items()},
         "bookings": bookings, "positions_after": pos, "official_closes": prices, "official_close_gaps": gaps,
-        "residues": {"held": resid, "marked": False,
+        "residues": {"held": resid, "stock_distributions": read.get("stock_distributions") or {}, "marked": False,
                      "note": "corporate-action residues (quantt/twin/residues.py, recorded in ops/twin/residues.json): "
                              "held at IBKR, outside the ledger and every slug's P&L, not marked"},
         "quarantine": {"held": sorted(Q), "new": qd["new"], "kept": sorted(qd["keep"]), "released": qd["released"],

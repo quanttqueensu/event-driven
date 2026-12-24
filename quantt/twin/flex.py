@@ -22,6 +22,7 @@ from pathlib import Path
 
 from quantt.broker import ibkr_flex as fx
 from quantt.session import records as rec
+from quantt.twin import residues
 
 FLEX_FILE = "ibkr_flex.json"
 VERIFIED_FILE = "flex_verified.json"
@@ -93,7 +94,7 @@ def read_for_verify(state: Path, day: Path, F: dt.date) -> tuple:
     read's shape: open orders are none, because every twin order is MOC with time in force DAY and
     cannot rest past its session (quantt/broker/ibkr.py place_moc); the account summary is not in
     the statement this module reads, so the net-liquidation residual is UNMEASURED that day."""
-    from quantt.broker.ibkr import IBKRError, executions_from_raw, position_rows
+    from quantt.broker.ibkr import IBKRError, executions_from_raw
     if not (state / VERIFIED_FILE).exists():
         return None, (f"a Flex statement is saved for {F} ({FLEX_FILE}), but no statement has yet matched a saved "
                       "API read (python3 -m quantt.twin flex-check): nothing is booked from Flex until one has")
@@ -108,14 +109,14 @@ def read_for_verify(state: Path, day: Path, F: dt.date) -> tuple:
         since = dt.datetime.combine(F, dt.time(0), tzinfo=fx.STATEMENT_TZ)
         execs = [e for e in executions_from_raw(p["executions"], since)
                  if dt.datetime.fromisoformat(e["time"]).astimezone(fx.STATEMENT_TZ).date() == F]
-        pos, conflicts = position_rows(p["positions"])
-    except (IBKRError, fx.FlexError) as e:
+        pos, conflicts, extra = residues.positions_apart(p["positions"])
+    except (IBKRError, fx.FlexError, residues.ResidueError) as e:
         return None, f"the Flex statement for {F} cannot be read ({type(e).__name__}: {e})"
     if not ver.get("commissions_compared"):
         # Flex's commission sign was never compared with an API report: UNMEASURED, never a guess.
         execs = [{**e, "commission": None, "commission_currency": None} for e in execs]
     return ({"read_at": doc["fetched_at"], "source": "flex", "executions": execs, "positions": pos,
-             "position_conflicts": conflicts, "open_orders": [],
+             "position_conflicts": conflicts, "stock_distributions": extra, "open_orders": [],
              "open_orders_why": "none can rest: every twin order is MOC, time in force DAY",
              "account": {"net_liquidation": None, "base_currency": None, "usd_per_base": None,
                          "fx": {"why": "a Flex statement read here carries no account summary"}}},

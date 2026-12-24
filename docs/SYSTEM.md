@@ -360,6 +360,9 @@ were removed; the full dated text of every ruling is at tag `pre-fresh-start-202
 git show pre-fresh-start-20261223:docs/SYSTEM.md      # section 5 there, by date
 ```
 
+The two rulings of 2026-12-23 on the twin's records (the two-day change, and TY's distribution paid in shares)
+are in full in the same file at `release-20261223-2`.
+
 The date beside a row is the ruling's. Code, specs and other documents cite rulings as "§5, <date>"; where
 that date is not below, the ruling is no longer in force and its text is at the tag. **A new ruling on the
 same question replaces the row here** and takes its own date; changing a row needs the team lead's name and
@@ -416,6 +419,7 @@ a date (§7). A live parameter's value is the frozen spec's or the book file's, 
 | A hung Gateway | A root timer restarts it when its API port stays closed, never in a twin window or beside a twin job, at most three times a day. The three send slots were left out of that release | 2026-12-21 |
 | The twin after a failed verify | Stays armed and refuses every later send itself while a session is unbooked or its ledger disagrees with IBKR | 2026-11-26 |
 | A corporate action's untradable leftover (PBT.ESC) | Held apart at its recorded quantity, labelled, value unknown; no number is put on it | 2026-12-02, 2026-12-03 |
+| A distribution paid in shares (TY) | **Hold back only TY, so every other name trades.** The extra shares are recorded in `ops/twin/residues.json` and taken off IBKR's figure; no order goes in TY while they are recorded, and the events book is not held | 2026-12-23 |
 | Account structure for real money | A trading-group account with sub-accounts, through a corporation, is recorded for the go-live proposal | 2026-11-25 |
 
 ### 5.4 The core and C4
@@ -530,6 +534,7 @@ Each go-live proposal states its own bar and the team signs it (2026-11-09). It 
 ### 5.12 Open: asked or noticed, not ruled
 
 - What to do with the positions left in the three Alpaca accounts.
+- What to do with the 1.3443 extra TY shares at IBKR, and when TY may trade again.
 - A replacement second NAV source for the core.
 - When the corporate-action gate goes back to `halt`.
 - The events sleeves' larger account before any sleeve reaches half size, and a demotion rule on drawdown.
@@ -608,4 +613,6 @@ Each go-live proposal states its own bar and the team signs it (2026-11-09). It 
 | 2026-12-03 | §5 records the team lead's rulings of 2026-12-02 and 2026-12-03: Alpaca kept for its data, the twin's feed fixed ahead of the freeze, PBT's reorganization (an untradable leftover held apart, 2026-12-02 booked once by a checked one-off, the send re-armed after it), the release check's preview step waived for release-20261203-1, and the escrow's value labelled unknown. | team lead, in the session |
 | 2026-12-03 | §5 records the team lead's ruling that the public site shows IBKR's record only, the Event Book's strategies rebuilt from the twin, and a screen for shorts into a pending reorganization to build for after the freeze. | team lead, in the session |
 | 2026-12-21 | §5 records the team lead's ruling of 2026-12-21: a watchdog restarts the IB Gateway when its API port stays closed, installed the same night; the three send slots stay out. | team lead, in the session |
+| 2026-12-23 | §5 records the team lead's rulings of 2026-12-23: a session with no ledger value gives the next row a change across it (two-day change, logged), shipped tonight if the release check passes, with every book kept armed through the installs. | team lead, in the session |
+| 2026-12-23 | §5 records the team lead's go to hold TY's distribution paid in shares apart and install it before the 15:30 send, with TY held and every other name trading. | team lead, in the session |
 | 2026-12-23 | §5 rewritten to hold only the rulings in force, by subject; superseded, finished and one-off rulings removed (full text at tag `pre-fresh-start-20261223`). It takes in two rulings that had not reached it: the events book's 1.8x gross cap (2026-11-25, from `ops/sleeves/events_sleeves.json`) and the review ladder (2026-12-06, pull request #149). §6 repointed: the agents, skills and workflows are deleted. | the clean-up, for the team lead |

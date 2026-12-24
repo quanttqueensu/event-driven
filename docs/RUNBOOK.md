@@ -1973,6 +1973,17 @@ by hand from the raw read of the day the entry names (`raw_read`), as above, or 
 then delete the entry. Never re-read IBKR for them. The morning health board shows every held-back name (twin `quarantine`: WATCH, or FAIL
 when a person must look).
 
+**A distribution paid in shares (`stock_distributions` in `ops/twin/residues.json`, 2026-12-23).**
+IBKR adds the shares to the holding, usually with a fraction, and the ledger does not have them:
+every send, verify and probe then refuses with "is not a whole number of shares", for every book.
+Work out the extra from the fund's own notice (shares held at the record date, times the amount
+paid in shares, over the reinvestment price), check that it is exactly IBKR's figure less the
+ledger's, and record it under the name, as a decimal in a string, in a release. The twin then takes
+it off IBKR's figure, compares the whole shares left with the ledger as before, sends no order in
+that name, and trades and values everything else (`quantt/twin/residues.py`). An extra that changes
+or vanishes refuses again. Selling the extra, or releasing the name to trade, is the team lead's
+ruling; delete the entry only once IBKR no longer holds it.
+
 ### 9.8 The IBKR market-data feed for the shadow books (B10)
 
 Design: `docs/RUNNER.md` "The IBKR market-data feed for the shadow books". It sends nothing; the

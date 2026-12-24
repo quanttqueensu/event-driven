@@ -210,27 +210,62 @@ def daily(rows: list) -> list:
 
 
 def composite(books: dict) -> tuple:
-    """books: {name: trading rows}. Returns ([(date, return, P&L, capital, active names)], dates left
-    out). A session on which an active book has no row is left out whole, never summed over part
-    of the portfolio; the count says how many were."""
+    """books: {name: trading rows}. Returns ([(date, return, P&L, capital, active names)], sessions not
+    counted). The count is composite_by_book's folded and pending sessions together."""
+    comp, _, folded, pending = composite_by_book(books)
+    return comp, len(folded) + len(pending)
+
+
+def composite_by_book(books: dict) -> tuple:
+    """books: {name: trading rows}. Returns (comp, by_book, folded, pending):
+      comp     [(date, return, P&L, capital, active names)], one entry per COUNTED session: a session on
+               which every active book has a row. Never summed over part of the portfolio.
+      by_book  {name: [(date, return, P&L)]}: each book's series over the counted sessions it was active
+               in, from the same arithmetic, so the books' P&L always sums to the portfolio's.
+      folded   [(session, the counted session it is counted with, names with no row for it)].
+      pending  [(session, names with no row)] after the newest counted session: not counted yet.
+
+    A SESSION ONE BOOK CANNOT VALUE IS FOLDED, NEVER DROPPED (release check of 7ff9e28, 2026-12-23). On
+    2026-12-17 the Event Book had no row (the twin had no official close for two held names) and its
+    2026-12-18 change ran from 2026-12-16 (team lead 2026-12-23, "Two-day change"). The composite used to
+    leave 2026-12-17 out whole and add each book's own one-session change on 2026-12-18, so the core's
+    and C4's 2026-12-17 P&L appeared nowhere, on the portfolio or on their own figures. Now each active
+    book contributes, on a counted session, the sum of its changes since the session it was last counted
+    on (its base row at first), on the capital of that row; a session left out is counted with the next
+    counted one, and named. With nothing left out, every term is the book's one-session change on the
+    previous row's equity, exactly as before.
+
+    KNOWN LIMITS (release check of 879af47, 2026-12-23), both reporting only. A book whose base row falls
+    inside a fold puts its base capital into the denominator for the whole folded span, so the portfolio's
+    return for it is understated (P&L sums stay exact); it needs a book to start trading on a session
+    another book cannot value. A folded entry counts as one observation in `profile`, so `n` and the
+    annualising exponents run one session short per fold."""
     by = {b: {r["date"]: r for r in rows} for b, rows in books.items() if rows}
     order = {b: [r["date"] for r in rows] for b, rows in books.items() if rows}
+    at = {b: {d: i for i, d in enumerate(dates)} for b, dates in order.items()}
     start = {b: d[0] for b, d in order.items()}                 # the base date of each book
+    last = {b: 0 for b in order}                                # the row each book was last counted at
     dates = sorted({d for b in order for d in order[b][1:]})
-    out, left = [], 0
+    out, by_book, folded, skipped = [], {b: [] for b in order}, [], []
     for d in dates:
         active = [b for b in by if start[b] < d]
-        if not all(d in by[b] for b in active):
-            left += 1
+        missing = tuple(sorted(b for b in active if d not in by[b]))
+        if missing:
+            skipped.append((d, missing))
             continue
         pnl = cap = 0.0
         for b in active:
-            i = order[b].index(d)
-            prev = by[b][order[b][i - 1]]
-            pnl += by[b][d]["change_usd"]
-            cap += prev["equity"]
+            i = at[b][d]
+            p_b = sum(by[b][x]["change_usd"] for x in order[b][last[b] + 1:i + 1])
+            c_b = by[b][order[b][last[b]]]["equity"]
+            by_book[b].append((d, p_b / c_b, p_b))
+            pnl += p_b
+            cap += c_b
+            last[b] = i
         out.append((d, pnl / cap, pnl, cap, tuple(sorted(active))))
-    return out, left
+        folded += [(s, d, m) for s, m in skipped]
+        skipped = []
+    return out, by_book, folded, skipped
 
 
 def _pct(xs: list, q: float) -> float:

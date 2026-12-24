@@ -128,3 +128,49 @@ def test_the_profile_on_a_known_series():
 def test_ratios_need_twenty_sessions():
     p = M.profile([(f"2026-10-{i + 1:02d}", 0.001 * (-1) ** i, 1.0) for i in range(19)])
     assert all(p[k] is None for k in ("vol", "sharpe", "sortino", "calmar", "var95", "es95", "skew", "kurt"))
+
+
+def _rows(eqs, skip=()):
+    out, prev = [], None
+    for d, e in eqs:
+        if d in skip:
+            continue
+        out.append({"date": d, "equity": float(e), "change_usd": None if prev is None else float(e - prev)})
+        prev = e
+    return out
+
+
+def test_a_session_one_book_cannot_value_is_folded_into_the_next_never_dropped():
+    """Release check of 7ff9e28 (2026-12-23): the Event Book had no 2026-12-17 row and its 12-18 change ran
+    from 12-16 (team lead, "Two-day change"). The old composite left 12-17 out whole and added each book's
+    one-session 12-18 change, so the core's +500 and C4's -1,000 of 12-17 vanished. Each book's P&L over
+    the counted sessions must equal the change in its own record, and the portfolio's their sum."""
+    d = ["2026-12-01", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21"]
+    books = {"cef": _rows(zip(d, [100000, 100100, 100600, 100700, 100650])),
+             "c4": _rows(zip(d, [100000, 100050, 99050, 99100, 99200])),
+             "events": _rows(zip(d, [90000, 90010, 90300, 90320, 90330]), skip={"2026-12-17"})}
+    comp, by_book, folded, pending = M.composite_by_book(books)
+    assert [c[0] for c in comp] == ["2026-12-16", "2026-12-18", "2026-12-21"]
+    assert folded == [("2026-12-17", "2026-12-18", ("events",))] and pending == []
+    for b, rows in books.items():
+        assert sum(p for _, _, p in by_book[b]) == pytest.approx(rows[-1]["equity"] - rows[0]["equity"])
+    assert sum(c[2] for c in comp) == pytest.approx(sum(r[-1]["equity"] - r[0]["equity"] for r in books.values()))
+    # 12-18 carries 12-17 for every book, each on its capital at 12-16
+    c18 = dict((b, by_book[b][1]) for b in books)
+    assert c18["cef"][1:] == (pytest.approx(600 / 100100), pytest.approx(600.0))
+    assert c18["c4"][1:] == (pytest.approx(-950 / 100050), pytest.approx(-950.0))
+    assert c18["events"][2] == pytest.approx(310.0)
+    assert comp[1][3] == pytest.approx(100100 + 100050 + 90010)
+    assert M.composite(books)[1] == 1
+
+
+def test_with_nothing_left_out_the_fold_is_the_old_arithmetic_exactly():
+    d = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]
+    books = {"a": _rows(zip(d, [100.0, 101.5, 99.25, 100.125])), "b": _rows(zip(d, [300.0, 299.0, 303.5, 303.5]))}
+    comp, by_book, folded, pending = M.composite_by_book(books)
+    assert folded == [] and pending == []
+    for b, rows in books.items():
+        assert by_book[b] == M.daily(rows)                       # identical floats, not approximately
+    for (dd, r, pnl, cap, _), i in zip(comp, range(1, 4)):
+        assert pnl == books["a"][i]["change_usd"] + books["b"][i]["change_usd"]
+        assert cap == books["a"][i - 1]["equity"] + books["b"][i - 1]["equity"] and r == pnl / cap

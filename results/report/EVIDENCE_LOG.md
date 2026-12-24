@@ -6932,6 +6932,114 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current
 
+### E-2026-12-23-01 · Incident: the public site has left out the Event Book since 2026-12-18; its 2026-12-18 change was empty because the twin had no official close for two held names on 2026-12-17
+- kind: incident
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - the twin's 2026-12-17 record (`prints.json` gaps): no closing-auction print with condition 'M' from the primary exchange for INGN or KROS; its `slug_pnl` is null for `events/pead_small_long` and `events/specdiv_wait`, `slug_pnl_unmeasured` empty [V]
+  - `events/eod_equity.csv`: no 2026-12-17 row; 2026-12-18 equity 167185.52 with an empty change_usd; 2026-12-16 equity 166681.325 [V]
+  - the site's export: "events/eod_equity.csv: 2026-12-18: an official row after the first has no change_usd"; the built performance page, 2026-12-21 21:50: "Not included: Event Book (its official history could not be read)", AUM $200,475 for two books [V]
+  - a hand edit of the cell would not hold: on each data day the collector rebuilds every IBKR row from the twin's records and would write the blank back (`quantt/collect/collect.py` `_eod_by_source`) [V]
+  - separately, and older: the nightly risk report's exposure block has read UNMEASURED for core and C4 since 2026-12-02 ("its holdings are the twin ledger's, which this report does not read yet"), so the site's largest-position and top-3 cells read "not measured"; the events book has no risk report [V]
+- source: `quantt/collect/collect.py` @ `2f38b97`; `dashboard/export.py` @ `2f38b97`; the VM's state and site build, read 2026-12-21 and 2026-12-23
+- supports: §5
+- status: current
+
+### E-2026-12-23-02 · Ruling: a session with no ledger value gives the next row a change across it ("Two-day change"); shipped tonight if the release check passes; every book kept armed through the installs
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - "Two-day change": the 2026-12-18 change is the ledger's value at the 2026-12-18 close less its value at the 2026-12-16 close, +$504.20, labelled as covering 2026-12-17 and 2026-12-18; 2026-12-17 keeps no row [V]
+  - "Tonight if it passes"; "Yes, keep all armed" (the twin send, core, C4 and events back to armed after tonight's installs) [V]
+- source: `docs/SYSTEM.md` @ `2f38b97` (the base; §5 "Team lead, 2026-12-23 — a session with no ledger value" added on branch `eod-span-change`)
+- supports: §5
+- status: current
+
+### E-2026-12-23-03 · Build: the collector's IBKR change runs across a session the twin left unvalued for a missing close (EOD_SPAN), replayed on the VM's records; on branch `eod-span-change`, not installed
+- kind: release
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - `_twin_change` steps back over a previous session whose record exists and leaves a slug of the book null for a missing close only (not quarantined, every other value a finite number), never past the segment's base, and stops at a missing or unreadable record; each such row is logged once as `DATA EOD_SPAN` when written or revised, and listed every run in the step's `spans` detail; a revision of the change alone now names it in `EOD_REVISED` [V]
+  - replayed locally on copies of the VM's events, core and C4 files and the twin's records 2026-11-30 to 2026-12-22: the events file changes in one cell (2026-12-18 change_usd empty -> 504.20) and logs "2026-12-18 change_usd 504.20 runs from the ledger's value at the close of 2026-12-16: 2026-12-17 had no value of its own"; core and C4 identical, nothing logged; the site's reader then reads the events record (15 rows, -$4,169.13 from the 2026-12-01 base to 2026-12-22) [V]
+  - tests: five new in `quantt/collect/tests/test_collect_switch.py` (the span, the old blank filled and named, two sessions spanned, quarantine / missing record / base stay gaps, the site and the daily page read it); all five fail on `2f38b97` [V]
+- source: `quantt/collect/collect.py` @ `2f38b97` (the base); the change on branch `eod-span-change`
+- supports: §5
+- status: current (branch `eod-span-change`, local)
+
+### E-2026-12-23-04 · Release check: 7ff9e28 (the two-day change) NO-GO; with the Event Book readable again, the site's portfolio left out 2026-12-17 and dropped the core's and C4's P&L for it; fixed on the branch
+- kind: release
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - quant-reviewer, finding 1: `dashboard/metrics.py` `composite` left a session out whole when an active book had no row, and `dashboard/build.py` `portfolio` filtered each book's own series to the counted sessions, so the core's and C4's 2026-12-17 changes appeared nowhere on the site once the events record was readable [V]
+  - measured on the VM's snapshot with the replayed events record: the 7ff9e28 site code showed the core +$741.18 (its record +$828.73), C4 +$2,050.86 (its record +$814.33), the portfolio -$1,377.09; the fixed code shows each book's own record and the portfolio -$2,526.07; the VM's 2026-12-17 rows: cef change_usd 87.55, c4 -1236.53 [V]
+  - the fix: `metrics.composite_by_book` folds a session one book has no row for into the next counted session (each book's changes since the session it was last counted on, on that row's capital), returns each book's series from the same arithmetic, and names the folded sessions; the page says "17 Dec 2026 is counted with 18 Dec 2026: Event Book has no value for it in its record, so every book's P&L from 17 Dec 2026 to 18 Dec 2026 is shown as one session" (the ruling's label) [V]
+  - no-op: with nothing left out the fold is the old arithmetic exactly (a test compares floats for equality); the site built from the VM's current snapshot with 7ff9e28's and the fixed dashboard code is byte for byte the same [V]
+  - finding 2 (the span's label reached no reader) answered by the page's note above; finding 3: the two guards of `_unpriced_slugs` no test pinned are pinned now, each test red with its guard removed [V]
+  - execution-engineer: no order-path defect (the only order-path reader of eod_equity.csv, `quantt/session/drawdown.py` `read_series`, reads `date` and `equity`, which the change does not write); the cell fills on the first collector run on the new code after the twin's next verify [V]
+- source: `dashboard/metrics.py` @ `7ff9e28`; `dashboard/build.py` @ `7ff9e28`; the fix on branch `eod-span-change`
+- supports: §5
+- status: current (branch `eod-span-change`, local)
+
+### E-2026-12-23-05 · Incident: a reviewer's full test run with GIT_DIR set to the real repository committed fixtures into it, 11:48 to 11:53 ET; repaired, nothing pushed
+- kind: incident
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - the execution-engineer reviewer exported 7ff9e28 with `git archive` (no .git) and ran the suite with GIT_DIR at the main checkout's .git so the no-op proofs could read old commits; every fixture's git call in its tmp_path then acted on the real .git: commits on eod-span-change (10), HEAD switched to a fixture branch `upstream`, the index replaced, refs/remotes/origin/main moved, `[user] name = t` written to the shared config, a worktree record and a branch `wt` [V]
+  - repaired at about 11:58 ET, refs only: the [user] section removed, origin fetched (origin/main 2f38b979), eod-span-change reset to 7ff9e28, HEAD and the index restored from it (status clean), the stray branches and worktree record removed; the other session (fresh-start-20261223 at 8e9bda03, authored by the team lead) verified it and reproduced the mechanism on a throwaway repository [V]
+  - GitHub untouched: main 2f38b979, no stray branch or tag, no push event after 16:30Z other than the merge of PR #152 [V]
+  - an older local tag `v1` (tagger t, 2026-11-03) is an earlier leak of the same kind, local only, left in place [V]
+  - guard to follow, not in this release: the root conftest.py refusing to start while GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR or GIT_INDEX_FILE is set, and test_panels_noop's docstring saying "use a clone" [V]
+- source: `ops/tests/test_checkout.py` @ `7ff9e28`; the main checkout's HEAD reflog, read 2026-12-23
+- supports: §5
+- status: current
+
+### E-2026-12-23-06 · Release check: 879af47 (the site's fold) NO-GO from the quant-reviewer on one finding; the positioning's portfolio bar over a folded session; fixed on the branch
+- kind: release
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - finding 1: `positioning` took the portfolio's latest-session P&L from the newest counted session, which carries a folded one, while each book's bar is its own newest row, so on the test fixture the bars read +100, +50 and +310 beside a portfolio bar of -40; fixed: `_no_total` gives no total when the newest counted session carries a folded one, naming it, and each book whose newest change covers sessions it had no value for gets a line saying so ("Event Book: its P&L of 18 Dec 2026 covers 17 Dec 2026 and 18 Dec 2026; its record has no value for 17 Dec 2026.") [V]
+  - finding 2 (low, kept as a stated limit in `metrics.composite_by_book`): a book whose base row falls inside a fold puts its base capital in the denominator for the whole span, understating the portfolio's return for it; P&L sums stay exact [V]
+  - finding 3 (convention, kept as a stated limit): a folded entry counts as one observation in `metrics.profile`, so the annualising exponents run one session short per fold [V]
+  - checked and right: the fold is exact with nothing left out; late starts, consecutive folds and trailing pending sessions give each book its own equity change; AUM, the charts and the key figures agree with the composite [V]
+- source: `dashboard/build.py` @ `879af47`; `dashboard/metrics.py` @ `879af47`; the fix on branch `eod-span-change`
+- supports: §5
+- status: current (branch `eod-span-change`, local)
+
+### E-2026-12-23-07 · Release check: release-20261222-1..03e4149 GO from both reviewers; the quant-reviewer's two label cases fixed; tonight's install order
+- kind: release
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - quant-reviewer: GO for release-20261222-1..03e4149; positioning withholds the total over a folded session; two low label cases in the new line: a session an earlier change already carried was named again (two books unvalued on consecutive sessions), and a two-session change had no line while the sessions were still pending; fixed: the line names only sessions after the book's own previous record row, folded or pending; the test fails on 03e4149 [V]
+  - with nothing folded, nine page states (the sample, the seven states of the page-level test, a plain IBKR snapshot) render the same HTML at 879af47 and 03e4149, by the quant-reviewer [V]
+  - execution-engineer: no order-path defect; the code that decides, sizes or sends (quantt/twin, broker, session, sleeves, ops/twin, ops/books, ops/sleeves, ops/specs, src/deploy, scripts/cef, the unit templates) is byte-identical from release-20261206-1; the events collector runs from the books' clone (`WorkingDirectory=/home/quantt/prod/quantt-alpaca`, `-m quantt.collect`), so moving that clone is enough [V]
+  - correction to E-2026-12-23-04: the 2026-12-18 cell fills on the first events collector run on the new code (17:20 when the clone has moved), which writes every row it can before it raises for the unfinished data day; not after the twin's next verify, by the execution-engineer [V]
+  - install order the reviews set: the site clone first and before 17:20 (otherwise the 7ff9e28 site code publishes the core +$741.18 and C4 +$2,050.86 once the cell fills); the core and C4 between 16:31 and 17:10 (the 17:10 collect runs every step of the new data day and holds the installer); the twin after 18:00, once verify.log shows 2026-12-23 PASS (its install restarts the Gateway and rewrites twin-send with DRY_RUN=1) [V]
+- source: `dashboard/build.py` @ `03e4149`; `quantt/deploy/install_events_vm.sh` @ `03e4149`; `quantt/deploy/install_prod.py` @ `03e4149`
+- supports: §5
+- status: current (branch `eod-span-change`, local)
+
+### E-2026-12-23-08 · Incident: IBKR paid TY's capital gain in shares, so TY stood at 7.3443 against the ledger's 6 and the twin's reader refused the whole account; the extra is recorded and held apart
+- kind: incident
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - the twin's probes of 2026-12-23 09:00 and 12:00 ET: "PROBE FAIL: UnexpectedReply: position TY = 7.3443 is not a whole number of shares"; the probe of 2026-12-22 15:15 read TY 6; the ledger of 2026-12-22 holds TY 6 (`events/cef_exdate_after`) [V]
+  - the send reads the account through the same function (`quantt/broker/ibkr.py` `position_rows`), so the 15:30 send would have refused for every book, that day and every day after (read from the code; a test reproduces it) [V]
+  - cause: Tri-Continental's capital-gain distribution of $2.3050 a share, record and ex-date 2026-12-14, paid 2026-12-22, in shares unless the holder elects cash (a search summary of the fund's 8-K, exhibit 99.1, d50726dex991.htm; EDGAR refused the fetch) [S]; the twin held 17 TY from 2026-12-08 until its sale at the close of 2026-12-14; 17 x 2.3050 / 29.15 (TY's official close of 2026-12-14) = 1.3443, exactly 7.3443 - 6 [V]
+  - fix: `ops/twin/residues.json` `stock_distributions` records 1.3443 under TY; `residues.positions_apart` takes it off IBKR's row before the strict reader, for the send, the verify, the probe and the Flex read; what is left must be whole shares and the ledger's; the send holds every slug at its holding in TY and does not hold the events book; any other fraction, or a changed extra, refuses as before [V]
+  - tests: 14 in `quantt/twin/tests/test_residues.py` fail on f8e73f5 and pass with the fix [V]
+  - not covered: `flex-check`, `ops/rebuild_twin_read.py` and the one-time epoch keep the strict reader and refuse while the extra is held; the extra's value (1.3443 shares) and TY's cash dividend ($0.3117 a share [S]) are in no slug's P&L, which is price-only (read from the code) [V]
+- source: `quantt/twin/run.py` @ `f8e73f5e`; `quantt/broker/ibkr.py` @ `f8e73f5e` (the base); the fix on branch `twin-stock-distribution`; the VM's probe log, ledger and verify records, read 2026-12-23
+- supports: §5
+- status: current
+
 ### E-2026-12-23-60 · Ruling: the old agents, rulings and leftovers go, so the desk starts fresh; section 5 keeps only the rulings in force
 - kind: ruling
 - era: ALPACA
