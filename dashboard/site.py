@@ -146,7 +146,7 @@ def research_page(snap: dict, ledger_path: Path) -> str:
 def under_construction() -> str:
     head = page_head("Research", "Research", "Under construction.")
     body = (head + '<section class="section"><div class="wrap narrow"><p>This page is being rebuilt.</p>'
-            '<p><a class="link-arrow" href="/performance/">Live performance</a></p></div></section>')
+            '<p><a class="link-arrow" href="/performance/">Paper-trading results</a></p></div></section>')
     return page("research", "Research", body, "The Event Driven Trading team's research.")
 
 
@@ -201,7 +201,7 @@ def _slug(s: str) -> str:
 
 
 def library(lib: dict) -> str:
-    """The sources by topic: a topic list with counts beside them, a search box (static/site.js),
+    """The sources by topic, each topic folded: a topic list with counts beside them, a search box (static/site.js),
     and one compact row per source: year, title, authors and venue, the note on how we use it, and
     its links (team lead, 2026-11-24: "re organize the library ... its ugly")."""
     entries = lib["entries"]
@@ -229,8 +229,11 @@ def library(lib: dict) -> str:
                         f'<div><div class="t">{title}</div><div class="src">{escape(src)}</div>'
                         + (f'<p class="use">{escape(e["used_for"])}</p>' if e.get("used_for") else "")
                         + '</div>' + f'<div class="links">{"".join(links)}</div></div>')
-        groups.append(f'<div class="lib-group" id="{_slug(t)}"><h2>{escape(L.title_case(t))}<small>{count[t]} sources</small></h2>'
-                      f'{"".join(rows)}</div>')
+        # Each topic is folded (2026-12-24: the page was about 45,000 px tall). The link's target is inside the
+        # fold, not the fold itself, because a browser opens a closed <details> for a target within it.
+        groups.append(f'<details class="lib-group"><summary><h2>{escape(L.title_case(t))}<small>{count[t]} '
+                      f'{"source" if count[t] == 1 else "sources"}</small></h2></summary>'
+                      f'<div class="lib-anchor" id="{_slug(t)}"></div>{"".join(rows)}</details>')
     n_pdf = sum(1 for e in entries if e.get("oa_pdf_url"))
     years = [e["year"] for e in entries if e.get("year")]
     head = page_head("Library", "Research library",
@@ -304,7 +307,7 @@ def pod_overview(snap: dict) -> str:
             '<p class="lede narrow">A pod within QUANTT running an event-driven trading and special situations '
             'desk: three systematic books, managed as one portfolio.</p>'
             f'<div class="pod-grid">{cards}</div>'
-            '<a class="link-arrow" href="/performance/">Live performance</a></div></section>')
+            '<a class="link-arrow" href="/performance/">Paper-trading results</a></div></section>')
 
 
 def team(t: dict, snap: dict) -> str:
