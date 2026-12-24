@@ -7280,6 +7280,7 @@ that adds it does not exist when it is written.
   - `broker.capital_usd` stays at 170,500 USD, because the collector builds every row of the record on it [V]
   - the closing orders are not known here: they come from the twin's preview on the VM and are shown to the team lead before a send [U]
   - known gap: the public site counts strategies from the ledger's slugs, so it would go on saying eight (`dashboard/site.py` `event_strategies`) [V]
-- source: the team lead's answer on a decision card, 2026-12-24 14:31 ET; `ops/sleeves/events_sleeves.json` @ `28c49b3b` (before the change)
+  - independent review of be76c007 on 2026-12-24: GO WITH FIXES, no path found to a wrong order, a double order or a stranded hedge, on invented prices and holdings; its wording fixes are made here, and its order-count check before the go is in the file's note [V]
+- source: the team lead's answer on a decision card, 2026-12-24 14:31 ET; the desk audit is private, on the team lead's laptop (`quantt_research/desk_audit_2026-12-24`); `ops/sleeves/events_sleeves.json` @ `28c49b3b` (before the change)
 - supports: §5
 - status: current; not installed at the time of writing
