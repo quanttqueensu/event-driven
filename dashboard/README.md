@@ -72,6 +72,9 @@ event-driven.quantt.ca  =  Cloudflare Worker `quantt-event-driven`, deployed fro
   portfolio counts; "Updated" is when the snapshot was read.
 - **Every chart is drawn twice**, for a wide screen and for a phone (`dashboard/charts.py`), and the
   stylesheet shows one: an SVG shrinks its labels with its drawing.
+- **The status page, `/status/`, is not built from the snapshot.** `ops/public_status.py` writes it
+  beside the builds, from the health board run on the VM, with its own closed list of what may be
+  published (`docs/RUNBOOK.md` §8.13). It is linked from no page of the site and asks not to be indexed.
 - **Snapshots stay on the VM.** The 2026-10-26 plan to commit a nightly snapshot to
   `dashboard/snapshots/` is superseded (team lead, 2026-11-23): the page is built where the
   records are, and nothing about positions or P&L is committed to the repository.

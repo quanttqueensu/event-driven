@@ -25,6 +25,11 @@
 #   quantt-site.service             as user quantt, from the site clone at its release tag:
 #                                   python3 -m dashboard.export  (records -> snapshot)
 #                                   python3 -m dashboard.site    (snapshot -> pages, atomic swap)
+#                                   Before them, python3 -m ops.public_status write: the status page
+#                                   (/srv/quantt-site/status), the health board's verdicts cut down to a
+#                                   closed list of words. Its failure is ignored ("-") so it can never stop
+#                                   the site's build: the page it did not write ages, and a reader calls an
+#                                   old page a fault (ops/public_status.py).
 #   quantt-site.timer               every 30 minutes, at :20 and :50 New York time.
 #
 # WHY THE BUILD CANNOT TOUCH THE BOOK. The service runs with PrivateNetwork=yes (no network at
@@ -211,6 +216,7 @@ Environment=PYTHONUNBUFFERED=1
 RuntimeDirectory=quantt-site
 RuntimeDirectoryMode=0750
 ExecStartPre=-+/usr/bin/install -m 0640 -o ${RUN_USER} -g ${RUN_USER} ${SHADOW_SCOREBOARD} /run/quantt-site/SCOREBOARD.md
+ExecStart=-${PY} -B -m ops.public_status write --out ${SITE_ROOT}
 ExecStart=${PY} -B -m dashboard.export --state-root ${STATE_ROOT} --shadow-scoreboard /run/quantt-site/SCOREBOARD.md -o /run/quantt-site/snapshot.json
 ExecStart=${PY} -B -m dashboard.site --snapshot /run/quantt-site/snapshot.json --out ${SITE_ROOT}
 PrivateNetwork=yes

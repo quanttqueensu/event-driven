@@ -1598,6 +1598,22 @@ journalctl -u quantt-site.service -n 20 --no-pager      # "published .../builds/
 readlink /srv/quantt-site/current
 ```
 
+**The status page, `/status/` (team lead, 2026-12-24, "Yes, build the page").** The same unit first runs
+`python3 -m ops.public_status write`, which runs the morning health board on the VM itself and
+publishes its verdicts as a page and as `/status/status.json`. It is public, so it holds only a
+closed list of words, dates and release tags: never a position, an order count, an amount, an account
+or an error text (`ops/public_status.py`; a record with anything else is refused). It is the way to
+read the machine without the laptop, from anywhere:
+
+```bash
+python3 -m ops.public_status check --url https://event-driven.quantt.ca/status/status.json
+# exit 0 well; 1 needs attention, naming what; 2 older than 45 minutes, unreachable or not in the agreed form
+```
+
+An old page means the machine, the unit or this step stopped: `journalctl -u quantt-site.service`
+names which. The page needs the Caddyfile this installer renders, so re-run the installer (above) on
+the release that carries it; moving the clone alone is not enough.
+
 A failed build leaves the last good site in place and marks only `quantt-site.service`
 failed. The usual causes are a record format change in a runner (the exporter names the file
 and field as UNMEASURED, which still builds) or a privacy refusal (`snapshot refused`: a

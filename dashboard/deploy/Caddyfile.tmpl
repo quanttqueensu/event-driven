@@ -14,6 +14,9 @@
 
 {{HOSTS}} {
 	root * /srv/quantt-site/current
+	# The status page (ops/public_status.py) sits beside the builds: a build that fails must not stop it.
+	@status path /status /status/*
+	root @status /srv/quantt-site
 	encode zstd gzip
 	file_server
 	try_files {path} {path}/ {path}/index.html

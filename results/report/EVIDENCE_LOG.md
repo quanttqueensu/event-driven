@@ -7264,6 +7264,20 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current (branch `claude/project-thread-aabniq`)
 
+### E-2026-12-24-21 · Build: a public status page the trading machine writes about itself, so its health can be read without the laptop
+- kind: release
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - ruling (team lead, 2026-12-24 18:46 ET, decision card): "Yes, build the page", for a page with no positions, amounts or account details; the later steps (releases that install themselves) are not approved [V]
+  - `ops/public_status.py` runs the health board on the VM and publishes a closed list of words, dates and release tags; tests put free text, an amount and a number in every field, and an extra field at three depths, and each is refused with the old page left in place [V]
+  - a page older than 45 minutes is a fault to its reader, so a machine that is down is not read as well [V]
+  - the Caddyfile was served by Caddy 2.6.2 on a test machine: `/status/` and `/status/status.json` answer from beside the builds, every other path as before [V]
+  - not run on the VM: what the user `quantt` can read there without sudo is from the code and the unit files [U]
+- source: `ops/public_status.py` @ `f82d208f` (the base); the change on branch `claude/project-thread-aabniq`
+- supports: §5
+- status: current (branch `claude/project-thread-aabniq`), not installed
+
 ### E-2026-12-24-51 · Release check: the release for 2026-12-28, both reviews GO, their findings fixed or recorded
 - kind: release
 - era: ALPACA

@@ -1335,6 +1335,7 @@ By decision card, in the cloud project.
 |---|---|
 | Change "AUM" to "Paper capital" on the public site? The word suggests client money, and the books are on paper | **"Yes, change it."** The first headline figure is labelled "Paper capital"; how it is computed is unchanged. Replaces the label ruled on 2026-11-24 |
 | Make this repository private? | **"Keep it public"** |
+| Build a status page that works without the laptop? (18:46 ET) | **"Yes, build the page"**: public, with no positions, amounts or account details (`ops/public_status.py`, `docs/RUNBOOK.md` §8.13). It approves the page only, not releases that install themselves |
 
 ## 6. Governance — where each rule lives
 
