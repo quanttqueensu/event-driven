@@ -248,6 +248,7 @@ from quantt.session import combine as cmb
 from quantt.session import corp_actions as cam
 from quantt.session import decide as dec
 from quantt.session import drawdown as ddm
+from quantt.session import floor_cap as fc
 from quantt.session import gate as gt
 from quantt.session import nav_gate as ng
 from quantt.session import records as rec
@@ -2585,11 +2586,14 @@ def run_session(book: Book, spec: dict, deps: Deps, *, preview: bool = False,
                     "not decided: the data gate refused"]}, plan_sha=dec.plan_sha(()))
             elif deps.sleeves is None:
                 def decide_single(tg):
-                    return dec.decide(tg, pos, equity, closes, shortable,
-                                      session_date=session_date, universe=p["universe"],
-                                      cid_prefix=book.cid_prefix,
-                                      min_trade_usd=p["min_trade_usd"],
-                                      time_in_force="day" if late else dec.TIME_IN_FORCE)
+                    # A minimum order above 0 is applied inside the gross cap (floor_cap.py);
+                    # at 0, both specs' value, this is `dec.decide` and nothing else.
+                    return fc.decide_capped(tg, pos, equity, closes, shortable,
+                                            session_date=session_date, universe=p["universe"],
+                                            cid_prefix=book.cid_prefix,
+                                            min_trade_usd=p["min_trade_usd"],
+                                            max_gross_stress=p["max_gross_stress"],
+                                            time_in_force="day" if late else dec.TIME_IN_FORCE)
                 decision = decide_single(targets)
                 # CEF trial 55 (te4): a reduced decision that loses a short flattens.
                 decision = _thin_gate7(

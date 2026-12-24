@@ -27,9 +27,10 @@ TWIN's ledger holds for it (resolved in `combine.slug_plans`), so it sends nothi
 
 WHY `targets[sym]["target"]` AND NOT THE BOOK'S ORDERS (contract §4.1: "copies the Alpaca books'
 share targets"). The core's orders can differ from its targets: gate 7 skips a short Alpaca will
-not lend, a long-to-short flip sends only its closing leg (decide.FLIP_SAME_SESSION), a delta under
-min_trade_usd is not sent, and `bp_shortfall = scale` shrinks openings to Alpaca's buying power.
-The twin trades to the target in each case. Those four are labelled differences, recorded per
+not lend, a long-to-short flip sends only its closing leg (decide.FLIP_SAME_SESSION), and
+`bp_shortfall = scale` shrinks openings to Alpaca's buying power. The twin trades to the target in
+each case. (A name under `min_trade_usd` keeps its holding as its target, so the twin skips it
+too: quantt/session/floor_cap.py.) Those three are labelled differences, recorded per
 symbol from the plan's own `notes` (`notes` below), and the comparison counts a short IBKR lends
 where Alpaca would not in the twin's favour (contract §2 line 6).
 """

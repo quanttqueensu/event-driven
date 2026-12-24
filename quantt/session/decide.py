@@ -282,7 +282,7 @@ def _opens_or_increases_short(cur: int, after: int) -> bool:
 def decide(targets, positions: dict, equity: float, closes: dict, shortable: dict, *,
            session_date: dt.date, universe, cid_prefix: str, min_trade_usd: float,
            flip_same_session: bool = FLIP_SAME_SESSION,
-           time_in_force: str = TIME_IN_FORCE) -> Decision:
+           time_in_force: str = TIME_IN_FORCE, always_close: bool = False) -> Decision:
     """Turn the sleeve's targets into this session's orders. See the module docstring.
 
     targets       the sleeve's PositionTargets, exactly one per universe symbol
@@ -295,6 +295,9 @@ def decide(targets, positions: dict, equity: float, closes: dict, shortable: dic
                   whose order would open or increase a short
     min_trade_usd the spec's rebalance.min_trade_usd; a delta whose estimated
                   notional is strictly below it is not sent (0 sends every whole share)
+    always_close  True sends an order that takes a holding to zero whatever its size
+                  (floor_cap.py says why). False, the default, holds it to the minimum
+                  too: the events book's $25 rule, unchanged
     """
     if isinstance(equity, bool) or not isinstance(equity, (int, float)) \
             or not math.isfinite(equity) or equity <= 0:
@@ -338,7 +341,7 @@ def decide(targets, positions: dict, equity: float, closes: dict, shortable: dic
             sym_notes.append("no trade: target equals holding")
             continue
         price = close_of(sym)
-        if abs(delta) * price < min_trade_usd:
+        if abs(delta) * price < min_trade_usd and not (always_close and tgt == 0):
             sym_notes.append(f"no trade: |delta| {abs(delta)} x {price} below min_trade_usd "
                              f"{min_trade_usd}")
             continue
