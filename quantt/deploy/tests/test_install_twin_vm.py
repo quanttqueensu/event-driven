@@ -127,7 +127,7 @@ def test_the_config_is_paper_with_an_explicit_port_and_no_command_server():
     kv = dict(ln.split("=", 1) for ln in text.splitlines() if "=" in ln and not ln.startswith("#"))
     assert kv["TradingMode"] == "paper" and kv["OverrideTwsApiPort"] == "4002" and kv["CommandServerPort"] == "0"
     assert kv["AcceptIncomingConnectionAction"] == "reject" and kv["ExistingSessionDetectedAction"] == "primary"
-    assert kv["AutoRestartTime"] == "03:00 AM" and kv["BypassOrderPrecautions"] == "yes"
+    assert "AutoRestartTime" not in kv and kv["BypassOrderPrecautions"] == "yes"   # test_ibgw_night.py has the night
     assert set(kv) == set(C.KEYS)
 
 
@@ -136,6 +136,7 @@ def test_the_keys_written_exist_in_ibc_3_24_2_as_the_coordinator_read_them():
             "OverrideTwsApiPort", "ReadOnlyApi", "BypassOrderPrecautions", "TrustedTwsApiClientIPs", "AutoRestartTime",
             "ColdRestartTime", "CommandServerPort", "BindAddress", "ReloginAfterSecondFactorAuthenticationTimeout",
             "SecondFactorAuthenticationExitInterval", "AllowBlindTrading",
+            "ClosedownAt", "AutoLogoffTime",                  # sections 5 and 4, read 2026-12-24 in the pinned zip
             # read in the pinned config.ini's text by this build (not run): sections 2, 3 and 6
             "FIX", "AcceptNonBrokerageAccountWarning", "ReadOnlyLogin", "StoreSettingsOnServer", "MinimizeMainWindow"}
     assert set(C.KEYS) <= read

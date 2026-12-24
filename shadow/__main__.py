@@ -63,7 +63,8 @@ def main(argv=None) -> int:
                 bad = [r["date"] for r in rows if r["status"] == "UNMEASURED"]
                 print(f"mark {b.slug}: {len(rows)} new session(s)" + (f", UNMEASURED on {bad}" if bad else ""))
         late = {b.slug: engine.late_decisions(b, state, sessions) for b in books}
-        page = scoreboard.render(books, state, late=late, today=sessions[-1] if sessions else a.asof)
+        public = [b for b in books if b.public]        # the page that may leave the VM; SCOREBOARD_ALL.md has the rest
+        page = scoreboard.render(public, state, late=late, today=sessions[-1] if sessions else a.asof)
         print(page)
         if a.out:
             a.out.write_text(page)

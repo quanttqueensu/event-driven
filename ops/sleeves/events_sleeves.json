@@ -1,7 +1,12 @@
 {
  "_note": "Read by quantt/sleeves/config.py, where every key is required. PAPER ONLY. Team lead's rulings (question prompts): 2026-11-16 a NEW Alpaca paper account for this book, $1,000,000, gross up to 1.5x equity. 2026-11-18: sleeves are sized by EQUAL RISK PER FAMILY, not $100,000 a book (at $100,000 a book the two units books carried 68% of this account's backtest risk), and a new sleeve starts at a QUARTER of its full size (the ladder in _note_sleeves). The order limits below were re-derived from those rulings on 2026-11-18 and are for the team lead to confirm at install.",
  "book": "events",
- "broker": {"name": "ibkr", "from": "2026-12-02", "capital_usd": 170500.0, "_note": "Team lead 2026-11-30, by question prompt: switch all three paper books to the IBKR twin, the site's numbers to come from IBKR ('Tue 1 Dec'); moved on 2026-12-01 to 'Wed 2 Dec' (Tuesday's core and C4 plans were decided overnight before the switch could land). The twin's first clean side-by-side session was 2026-11-30: 223 of 223 MOC orders placed (E-2026-11-30-65) and its verify PASS, reconciled with IBKR on every symbol (E-2026-12-01-60). REVERT: delete this key (RUNBOOK 8.16). capital_usd: the team lead left the figure to the session ('whatever most optimal is to give it, given our sum on IBKR'). 170,500 USD is the sum of the eight enabled sleeves' own capital_usd in this file (measured 2026-11-30), so each sleeve trades the size it was designed for; at Alpaca the 100,000 USD account's buying power cut the book's opening orders to 0.58 on 2026-11-30 (E-2026-11-30-65). Raising sleeves above their own capital is a sizing ruling, not made here. With max_gross_x_equity 1.8 the gross base is 306,900 USD, inside the IBKR paper account."},
+ "broker": {
+  "name": "ibkr",
+  "from": "2026-12-02",
+  "capital_usd": 170500.0,
+  "_note": "Team lead 2026-11-30, by question prompt: switch all three paper books to the IBKR twin, the site's numbers to come from IBKR ('Tue 1 Dec'); moved on 2026-12-01 to 'Wed 2 Dec' (Tuesday's core and C4 plans were decided overnight before the switch could land). The twin's first clean side-by-side session was 2026-11-30: 223 of 223 MOC orders placed (E-2026-11-30-65) and its verify PASS, reconciled with IBKR on every symbol (E-2026-12-01-60). REVERT: delete this key (RUNBOOK 8.16). capital_usd: the team lead left the figure to the session ('whatever most optimal is to give it, given our sum on IBKR'). 170,500 USD is the sum of the eight enabled sleeves' own capital_usd in this file (measured 2026-11-30), so each sleeve trades the size it was designed for; at Alpaca the 100,000 USD account's buying power cut the book's opening orders to 0.58 on 2026-11-30 (E-2026-11-30-65). Raising sleeves above their own capital is a sizing ruling, not made here. With max_gross_x_equity 1.8 the gross base is 306,900 USD, inside the IBKR paper account."
+ },
  "_note_book": "The Alpaca paper account's name: keys ALPACA_EVENTS_KEY_ID / ALPACA_EVENTS_SECRET_KEY, client order ids events-<YYYYMMDD>-<SYMBOL>-1, and the state directory must be named 'events'.",
  "sleeves": [
   {
@@ -30,9 +35,18 @@
    "full_capital_usd": 132000.0,
    "backtest_vol_annual": 0.042,
    "capital_usd": 33000.0,
-   "enabled": true,
+   "enabled": false,
    "modelled_fill_cost_bp": 15.0,
    "promotion_waived": true
+  },
+  {
+   "slug": "cef_exdate_after_cap",
+   "family": "cef_exdate",
+   "full_capital_usd": 132000.0,
+   "backtest_vol_annual": 0.032,
+   "capital_usd": 33000.0,
+   "enabled": true,
+   "modelled_fill_cost_bp": 15.0
   },
   {
    "slug": "cef_exdate_before_after",
@@ -40,9 +54,18 @@
    "full_capital_usd": 97000.0,
    "backtest_vol_annual": 0.057,
    "capital_usd": 24250.0,
-   "enabled": true,
+   "enabled": false,
    "modelled_fill_cost_bp": 15.0,
    "promotion_waived": true
+  },
+  {
+   "slug": "cef_exdate_before_after_cap",
+   "family": "cef_exdate",
+   "full_capital_usd": 97000.0,
+   "backtest_vol_annual": 0.038,
+   "capital_usd": 24250.0,
+   "enabled": true,
+   "modelled_fill_cost_bp": 15.0
   },
   {
    "slug": "units_exdate_after",
@@ -77,9 +100,9 @@
   {
    "slug": "uit_termination",
    "family": "unit_trust_terminations",
-   "full_capital_usd": 139000.0,
-   "backtest_vol_annual": 0.081,
-   "capital_usd": 34750.0,
+   "full_capital_usd": 73000.0,
+   "backtest_vol_annual": 0.154,
+   "capital_usd": 18250.0,
    "enabled": true,
    "modelled_fill_cost_bp": 15.0,
    "promotion_waived": true
@@ -110,5 +133,6 @@
  },
  "_note_execution": "The paper exception of 2026-09-29 (CLAUDE.md order-path rule 3): market day orders before the close. No other mode is built. DERIVED 2026-11-16, to confirm: the core's window is [8, 2]; its send budget (quantt/session/gate.py: 3 s an order plus 42 s) fits about 106 orders in those six minutes. [20, 2] is 18 minutes and fits 346. Paper fills at the quote, so an earlier send costs the score a little drift to the close and nothing else.",
  "_note_promotion_waived": "Team lead, 2026-11-19, by question prompt: the ten-clean-session promotion rule of 2026-11-18 is WAIVED for these seven sleeves. At the 2026-11-18 close their shadow books had 6, 6, 5, 5, 1, 1 and 1 sessions. Read by quantt/sleeves/promote.py only (it stops printing `enabled: false` as the edit due); the runner does not read it. The ladder stands: every sleeve is still at a quarter of full_capital_usd. A sleeve added later carries no waiver unless the team lead gives one. docs/SYSTEM.md section 5, 2026-11-19; EVIDENCE_LOG E-2026-11-19-04.",
- "_note_uit_termination": "EIGHTH SLEEVE, a fifth family (team lead, 2026-11-19, by question prompt in both sessions: \"Yes, at a quarter size\" and \"Yes, add it\"): the shadow book uit_termination (buy closed-end funds at the close of a unit trust's mandatory termination date, long only, at most 10% a fund; card results/ideas/2026-11-16_uit_cef_flows.md; EVIDENCE_LOG E-2026-11-19-20). Sized like the others, one family's risk unit of about $11,200 a year (pead_small_long 96,000 x 0.117 = 11,232): 11,232 / 0.0807 = about $139,000 full, $34,750 at a quarter. PROVENANCE DIFFERS FROM THE OTHER SEVEN: backtest_vol_annual 0.081 is the book's own daily P&L over the 225 sessions 2025-12-29 to 2026-11-18 (8.07% a year; invested on 151 of them), computed by the other session on 2026-11-19 and not re-derived here, because the idea's long CRSP series was not saved. Re-derive it when that series exists. modelled_fill_cost_bp 15 is the same labelled assumption as the other unmeasured sleeves. The ten-session wait is waived as for the seven. Its sibling uit_termination_big_sale is NOT a sleeve: shadow only. The whole edge is the fill at the termination day's own close, which this runner's late-market send is the first test of. It may hold funds the core book also holds (MHD, MQY): a different account, so no wash trade; it could not share an account with the core."
+ "_note_uit_termination": "EIGHTH SLEEVE, a fifth family (team lead, 2026-11-19, by question prompt in both sessions: \"Yes, at a quarter size\" and \"Yes, add it\"; EVIDENCE_LOG E-2026-11-19-20): buy closed-end funds at the close of a unit trust's mandatory termination date, long only, at most 10% a fund. Sized like the others, one family's risk unit of 11,232 USD a year (pead_small_long 96,000 x 0.117): 11,232 / 0.1539 = about 73,000 full, 18,250 at a quarter. RE-DERIVED 2026-12-23: until then backtest_vol_annual was 0.081, from 225 sessions, which gave 139,000 and 34,750. The basis is in the private research repository. The three figures change together. broker.capital_usd stays at 170,500, so 16,500 of it is not given to a sleeve: moving the base of the record would need its own ruling. The ten-session wait is waived as for the seven. Its sibling uit_termination_big_sale is NOT a sleeve: shadow only. It may hold funds the core book also holds: the IBKR twin nets them into one order a symbol.",
+ "_note_exdate_cap": "THE CAPPED EX-DATE RULE (team lead, 2026-12-02, \"Cap names, keep units\"): the live ex-date sleeves move to at most 10% of the sleeve in one fund, both sides balanced. This release moves the two closed-end-fund sleeves; the two units sleeves follow once units_exdate_after_cap has ten clean shadow sessions. Done by slug: the old two are `enabled`: false, which sets their targets to zero, and the two `_cap` sleeves open in the same session; the twin nets the two, so only the difference trades. A name whose net change is under min_order_usd is held, so a remnant can stay booked under the old slug for some sessions: the exposure is right, the split of P&L between old and new slug is not until it clears. A name recorded in ops/twin/residues.json is not traded: cef_exdate_after keeps its TY until that entry is settled. Dollars are unchanged. The capped books read the panels their uncapped shadow books fetch, so those must stay enabled in the shadow runner. No waiver of the ten-session rule is set or needed. A new slug starts the ladder's count at zero. RELEASE: not on the session after a missed send, when the order list is longest. GOING BACK, once a session has traded on the new slugs, is a NEW RELEASE with the four `enabled` values swapped, never the previous tag: the old file does not list the new slugs, so the plan would refuse (quantt/sleeves/net.py)."
 }

@@ -47,6 +47,16 @@ esac
 JAVA_BIN="${JTS}/ibgateway/${MAJOR}/jre/bin"
 [ -x "${JAVA_BIN}/java" ] || { echo "REFUSED: no executable ${JAVA_BIN}/java (the Gateway's bundled JRE)" >&2; exit 2; }
 
+# EVERY START IS A FULL LOGIN (2026-12-24). A Gateway that restarts itself leaves a file named `autorestart`
+# under the Jts directory, and ibcstart.sh, finding one, resumes that session without a login ("authentication
+# will not be required"): the path that hung three times in December. Removed here, before IBC looks, so its
+# log says "autorestart file not found: full authentication will be required" at every start of the unit.
+# Same search as ibcstart.sh's own; the paths hold the login's directory name, so only a count is printed.
+SAVED="$(find "${JTS}" -type f -name autorestart | wc -l | tr -d ' ')"
+find "${JTS}" -type f -name autorestart -exec rm -f {} + \
+  || echo "WARNING: find or rm failed under ${JTS}: a saved session may remain (read ibcstart.sh's own line below)"
+echo "saved Gateway sessions removed before this start: ${SAVED} (a full login follows)"
+
 DISPLAY_NUM=":47"
 RUNDIR="$(dirname "${INI}")"                   # the unit's RuntimeDirectory: tmpfs, 0700, quantt
 XAUTH="${RUNDIR}/Xauthority"

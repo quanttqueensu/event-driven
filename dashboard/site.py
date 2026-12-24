@@ -38,6 +38,7 @@ HERE = Path(__file__).resolve().parent
 CONTENT = HERE / "content"
 STATIC = HERE / "public" / "static"
 REPO = HERE.parent
+EVENT_SLEEVES = REPO / "ops" / "sleeves" / "events_sleeves.json"      # the event book's own settings, read only
 KEEP_BUILDS = 3
 
 
@@ -269,7 +270,7 @@ def person_card(m: dict) -> str:
 
 # The pod in a line per book and four working rules, for the team page (team lead, 2026-11-24: "a brief
 # overview of the multi strategy pod ... organized better", after the team's photographs). The event
-# book's line starts with its strategy count, read from its record (event_strategies).
+# book's line starts with its strategy count, read from its settings (event_strategies).
 POD_BOOKS = {
     "cef": "Leveraged credit closed-end funds. Long the widest discounts, short the richest, dollar-neutral.",
     "c4": "Equity, preferred and multi-asset closed-end funds, on discount and relative-value signals.",
@@ -278,11 +279,15 @@ POD_BOOKS = {
 def event_strategies(snap: dict):
     """How many strategies the event book runs, from its sleeve reading; None when that could not be read.
     WHY (release-check review of b76a7f4): "Eight strategies" was written into the text twice, and would
-    have gone on saying eight after a sleeve was added or dropped."""
+    have gone on saying eight after a sleeve was added or dropped.
+
+    Counted from the book's settings, not its ledger (2026-12-24): the ledger keeps a stopped sleeve's rows
+    for good, so counting slugs would go on naming strategies that have gone back to simulation, and would
+    count a sleeve and the capped one that replaced it twice."""
     ev = next((b for b in snap["books"] if b["name"] == "events"), None)
     if ev is None or "value" not in ev["sleeves"]:
         return None
-    return len({r["slug"] for r in ev["sleeves"]["value"]["rows"] if r["slug"] != "_book"})
+    return sum(1 for s in json.loads(EVENT_SLEEVES.read_text())["sleeves"] if s["enabled"])
 
 
 def pod_line(snap: dict, b: dict) -> str:

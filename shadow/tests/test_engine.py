@@ -88,6 +88,18 @@ def test_a_stale_required_panel_does_not_decide(tmp_path):
     assert len(list(csv.DictReader(open(st / "t1" / "unmeasured.csv")))) == 1
 
 
+def test_a_signal_that_raises_unmeasured_is_recorded_not_raised(tmp_path):
+    """Fails on the engine before 2026-11-24, where the signal's Unmeasured left decide() as an exception."""
+    days = _days(8)
+    st = _state(tmp_path, _px(days))
+    b = _book(tmp_path, days, signal="shadow.tests._signals:short_window")
+    res = engine.decide(b, st, days[5], now=_evening(days[5]))
+    assert res["status"] == "UNMEASURED" and "window is short" in res["reason"]
+    assert not (st / "t1" / "decisions" / f"{days[5]}.json").exists()
+    rows = list(csv.DictReader(open(st / "t1" / "unmeasured.csv")))
+    assert len(rows) == 1 and rows[0]["asof"] == str(days[5])
+
+
 def test_a_nan_weight_raises(tmp_path):
     days = _days(6)
     st = _state(tmp_path, _px(days))

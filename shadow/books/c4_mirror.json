@@ -1,0 +1,19 @@
+{
+ "slug": "c4_mirror",
+ "card": "private: simonjarviss/quantt-research, desk/ (team lead, 2026-11-24: new research is private)",
+ "signal": "shadow.signals.c4_hedge:mirror",
+ "panels": {
+  "plans": {"path": "c4_plans_v1.parquet", "date_col": "asof", "required_asof": true},
+  "px": {"path": "c4_px_v1.parquet", "date_col": "date", "required_asof": true}
+ },
+ "refresh": [
+  ["python3", "-B", "-m", "shadow.fetch.c4_plans", "--feed-dir", "/srv/quantt-shadow-feed/c4"],
+  ["python3", "-B", "-m", "shadow.fetch.c4_px"]
+ ],
+ "fill": "next_close",
+ "notional_usd": 1000000,
+ "started": "2026-11-30",
+ "enabled": true,
+ "public": false,
+ "decides": "morning"
+}

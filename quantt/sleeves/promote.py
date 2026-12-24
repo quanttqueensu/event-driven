@@ -45,6 +45,29 @@ their count.
   T >= 60     FULL if live P&L is above -1 sigma x sqrt(T), a half between -1 and -2,
               STOPPED below -2.
 
+WHERE THE ROWS COME FROM ONCE THE BOOK TRADES AT IBKR (found 2026-12-23). From `broker.from` in
+the book file the events runner's verify stands down and writes no score, so sleeve_scores.csv
+stopped at 2026-12-01 and this report counted the same few sessions for ever: no sleeve could
+be promoted, halved or stopped. From that session on the rows are the TWIN's (`twin_rows`,
+`--twin-state`), and ONLY the twin's: the record restarts at IBKR from zero (team lead,
+2026-12-02) and Alpaca's sessions are never added, to the P&L or to T. Without `--twin-state`
+such a book is UNMEASURED, never counted from the file that stopped. (The 2026-12-02 ruling
+restarts the P&L of record; that T restarts with it is this module's reading, not a ruling.)
+The sessions there should be are the shadow books' own, all of them together: a session they
+have and the twin's records lack is UNMEASURED, and so is a zero that is not the session just
+before the switch. For each session:
+  pnl          the twin's `slug_pnl` (cash + shares x official close) less its value at the last
+               session before `broker.from`;
+  day_change   its change on the session; empty if either end could not be marked;
+  n_names      the names the sleeve holds in the twin's ledger after that session. A session
+               with no send keeps the ledger it found, so what is held still counts and moves;
+  capital_usd  the sleeve's row in the events runner's plan.json for the last session that was
+               SENT: a plan that never went sized nothing. Empty if that plan is not readable.
+PRICE ONLY: neither ledger books a distribution, received or paid. A sleeve that trades around
+ex-dates is therefore scored short of (or beyond) what it made; every report says so.
+A LIMIT, older than this reading: a fill's booking also carries the shares the sleeves crossed
+among themselves in that name, so the dollars traded, and the allowance, run a little high.
+
 FILLS TRACK (team lead, 2026-11-18: "Paper within 2x modelled gap"). `track_verdict`:
     shortfall_usd = shadow P&L - paper P&L, summed over the COMMON SESSIONS
     allowance_usd = 2 x modelled_fill_cost_bp / 10,000 x dollars the sleeve traded on them
@@ -130,6 +153,9 @@ SHADOW_STATUSES = ("SCORED", "FLAT", "UNMEASURED")   # every status shadow.engin
 SCORES_COLUMNS = ("date", "slug", "shares_value", "cash", "pnl", "day_change", "n_names",
                   "equity_change", "residual", "capital_usd")   # quantt.sleeves.run.SCORES_COLUMNS, pinned by a test
 BOOK_ROW = "_book"                         # run.py's row for the whole account; not a sleeve
+TWIN_PREFIX = "events/"                    # quantt.twin.books.EVENTS_PREFIX, pinned by a test
+PRICE_ONLY = ("live P&L is price only: distributions received on longs and paid on shorts are in neither ledger, "
+              "so no STOPPED or FULL verdict should be acted on before they are added by hand")
 CLEAN_SESSIONS_TO_PROMOTE = 10             # team lead, 2026-11-18
 HALF_FROM, FULL_FROM = 20, 60              # position sessions; team lead, 2026-11-18
 STAGES = {"QUARTER": 0.25, "HALF": 0.5, "FULL": 1.0}
@@ -140,7 +166,7 @@ RULING = "docs/SYSTEM.md section 5, team lead 2026-11-18"
 PERIODS = 252                              # sessions a year, as shadow/scoreboard.py
 NO_COST_KEY = ("fills track: the optional key modelled_fill_cost_bp is absent for this sleeve in the book file "
                "(the fill cost the model assumes, in bp per dollar traded; the team lead sets it)")
-NO_CAPITAL = ("sleeve_scores.csv has an empty capital_usd for this sleeve on {dates} (a plan written before the "
+NO_CAPITAL = ("sleeve_scores.csv (or, at IBKR, the plan.json last sent) has an empty capital_usd for this sleeve on {dates} (a plan written before the "
               "column existed, or a session on which the plan did not list the sleeve)")
 NO_CAPITAL_TRACK = "fills track: " + NO_CAPITAL + "; the shadow P&L cannot be put in the sleeve's dollars without it"
 NO_CAPITAL_SIGMA = "sigma x sqrt(T): " + NO_CAPITAL + "; backtest_vol_annual cannot be scaled to dollars without it"
@@ -285,6 +311,119 @@ def sleeve_rows(events_state: Path) -> dict:
     return out
 
 
+def ibkr_from(book_path: Path):
+    """The first session the book trades at IBKR, or None (the key is absent: Alpaca). Read here
+    and not through quantt/session/switch.py because this report imports nothing but the
+    standard library (its AST test); the two readings are pinned to each other by a test."""
+    b = json.loads(Path(book_path).read_text()).get("broker")
+    if b is None:
+        return None
+    if not isinstance(b, dict) or b.get("name") != "ibkr" or not isinstance(b.get("from"), str):
+        raise PromoteError(f"{book_path}: broker is not {{\"name\": \"ibkr\", \"from\": \"YYYY-MM-DD\", ...}}")
+    try:
+        return dt.date.fromisoformat(b["from"])
+    except ValueError:
+        raise PromoteError(f"{book_path}: broker.from {b['from']!r} is not a date") from None
+
+
+def _read(path: Path) -> dict:
+    try:
+        doc = json.loads(path.read_text())
+    except (OSError, ValueError) as e:
+        raise Unreadable(f"{path}: {type(e).__name__}") from None
+    if not isinstance(doc, dict):
+        raise Unreadable(f"{path}: not one JSON object")
+    return doc
+
+
+def _session_dirs(state: Path) -> list:
+    """The YYYY-MM-DD directories of a runner's state, in order."""
+    if not state.is_dir():
+        raise Unreadable(f"{state} is not a directory")
+    out = []
+    for p in state.iterdir():
+        try:
+            if p.is_dir() and dt.date.fromisoformat(p.name).isoformat() == p.name:
+                out.append(p.name)
+        except ValueError:
+            continue                       # runs/, probe/: not a session
+    return sorted(out)
+
+
+def _plan_capital(path: Path) -> dict:
+    """{slug: capital_usd} of an events plan.json, or {} if it cannot be read: the row's cell is
+    then empty, and a verdict that needs it is UNMEASURED naming the date (NO_CAPITAL)."""
+    try:
+        return {s["slug"]: s["capital_usd"] for s in _read(path).get("sleeves") or [] if s.get("capital_usd") is not None}
+    except (Unreadable, KeyError, TypeError):
+        return {}
+
+
+def twin_rows(twin_state: Path, events_state: Path, first: dt.date, sessions: list) -> dict:
+    """{slug: [row, ...]} in sleeve_rows()'s shape, from the twin's records, for the sessions from
+    `first` on (module docstring, WHERE THE ROWS COME FROM). `sessions` is every session date the
+    shadow books scored, the calendar the record is checked against. Raises Unreadable naming the
+    first file that cannot say; the newest session alone may lack its verify.json (not yet run)."""
+    start = first.isoformat()
+    days = _session_dirs(twin_state)
+    due = sorted({d for d in days + _session_dirs(events_state) if d >= start})
+    if due and not (twin_state / due[-1] / "verify.json").is_file():
+        due.pop()
+    if not due:
+        raise Unreadable(f"{twin_state}: no verified session from {start} on")
+    gone = [d for d in sessions if start <= d <= due[-1] and d not in due]
+    if gone:
+        raise Unreadable(f"{twin_state}: no record of the session(s) {_dates(gone)}, which the shadow books scored")
+    eve = max((d for d in sessions if d < start), default=None)
+    if eve is None:
+        raise Unreadable(f"no shadow book scored a session before {start}, so the zero the P&L counts from cannot be checked")
+    ver = {d: _read(twin_state / d / "verify.json") for d in due}
+    zero_at = twin_state / eve / "verify.json"          # the session just before the switch, and no other
+    base = _read(zero_at).get("slug_pnl")
+    if not isinstance(base, dict):
+        raise Unreadable(f"{zero_at}: no slug_pnl, so there is no zero to count from")
+    books = {}                             # {last session booked: ledger}
+    for path in [twin_state / d / "ledger_before.json" for d in days] + [twin_state / "ledger.json"]:
+        if path.is_file():
+            led = _read(path)
+            if led.get("session") is None and isinstance(led.get("sleeves"), dict) \
+                    and not any(k.startswith(TWIN_PREFIX) for k in led["sleeves"]):
+                continue                   # the twin's ledger before its first booking: `legacy` alone
+            if not isinstance(led.get("session"), str) or not isinstance(led.get("sleeves"), dict):
+                raise Unreadable(f"{path}: no session or sleeves")
+            books[led["session"]] = led["sleeves"]
+    out: dict = {}
+    last: dict = {}
+    cap = _plan_capital(events_state / eve / "plan.json")
+    for d in due:
+        v = ver[d]
+        pnl = v.get("slug_pnl")
+        if not isinstance(pnl, dict):
+            raise Unreadable(f"{twin_state / d / 'verify.json'}: no slug_pnl (the session is not booked)")
+        held_at = max((k for k in books if k <= d), default=None)
+        if held_at is None or (v.get("ledger_applied") is True and held_at != d):
+            raise Unreadable(f"{twin_state}: no ledger as booked to {d}")
+        if v.get("ledger_applied") is True:
+            cap = _plan_capital(events_state / d / "plan.json")
+        led = books[held_at]
+        for key in sorted(k for k in set(pnl) | set(led) if k.startswith(TWIN_PREFIX)):
+            if key not in pnl or key not in led:
+                raise Unreadable(f"{twin_state / d}: {key} is in only one of slug_pnl and the ledger")
+            slug, zero = key[len(TWIN_PREFIX):], base.get(key, 0.0)
+            if zero is None:
+                raise Unreadable(f"{zero_at}: {key} was not marked, so there is no "
+                                 "zero to count from")
+            now = None if pnl[key] is None else float(pnl[key]) - float(zero)
+            was = last.get(slug, 0.0)
+            n = sum(1 for q in led[key]["shares"].values() if q)
+            out.setdefault(slug, []).append({
+                "date": d, "slug": slug, "pnl": "" if now is None else f"{now:.4f}",
+                "day_change": "" if now is None or was is None else f"{now - was:.4f}",
+                "n_names": str(n), "_n": n, "capital_usd": f"{float(cap[slug]):.4f}" if slug in cap else ""})
+            last[slug] = now
+    return out
+
+
 def stage_of(sleeve) -> str:
     """The ladder stage `capital_usd` is, or a refusal naming the sleeve."""
     for name, frac in STAGES.items():
@@ -312,18 +451,23 @@ def sigma_verdict(live_pnl_usd: float, backtest_vol_annual: float, capitals: lis
     return ("FULL" if live_pnl_usd > -band else "STOPPED" if live_pnl_usd < -2.0 * band else "HALF"), band
 
 
-def traded_usd(events_state: Path, slug: str, sessions: list) -> dict:
+def traded_usd(events_state: Path, slug: str, sessions: list, twin: bool = False) -> dict:
     """{usd, fills_usd, crosses_usd} the sleeve traded on `sessions`, from each session's
-    verify.json bookings. Raises Unreadable naming the first file that cannot say."""
+    verify.json bookings. Raises Unreadable naming the first file that cannot say. With `twin`
+    the state directory is the twin's: its slugs carry TWIN_PREFIX, and a session it never sent
+    on (`started` false) traded nothing."""
+    name = TWIN_PREFIX + slug if twin else slug
     tot = {"fill": 0.0, "cross": 0.0}
     for d in sessions:
         path = events_state / d / "verify.json"
         try:
             rec = json.loads(path.read_text())
+            if twin and rec.get("started") is False:
+                continue
             if rec.get("ledger_applied") is not True:
                 raise Unreadable(f"{path}: the ledger was not booked for that session (ledger_applied is not true)")
             for b in rec["bookings"]:
-                if b["slug"] == slug:
+                if b["slug"] == name:
                     tot[b["kind"]] += abs(int(b["shares"])) * float(b["price"])
         except (OSError, ValueError, KeyError, TypeError) as e:
             raise Unreadable(f"{path}: bookings cannot be read ({type(e).__name__})") from None
@@ -331,7 +475,7 @@ def traded_usd(events_state: Path, slug: str, sessions: list) -> dict:
             "crosses_usd": round(tot["cross"], 2)}
 
 
-def tracking(rows: list, shadow: dict, sleeve, shadow_state: Path, events_state: Path) -> dict:
+def tracking(rows: list, shadow: dict, sleeve, shadow_state: Path, events_state: Path, twin_state=None) -> dict:
     """Paper P&L beside the shadow book's on the common sessions (module docstring, FILLS
     TRACK), the dollars traded and the allowance. The shadow book's P&L is on its own
     notional; the rescaled line multiplies it by capital_usd / notional and so ASSUMES
@@ -356,7 +500,7 @@ def tracking(rows: list, shadow: dict, sleeve, shadow_state: Path, events_state:
     out = {"measured": True, "sessions_compared": len(used), "sessions_skipped": skipped,
            "paper_pnl_usd": round(paper, 2), "shadow_pnl_usd_at_shadow_notional": round(shadow_usd, 2)}
     try:
-        out["traded"] = traded_usd(events_state, slug, used)
+        out["traded"] = traded_usd(twin_state or events_state, slug, used, twin=twin_state is not None)
     except Unreadable as e:
         out["traded"] = None
         out["traded_why"] = str(e)
@@ -390,7 +534,7 @@ def tracking(rows: list, shadow: dict, sleeve, shadow_state: Path, events_state:
     return out
 
 
-def sleeve_report(sleeve, rows_by_slug, shadow: dict, shadow_state: Path, events_state: Path) -> dict:
+def sleeve_report(sleeve, rows_by_slug, shadow: dict, shadow_state: Path, events_state: Path, twin_state=None) -> dict:
     """One sleeve's verdict. `rows_by_slug` is sleeve_rows()'s dict, or an Unreadable."""
     stage = stage_of(sleeve)
     out = {"slug": sleeve.slug, "family": sleeve.family, "enabled": sleeve.enabled,
@@ -421,7 +565,7 @@ def sleeve_report(sleeve, rows_by_slug, shadow: dict, shadow_state: Path, events
         if stage != "QUARTER":
             out["edits"].append(f"\"capital_usd\": {out['capital_due']!r} for {sleeve.slug} (now {sleeve.capital_usd!r})")
     elif T < FULL_FROM:
-        t = tracking(rows, shadow, sleeve, shadow_state, events_state)
+        t = tracking(rows, shadow, sleeve, shadow_state, events_state, twin_state)
         out.update(stage_due=f"HALF if fills track the shadow book ({sleeve.full_capital_usd * STAGES['HALF']:,.2f})",
                    capital_due=None, tracking=t)
         if sleeve.modelled_fill_cost_bp is None:
@@ -441,7 +585,7 @@ def sleeve_report(sleeve, rows_by_slug, shadow: dict, shadow_state: Path, events
                 out["edits"].append(f"\"capital_usd\": {out['capital_due']!r} for {sleeve.slug} (now {sleeve.capital_usd!r})")
     else:
         out.update(stage_due="FULL, HALF or STOPPED by live P&L against -1 and -2 sigma x sqrt(T)", capital_due=None,
-                   tracking=tracking(rows, shadow, sleeve, shadow_state, events_state),
+                   tracking=tracking(rows, shadow, sleeve, shadow_state, events_state, twin_state),
                    sigma_daily_frac=sleeve.backtest_vol_annual / PERIODS ** 0.5)
         caps = [_capital(r) for r in held]
         blank = [r["date"] for r, c in zip(held, caps) if c is None]
@@ -456,7 +600,8 @@ def sleeve_report(sleeve, rows_by_slug, shadow: dict, shadow_state: Path, events
                 out.update(stage_due="STOPPED (live P&L below -2 sigma x sqrt(T))", capital_due=None)
                 if sleeve.enabled:
                     out["edits"].append(f"\"enabled\": false for {sleeve.slug} (live P&L {out['live_pnl_usd']:,.2f} is "
-                                        f"below -2 x {band:,.2f}; disabling flattens the sleeve)")
+                                        f"below -2 x {band:,.2f}; disabling flattens the sleeve). PRICE ONLY: add its "
+                                        "distributions first, and act only if it is still below")
             else:
                 out.update(stage_due=f"{due} (live P&L against sigma x sqrt(T) = {band:,.2f})",
                            capital_due=sleeve.full_capital_usd * STAGES[due])
@@ -475,13 +620,16 @@ def sleeve_report(sleeve, rows_by_slug, shadow: dict, shadow_state: Path, events
         elif not shadow["eligible"]:
             out["edits"].append(f"\"enabled\": false for {sleeve.slug} (its shadow book has {shadow['clean_streak']} "
                                 f"of {CLEAN_SESSIONS_TO_PROMOTE} clean sessions and the sleeve has never held a position)")
+    if not sleeve.enabled:
+        # A sleeve that is switched off keeps a row while a remnant is held; it is on no rung.
+        out.update(stage_due="NONE: disabled in the book file", capital_due=None, edits=[], missing=[])
     out["verdict"] = UNMEASURED if out["missing"] else CHANGE if out["edits"] else AGREE
     return out
 
 
 # ------------------------------------------------------------------ the report
 
-def build(book_path: Path, shadow_state: Path, events_state: Path) -> dict:
+def build(book_path: Path, shadow_state: Path, events_state: Path, twin_state: Path | None = None) -> dict:
     try:
         cfg = config.load(book_path)
     except (OSError, ValueError) as e:        # ConfigError and a json error are ValueErrors
@@ -494,23 +642,32 @@ def build(book_path: Path, shadow_state: Path, events_state: Path) -> dict:
             off.append(str(e))
     if off:
         raise PromoteError("\n".join(off))
-    notes = []
+    first = ibkr_from(book_path)
+    if first is None and twin_state is not None:
+        raise PromoteError(f"--twin-state is given, but {book_path} has no broker key: the book trades at Alpaca")
+    notes = [PRICE_ONLY]
     try:
         slugs = shadow_slugs(shadow_state)
     except Unreadable as e:
-        slugs, notes = [], [f"UNMEASURED: {e}"]
+        slugs = []
+        notes.append(f"UNMEASURED: {e}")
     shadow = {slug: shadow_book(shadow_state, slug) for slug in sorted(set(slugs) | set(cfg.slugs))}
     try:
-        rows = sleeve_rows(events_state)
+        if first is not None and twin_state is None:
+            raise Unreadable(f"the book trades at IBKR from {first}, and sleeve_scores.csv stops there: give "
+                             "--twin-state, the twin's state directory")
+        scored = sorted({r["date"].isoformat() for b in shadow.values() if b["measured"] for r in b["_rows"]})
+        rows = sleeve_rows(events_state) if first is None else twin_rows(twin_state, events_state, first, scored)
     except Unreadable as e:
         rows = e
         notes.append(f"UNMEASURED, every sleeve: {e}")
-    sleeves = [sleeve_report(s, rows, shadow[s.slug], shadow_state, events_state) for s in cfg.sleeves]
+    sleeves = [sleeve_report(s, rows, shadow[s.slug], shadow_state, events_state, twin_state) for s in cfg.sleeves]
     books = [{**{k: v for k, v in b.items() if k != "_rows"}, "is_sleeve": b["slug"] in cfg.slugs}
              for b in shadow.values()]
     code = (EXIT_UNMEASURED if any(s["verdict"] == UNMEASURED for s in sleeves)
             else EXIT_CHANGE if any(s["verdict"] == CHANGE for s in sleeves) else EXIT_AGREE)
     return {"book_file": str(book_path), "shadow_state": str(shadow_state), "events_state": str(events_state),
+            "twin_state": None if twin_state is None else str(twin_state),
             "book": cfg.book, "notes": notes, "shadow_books": books, "sleeves": sleeves, "exit_code": code}
 
 
@@ -589,11 +746,12 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python3 -m quantt.sleeves.promote", description=__doc__.split("\n\n")[0])
     ap.add_argument("--shadow-state", required=True, type=Path, help="the shadow runner's state directory")
     ap.add_argument("--events-state", required=True, type=Path, help="the events runner's state directory")
+    ap.add_argument("--twin-state", type=Path, help="the IBKR twin's state directory; needed once the book file has `broker`")
     ap.add_argument("--book-file", type=Path, default=BOOK_PATH, help="default: this clone's ops/sleeves/events_sleeves.json")
     ap.add_argument("--json", action="store_true", help="print the report as json")
     a = ap.parse_args(argv)
     try:
-        rep = build(a.book_file, a.shadow_state, a.events_state)
+        rep = build(a.book_file, a.shadow_state, a.events_state, a.twin_state)
     except PromoteError as e:
         print(f"REFUSED: {e}", file=sys.stderr)
         return EXIT_REFUSED

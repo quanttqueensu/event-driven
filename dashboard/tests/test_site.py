@@ -300,7 +300,7 @@ def test_the_team_page_shows_the_people_then_the_pod_and_its_books(snap, tmp_pat
         assert title in pod, title
 
 
-def test_the_event_books_strategy_count_comes_from_its_record(snap, tmp_path, content):
+def test_the_event_books_strategy_count_is_never_written_into_the_text(snap, tmp_path, content):
     """Release-check review of b76a7f4: "Eight strategies" was written into the text."""
     n = SITE.event_strategies(snap)
     home = (build(snap, tmp_path / "site", content) / "index.html").read_text()
@@ -309,6 +309,18 @@ def test_the_event_books_strategy_count_comes_from_its_record(snap, tmp_path, co
     ev["sleeves"] = {"UNMEASURED": "sleeve_scores.csv: unreadable"}
     home = (build(snap, tmp_path / "site2", content) / "index.html").read_text()
     assert "Strategies around scheduled corporate events" in home
+
+
+def test_only_the_strategies_that_are_switched_on_are_counted(snap, tmp_path, monkeypatch):
+    """2026-12-24: the ledger keeps a stopped sleeve's rows, so counting them said ten while eight ran, and
+    would have said eight after four went back to simulation."""
+    settings = json.loads(SITE.EVENT_SLEEVES.read_text())
+    on = [s for s in settings["sleeves"] if s["enabled"]]
+    assert SITE.event_strategies(snap) == len(on)
+    on[0]["enabled"] = False
+    monkeypatch.setattr(SITE, "EVENT_SLEEVES", tmp_path / "sleeves.json")
+    SITE.EVENT_SLEEVES.write_text(json.dumps(settings))
+    assert SITE.event_strategies(snap) == len(on) - 1
 
 
 def test_the_research_page_is_under_construction(snap, tmp_path, content):

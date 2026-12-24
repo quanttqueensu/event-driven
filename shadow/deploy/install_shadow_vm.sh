@@ -50,7 +50,12 @@ VENV="${HOME_DIR}/venv"
 UV_VENV="${HOME_DIR}/.uv"
 UV="${UV_VENV}/bin/uv"
 STATE="${HOME_DIR}/shadow_state"
-LOGS="${HOME_DIR}/logs"
+# THE LOGS ARE ROOT'S (team lead 2026-11-26, "Yes, in Sunday's release"). systemd opens a unit's
+# `append:` log as root, following a symlink, and ${HOME_DIR} is the shadow user's: a link planted
+# at its old logs/ would have root append to any file. The logs live in a directory root owns, as
+# the Alpaca books' (/var/log/quantt/<book>) and the IBKR twin's do. The old ${HOME_DIR}/logs is
+# left as it is (the logs before this release).
+LOGS="/var/log/quantt-shadow"
 RUN_DIR="/run/quantt-shadow"
 ENV_FILE="${RUN_DIR}/alpaca.env"
 UV_VERSION="0.12.15"     # = quantt/deploy/vm/bootstrap.sh
@@ -97,9 +102,38 @@ step_user() {
   fi
   id -u "${SVC_USER}" >/dev/null 2>&1 \
     || useradd --create-home --home-dir "${HOME_DIR}" --shell /usr/sbin/nologin "${SVC_USER}"
-  chmod 750 "${HOME_DIR}"
-  as_shadow mkdir -p "${STATE}/panels" "${LOGS}"
-  chmod 700 "${STATE}"
+  chmod 750 "${HOME_DIR}"                # /home is root's: the shadow user cannot swap this path
+  as_shadow mkdir -p "${STATE}/panels"
+  # ${STATE} sits in the shadow user's own home, so a symlink could be planted in its place; root
+  # sets its mode through a descriptor that refuses a link (a plain chmod follows one).
+  python3 -I -B -c 'import os,sys,stat
+fd=os.open(sys.argv[1], os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+try:
+    assert stat.S_ISDIR(os.fstat(fd).st_mode); os.fchmod(fd, 0o700)
+finally:
+    os.close(fd)' "${STATE}" || die "${STATE} is not a real directory (a symlink in its place is refused, never followed)"
+}
+
+is_log_dir() {
+  # $1 is a real directory (find never follows the name it is given) owned root:${SVC_USER}, mode 0750.
+  [[ -n "$(find "$1" -maxdepth 0 -type d -user root -group "${SVC_USER}" -perm 750 -print 2>/dev/null)" ]]
+}
+
+step_logs() {
+  step "log directory ${LOGS} (root:${SVC_USER} 0750; the units' logs are root's)"
+  local parent
+  parent="$(dirname "${LOGS}")"
+  [[ -d "${parent}" && ! -L "${parent}" ]] || die "${parent} is not a real directory"
+  [[ -z "$(find "${parent}" -maxdepth 0 \( -perm -0002 -o \( -perm -0020 -group "${SVC_USER}" \) \) -print)" ]] \
+    || die "${parent} is writable by others or by ${SVC_USER}'s group, so ${LOGS} could be planted"
+  if [[ -L "${LOGS}" ]]; then
+    die "${LOGS} is a symlink: systemd opens the logs as root, so it is never followed; remove it and re-run"
+  elif [[ -e "${LOGS}" ]]; then
+    is_log_dir "${LOGS}" || die "${LOGS} exists and is not root:${SVC_USER} 0750; the installer never re-owns it: fix or remove it by hand"
+  else
+    install -d -o root -g "${SVC_USER}" -m 750 "${LOGS}"
+    is_log_dir "${LOGS}" || die "${LOGS} is wrong after it was made"
+  fi
 }
 
 step_python() {
@@ -223,6 +257,7 @@ main() {
   parse "$@"
   step_checks
   step_user
+  step_logs
   cd "${HOME_DIR}"
   step_python
   step_clone

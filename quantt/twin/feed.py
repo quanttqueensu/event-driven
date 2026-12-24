@@ -60,7 +60,7 @@ NEVER INSIDE THE TWIN'S WINDOWS. The feed refuses to start, and stops asking, be
   the twin's send   close - 35 min to the freeze, close - 10 min: 15:25-15:50 and 12:25-12:50
   the twin's verify slots 07:00, 17:45, 18:30, 20:30, 23:00 (-5 / +10 min each; config.VERIFY_SLOTS_ET);
   the twin's probes 09:00, 12:00, 15:15 (-3 / +5 min)
-  the Gateway's daily restart 03:00 (-10 / +20 min)
+  the Gateway's nightly closedown 03:03 and its start at 03:08 (-10 / +20 min)
 It stops at the next window's start less (request timeout + spacing + 60 s), or after
 `max_run_minutes`, whichever is first; the symbols not reached are UNMEASURED, named.
 
@@ -112,7 +112,7 @@ AFTER_CLOSE_SPAN = dt.timedelta(minutes=60)  # the after-close slot: close + 20 
 STANDARD_CLOSES = (dt.time(13, 0), dt.time(16, 0))
 VERIFY_PAD = (dt.timedelta(minutes=5), dt.timedelta(minutes=10))
 PROBE_PAD = (dt.timedelta(minutes=3), dt.timedelta(minutes=5))
-GATEWAY_RESTART_ET = dt.time(3, 0)           # ibc_config AutoRestartTime (pinned by a test)
+GATEWAY_RESTART_ET = dt.time(3, 3)           # ibc_config CLOSEDOWN (pinned by a test)
 RESTART_PAD = (dt.timedelta(minutes=10), dt.timedelta(minutes=20))
 MIN_RUN = dt.timedelta(minutes=2)
 # THE HARD STOP (final review 1, 2026-11-25). The loop stops itself at `deadline()`, and every request is

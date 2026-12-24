@@ -35,7 +35,8 @@ the signal author's to lag: the data card says how (docs/MISSION.md section 5).
 NOTHING STANDS IN FOR MISSING DATA
 ----------------------------------
   * A required panel with no row dated as-of: the book does not decide. The reason goes
-    to `unmeasured.csv`, and the morning run may try again.
+    to `unmeasured.csv`, and the morning run may try again. A signal that raises
+    `Unmeasured` itself is recorded the same way.
   * A held name with no close on P or S: that session is UNMEASURED, naming the names.
     No other price is used, and the book still advances.
   * A one-session price move beyond SPLIT_GUARD on a held name, with no `split` column
@@ -176,11 +177,12 @@ def decide(book: Book, state: Path, asof: dt.date, *, now: dt.datetime | None = 
         raise ShadowError("now must be timezone-aware")
     try:
         frames, hashes = load_panels(book, state, asof)
+        # A signal that finds its own inputs short (a beta window) raises Unmeasured: recorded alike.
+        weights = _clean_weights(book, book.signal_fn()(asof, frames))
     except Unmeasured as e:
         _append(d / "unmeasured.csv", ("asof", "seen_at", "reason"),
                 {"asof": asof.isoformat(), "seen_at": now.isoformat(), "reason": str(e)})
         return {"status": "UNMEASURED", "reason": str(e)}
-    weights = _clean_weights(book, book.signal_fn()(asof, frames))
     rec = {"slug": book.slug, "asof": asof.isoformat(), "written_at": now.astimezone(dt.timezone.utc).isoformat(),
            "fill": book.fill, "notional_usd": book.notional_usd, "weights": weights,
            "panel_sha256": hashes, "commit": _commit(), "label": LABEL}
