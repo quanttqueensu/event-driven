@@ -701,7 +701,9 @@ books run byte-identically, and the twin only imports their checks and the ledge
   `events/<sleeve>`, and `legacy`, the account's positions at the epoch (`epoch`, once),
   flattened by the first session in the same order list as the books' openings.
 - **The order.** combined target − IBKR position, one MOC order a symbol (`orderType=MOC`,
-  `tif=DAY`, SMART, USD), `orderRef = twin-<YYYYMMDD>-<SYM>-<leg>`, in `transmit_sequence` order.
+  `tif=DAY`, SMART, USD), `orderRef = twin-<YYYYMMDD>-<SYM>-<leg>`, in
+  `combine.send_sequence` order: one small order as a probe, then largest first with the sides balanced,
+  so a stop at the clock leaves the small orders (the books' own runner keeps `transmit_sequence`).
   The time is IBKR's 15:50 cut-off for every venue (contract §4.3).
   **Rule 3's `late_market` exception does not apply here: the twin sends MOC.**
 - **A change to the contract's "one MOC order a symbol" (independent review, 2026-11-25, finding
@@ -742,8 +744,8 @@ books run byte-identically, and the twin only imports their checks and the ledge
   before the gates, the dry check included; an unresolved one is a named refusal. Alpaca's close
   for the session must equal `config.expected_close` (13:00 the day after Thanksgiving, on 24
   December and on 3 July), or the send refuses.
-- **When** (`quantt/twin/config.py`, from the calendar close): slots close − 30 and − 20 min
-  (15:30, 15:40; 12:30, 12:40 on a 13:00 close, which 2026-11-27 is), refused from close − 15,
+- **When** (`quantt/twin/config.py`, from the calendar close): slots close − 30, − 26 and − 20 min
+  (15:30, 15:34, 15:40; 12:30, 12:34, 12:40 on a 13:00 close, which 2026-11-27 is), refused from close − 15,
   the batch stopped at close − 12; verify at 17:45, the same day (IBKR keeps only today's
   executions).
 - **The gates at the send**: DRY_RUN exactly "0" (rule 4); not staging (`QUANTT_TWIN_STAGING`
@@ -821,8 +823,10 @@ books run byte-identically, and the twin only imports their checks and the ledge
   exceeds one order's longest placement, `ibkr.ACK_BUDGET_S` (61 s). The
   units have `TimeoutStartSec` (a oneshot ignores `RuntimeMaxSec`): send 1080 s
   (`config.SEND_RUN_LIMIT_S`), so from the first slot the kill lands at 12:48 / 15:48, the backstop;
-  verify and probe 600 s. A killed or stopped send never leads to a second set: while it runs, the
-  backup's timer starts nothing (systemd merges it), and a backup that starts refuses on STARTED or
+  verify and probe 600 s. A killed or stopped send never leads to a second set: systemd never runs
+  the send twice at once, and a backup's timer that elapses during a run fires when it ends (on a
+  healthy day the 15:34 firing runs just after the 15:30 batch and idles on DONE, exit 5; corrected
+  2026-12-08: this said systemd merges it and starts nothing), and a backup that starts refuses on STARTED or
   the order log (`config.py` THE SEND'S PLACEMENT DEADLINE). The feed arms
   SIGALRM at its own stop time plus the request timeout plus 30 s, before the next twin window.
 - **A warning is not a rejection (release check, 2026-11-26).** ib_async 2.1.0 marks an order
@@ -864,18 +868,24 @@ books run byte-identically, and the twin only imports their checks and the ledge
   until someone logs in through the on-demand VNC. A two-factor prompt cannot be answered by IBC.
   Either shows as "LOGGED OUT" in orient's IBKR TWIN section and on the daily page; no alert
   leaves the VM ("No phone").
-- **The Gateway's watchdog (team lead, 2026-12-21).** IBC's 03:00 daily restart hung at
-  "Authenticating" on 2026-12-09 and 2026-12-15 and left the API port closed until IBC's Sunday cold
-  restart; systemd saw a live process, and 7 of 9 sessions sent nothing (`EVIDENCE_LOG`
-  E-2026-12-21-01). `quantt-ibgw-watchdog.timer` (03:15, 08:45, 11:45, 15:05 Mon-Fri; 18:20 Sunday)
-  runs `quantt/deploy/vm/ibgw_watchdog.sh` as root: when the unit is active and has run 10 minutes,
-  and nothing listens on the API port at three looks a minute apart, it restarts
-  `quantt-ibgw.service` (a fresh login, the path every install and Sunday restart has taken). Never in
-  a twin window or IBC's own 03:00 restart, never beside a running twin job, at most 3 times a New
-  York date, never a unit a person stopped; it reads the listener with `ss` and never connects to the
-  Gateway. Each verdict is a line in `/var/log/quantt-twin/ibgw-watchdog.record`; a restart that does
-  not reopen the port, or the cap, fails the unit (the health board's JOBS). A Gateway that listens
-  but has lost IBKR's servers is not its case: the probe reports that. No alert leaves the VM.
+- **The Gateway's night, and its watchdog (team lead, 2026-12-21; the night and the login check,
+  2026-12-24).** IBC's in-process restart at 03:00 hung at "Authenticating" on 2026-12-09, 2026-12-15 and
+  2026-12-22; systemd saw a live process, and 7 of the 8 sessions from 2026-12-09 to 2026-12-18 sent
+  nothing (`EVIDENCE_LOG` E-2026-12-21-01). Now IBC closes the Gateway at 03:03 and systemd starts it at
+  03:08 with a full login (`quantt/deploy/ibc_config.py`, THE NIGHT, with IBC's and IBKR's own words on
+  each setting). `quantt-ibgw-watchdog.timer` (03:23, 04:23, 08:43, 11:41, 14:53 Mon-Fri; 18:23 Sunday)
+  runs `quantt/deploy/vm/ibgw_watchdog.sh` as root. It restarts `quantt-ibgw.service` when the unit is
+  active, has run 10 minutes, and either nothing listens on the API port at three looks a minute apart, or
+  the port is open and `ibgw_login_check.py` gets no API session at six looks over five minutes; and, at
+  night, when the unit was not restarted. A slow Gateway is not a logged-out one: one good answer ends the
+  run. Never in a twin window or the nightly gap, never beside a running twin job or a twin command that
+  holds the session lock, at most once a slot (so failed logins at night never use up the restart of 11:41 or
+  14:53), never a unit a person stopped. The login check is one read-only API handshake as `quantt`, under the twin's session
+  lock, in the standard library alone (the VM has 944 MB); an answer it does not understand is an error,
+  never a logout. Each verdict is a line in `/var/log/quantt-twin/ibgw-watchdog.record`; a restart that does
+  not bring a login back, the cap, or a Gateway that did not start at 03:08 (NOT-UP, at every slot until a run
+  sees it up) fails the unit (the health board's JOBS). A Gateway that answers but
+  has lost its link to IBKR is not its case: IBKR restores that by itself. No alert leaves the VM.
 
 ### The IBKR market-data feed for the shadow books (B10, as built 2026-11-25), READ ONLY
 
@@ -905,7 +915,7 @@ on the shadow branch, `shadow/ibkr_feed.py`.
   down. A busy lock is never written to `status.json` as a logged-out Gateway. The feed also keeps off
   the twin's windows: the send (close − 35 to close − 10, for the session's close and both standard
   closes), every verify slot (07:00, 17:45, 18:30, 20:30, 23:00, each −5/+10 min;
-  `config.VERIFY_SLOTS_ET`), the probes and the Gateway's 03:00 restart. The lock covers every twin
+  `config.VERIFY_SLOTS_ET`), the probes and the Gateway's 03:03 closedown. The lock covers every twin
   phase (send, verify, probe, epoch, cancel-open), all built in `quantt/twin/__main__.py`.
 - **What it fetches.** Every key of `targets` in each book's latest plan, then the requests, strictly
   validated, capped at `max_symbols`. Daily TRADES bars (`reqHistoricalData`, regular hours, 6 months),

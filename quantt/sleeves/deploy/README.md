@@ -163,7 +163,7 @@ nothing, writes nothing and imports no broker client. Its docstring defines ever
 The routine:
 
 1. On the VM, as a user who can read both state directories:
-   `python3 -m quantt.sleeves.promote --shadow-state <shadow state> --events-state <events state>`
+   `python3 -m quantt.sleeves.promote --shadow-state <shadow state> --events-state <events state> --twin-state <twin state>`
    (`--json` for a program; `--book-file` to check a proposed file before it is merged).
 2. Read the exit code: **0** every sleeve agrees with the rules; **30** an edit is due, printed
    as one line a sleeve; **31** a verdict is UNMEASURED, with the path or the rule that is

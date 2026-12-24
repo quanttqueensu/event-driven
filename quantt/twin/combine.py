@@ -10,7 +10,7 @@ never wash-trade with itself (contract §8 N7).
 A CHANGE OF SIDE IS TWO ORDERS ON THE SAME SIDE (review of the build, 2026-11-25, finding 2; a
 change to the contract's "one MOC order a symbol"). When the net order takes a symbol through
 zero (long to short or short to long), the twin sends leg 1 to zero (`-1`) and leg 2 to open the
-other side (`-2`), both the same side, leg 2 after leg 1 (`transmit_sequence` keeps that order).
+other side (`-2`), both the same side, leg 2 after leg 1 (`send_sequence` keeps that order).
 Why: IBKR may refuse the short that opens (all short sales are subject to approval), and a
 refused short must never block the reduction in front of it. The books' own flip rule
 (decide.FLIP_SAME_SESSION, close today and open later) is kept in spirit: the closing leg goes
@@ -33,10 +33,20 @@ between the slugs at verify, by the events book's own rules (the side opposite t
 full inside the account; the net side shares the fill in proportion; a symbol crossed completely
 books at the official close).
 
-THE ORDER LIST is put in `quantt.session.decide.transmit_sequence` order, the books' own: the
-running net dollar change kept near zero after every order, so a batch stopped part-way leaves the
-account as close to neutral as it can. `plan_sha` hashes exactly what is transmitted (order ref,
-symbol, side, quantity, MOC, DAY), in that order: what the team lead approves is what goes.
+THE ORDER LIST GOES LARGEST FIRST, SIDES BALANCED (`send_sequence`, 2026-12-24). Until then the twin
+used the books' own `quantt.session.decide.transmit_sequence`, which at every step takes the order
+that leaves the running net dollars nearest zero. That is in effect smallest first, and it was
+written for a batch that stops at a rejection. The twin's batch also stops at a CLOCK (the batch
+stop before the MOC cut-off), at about four seconds an order, so what a stop dropped was the largest
+orders of the day: on 2026-12-14, 20 of 261 orders went unsent and they carried 60% of the day's
+dollars, six of the core book's ten orders among them. `send_sequence` takes, at each step, the
+largest order on the side that brings the running net back toward zero, so a stop anywhere leaves
+the small orders. The running net can reach the larger of the largest order and the day's own final
+net. ONE SMALL ORDER GOES FIRST, as a probe: the batch also stops at the first order the Gateway does
+not acknowledge (2026-11-27, at order 1), and that must not be the day's largest. The books' own
+runner keeps `transmit_sequence`: it does not send through this path. `plan_sha` hashes exactly what
+is transmitted (order ref, symbol, side, quantity, MOC, DAY), in that order: what the team lead
+approves is what goes.
 """
 from __future__ import annotations
 
@@ -167,11 +177,49 @@ def combined(plans: list) -> dict:
     return dict(sorted(tot.items()))
 
 
+def send_sequence(orders) -> tuple:
+    """The orders in the sequence the twin sends them: largest first, sides balanced. See "THE ORDER
+    LIST GOES LARGEST FIRST".
+
+    At each step, among the orders that may go (a leg 2 only after its leg 1), take the largest on
+    the side opposite the running net dollars; with a net of zero, or no order left on that side,
+    the largest of any. A leg 1 counts at the size of the larger of its pair: a big change of side
+    whose closing leg is small would otherwise wait behind its own first leg. Ties go to the SELL,
+    then to the symbol and the leg, so the same orders always give the same sequence and plan_sha.
+    The first order is the smallest one that is not half of a change of side (a probe; about four
+    seconds): if the Gateway does not answer, the batch stops there with nothing large on one side.
+    A REJECTED order does not stop the batch (run.py skips the symbol), so a refused large short
+    leaves the buys sent against it in place; that is so in any sequence."""
+    pending = sorted(orders, key=lambda o: (o.symbol, o.leg))
+    size: dict = {}
+    for o in pending:
+        size[o.symbol] = max(size.get(o.symbol, 0.0), o.est_notional)
+    out, net, placed = [], 0.0, set()
+    pairs = {o.symbol for o in pending if o.leg != 1}
+    probe = min((o for o in pending if o.symbol not in pairs), default=None,
+                key=lambda o: (o.est_notional, 0 if o.side == "sell" else 1, o.symbol))
+    if probe is not None:
+        out.append(probe)
+        pending.remove(probe)
+        placed.add((probe.symbol, probe.leg))      # its few dollars are left out of `net`: they must not pick the next side
+    while pending:
+        ok = [o for o in pending if o.leg == 1 or (o.symbol, o.leg - 1) in placed]
+        if not ok:
+            raise TwinRefused(f"leg 2 without its leg 1 in {[o.order_ref for o in pending]}; nothing is sent")
+        back = [o for o in ok if o.signed_qty * net < 0] or ok
+        best = min(back, key=lambda o: (-(size[o.symbol] if o.leg == 1 else o.est_notional),
+                                        0 if o.side == "sell" else 1, o.symbol, o.leg))
+        out.append(best)
+        pending.remove(best)
+        placed.add((best.symbol, best.leg))
+        net += best.signed_qty * best.est_price
+    return tuple(out)
+
+
 def make_orders(plans: list, positions: dict, session_date: dt.date, prices: dict) -> tuple:
     """(orders in transmit order, {symbol: combined target}). `prices` must hold every symbol
     that gets an order; one without raises naming it (an estimate is needed to sequence and to
     judge buying power, and none is invented)."""
-    from quantt.session.decide import transmit_sequence
     tgt = combined(plans)
     for s, q in positions.items():
         if type(q) is not int:
@@ -194,7 +242,7 @@ def make_orders(plans: list, positions: dict, session_date: dt.date, prices: dic
             orders.append(TwinOrder(sym, side, abs(d), order_ref(session_date, sym, 1), cur, want, float(px), 1))
     if unpriced:
         raise TwinRefused(f"no as-of close for {unpriced}, which need an order; nothing is sent")
-    seq = transmit_sequence(orders)
+    seq = send_sequence(orders)
     sides: dict = {}
     for o in seq:
         if sides.setdefault(o.symbol, o.side) != o.side:

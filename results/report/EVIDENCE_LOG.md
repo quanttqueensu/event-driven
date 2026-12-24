@@ -6852,7 +6852,6 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current (branch `twin-hardening`, local)
 
-
 ### E-2026-12-21-01 · Incident: the IB Gateway's 03:00 daily restart hung at "Authenticating" twice, and the IBKR twin sent nothing on 7 of the 9 sessions from 2026-12-09 to 2026-12-18
 - kind: incident
 - era: ALPACA
@@ -7098,3 +7097,175 @@ that adds it does not exist when it is written.
 - source: the fund's press release (columbiathreadneedleus.com, q4_special_2026_press_release_-_seligman_premium_tech_growth_11.20.pdf), fetched 2026-12-23; the twin's `verify.json` of 2026-12-23 and ledger of 2026-12-22 on the VM; `quantt/twin/verify.py` @ `3308db1c`
 - supports: §5
 - status: current
+
+### E-2026-11-20-20 · Result: a first closing-quote reading for the unit-trust rule: on one session, lifting the 15:57 ask cost about 10bp against the official close
+- kind: result
+- era: ALPACA
+- date: 2026-11-20
+- figures:
+  - asked by the team lead on 2026-11-19 ("Yes, read the quotes"); no order was sent; 2026-11-20 was a termination session for one trust holding 30 municipal closed-end funds [V]
+  - the Alpaca market-data tools returned 401 on every call, so no SIP or IEX quote was read; the quotes are Yahoo's public ones, with no timestamp on the bid and ask; VFL has no Yahoo data, so 29 funds are read, all 29 two-sided at each of four readings [V]
+  - at 15:57 New York the quoted spread was 1 cent on 18 funds, 2 on 7 and 3 on 4: median 12.4bp, mean 16.0bp, widest 33.3bp [V]
+  - the 15:57 ask less the official close: mean +10.4bp, median +11.1bp, range -23.6 to +60.8bp; the close printed inside the quote on 10 funds, below the bid on 9 and above the ask on 10; at 15:52 and 15:59:30 the mean was +10.7bp and +11.2bp [V]
+  - the last trade at 15:57 less the close: mean -0.4bp, median 0.0bp, mean absolute 12.8bp; the last trade lay outside the quoted bid and ask on 11 of 29 funds, so the quotes may be delayed or from one venue [V]
+  - the official closes are Yahoo's daily bars read at 17:15, all whole-cent; the 16:20 reading differed from them on 21 of 29 funds [V]
+  - dollar volume on the day: thinnest DSM $650,925, median $3,453,299; a $5,000 order is 0.77% of the thinnest fund's day and a $1,000 order 0.15% [V]
+  - the 29 funds' price return on the day: mean -24.8bp, median -22.8bp, 72% down; PCEF -196.8bp on Yahoo's close and previous close, not checked against a second source [S]
+- source: `results/ideas/uit_cef_flows/close_reading.py` @ `6aebfc4`; `results/ideas/uit_cef_flows/close_reading_2026-11-20.json` @ `6aebfc4`; `results/ideas/2026-11-16_uit_cef_flows.md` @ `6aebfc4`
+- supports: §4
+- status: current. One session, 29 funds, one trust, all municipal: a reading, not a test. Untimestamped quotes of unknown venue; no closing-auction print or size was read. To be redone on Alpaca's time-stamped historical quotes for this session once its tools authenticate. The saved quotes are outside the repository in `~/quantt_research/uit_cef_flows/close_reading_2026-11-20/`
+
+### E-2026-11-22-20 · Release note: the shadow branch's Alpaca client takes the later of two closing-auction prints when the daily bar agrees, as main does since PR #96
+- kind: result
+- era: ALPACA
+- date: 2026-11-22
+- figures:
+  - the other session reports the VM's shadow nightly failed three times (2026-11-20 18:54 and 20:54, 2026-11-21 07:24 New York) on AmbiguousAuctionPrint for SCD on 2026-11-20, whose two condition-M prints are 14.348 and a later 14.28, the daily bar closing 14.28; not re-read here [S]
+  - the team lead's ruling of 2026-11-22, given in the other session and recorded there as E-2026-11-22-02: "Take the later print if the daily bar agrees" [S]
+  - main's change to `quantt/broker/alpaca.py` and `quantt/tests/test_alpaca_client.py` between 70e1228 and a624e13 applied to this branch without conflict: 75 and 101 lines added, 6 removed [V]
+  - with the tests applied alone, 4 of the new client tests failed on this branch's old client; with the client change the client tests and the shadow tests pass [V]
+  - `shadow/sources.py` is unchanged: it still catches only MissingAuctionPrint, so two prints the bar does not confirm still stop every symbol's marks for that run [V]
+- source: `quantt/broker/alpaca.py` @ `d7ae72d`; `quantt/tests/test_alpaca_client.py` @ `d7ae72d`; `shadow/sources.py` @ `d7ae72d`
+- supports: §5
+- status: current, on branch `mission-work` and pushed to `shadow`; the VM's shadow runner follows `shadow` and takes it at its next run. Whether that run then completes for 2026-11-20 is not measured here
+
+### E-2026-12-23-20 · Incident: the events book's promotion and stop ladder has read a file that stopped on 2026-12-01, and reported AGREE for every sleeve; fix built on a local branch, not released
+- kind: incident
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - `sleeve_scores.csv` on the VM: last written 2026-12-01 17:35, 6 sessions; the events runner's verify stands down at IBKR and nothing in `quantt/twin/` writes it [V]
+  - `quantt.sleeves.promote` at `9c2f176d` on the VM's records: exit 0, AGREE for all eight sleeves, 0 to 5 position sessions each; the count could never reach the 20 of a half or the 60 of a stop [V]
+  - with `--twin-state`: 1 to 16 position sessions from 2026-12-02, sleeve P&L summing to -$4,484.31 against the record's -$4,484.29; every sleeve is due a quarter, so no edit was missed [V]
+  - both ledgers count price only, so a sleeve trading around ex-dates is scored without its distributions; the report now says so [V]
+- source: `quantt/sleeves/promote.py` @ `9c2f176d` (before the change; 11 new tests, all failing on the old code); the VM's twin and events state read 2026-12-23
+- supports: §5
+- status: current; in the release for 2026-12-28
+
+### E-2026-12-23-21 · Finding: the twin sends its smallest orders first, so a stop at the clock drops the largest; largest-first built on a local branch, not released
+- kind: result
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - 2026-12-14: 20 of 261 orders cut off, carrying 60% of the day's dollars, 6 of the core's 10 orders among them; 2026-12-07: 4 of 112, carrying 28% [V]
+  - 11 order lists since 2026-11-27, stopped at 92% of the list: median 59.7% of dollars unsent now, 0.5% largest first; median largest running net $24.6k against $28.9k [V]
+  - a rejected order is skipped and does not stop the batch; the clock, an exception or a missing acknowledgement does (2026-11-27, at order 1), so the smallest order now goes first as a probe [V]
+- source: `quantt/twin/combine.py` @ `9c2f176d` (before the change, which adds `send_sequence`); the twin's `orders.jsonl` and `plan.json` read 2026-12-23; reviewed by an independent agent (1,500 random lists, no wrong-order defect)
+- supports: §5
+- status: current; in the release for 2026-12-28
+
+### E-2026-12-23-22 · Build: the live ex-date sleeves on the capped rule, as ruled on 2026-12-02
+- kind: release
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - `cef_exdate_after` and `cef_exdate_before_after` are switched off and their `_cap` versions switched on at the same dollars; the two units sleeves wait for ten clean shadow sessions of `units_exdate_after_cap`, which had 4 [V]
+  - clean shadow sessions in a row at 2026-12-23 of the two switched on: 15 and 15 [V]
+  - replayed on every session from 2026-12-03 to 12-23 with all four switched: 77 to 261 events orders, limit 300; the largest name $39.5k, limit $50k; gross at most 0.98x, limit 1.8x [V]
+- source: `ops/sleeves/events_sleeves.json` @ `9c2f176d` (the file before the change)
+- supports: §5
+- status: current; the research basis is in the private repository
+
+### E-2026-12-23-23 · Build: the unit-trust sleeve's size re-derived, $139,000 to $73,000 at full size, $34,750 to $18,250 at a quarter
+- kind: release
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - one family's risk unit, $11,232 a year, over the sleeve's yearly volatility of 0.1539, which was 0.081 on 225 sessions [V]
+  - the book's stated capital stays $170,500, so $16,500 of it has no sleeve [V]
+- source: `ops/sleeves/events_sleeves.json` @ `9c2f176d` (the file before the change)
+- supports: §5
+- status: current; the size was chosen by the agent on 2026-12-24, when the team lead said to decide without asking; the research basis is in the private repository
+
+### E-2026-12-07-01 · Incident: the IBKR twin's 15:30 send was refused when the Gateway did not answer its executions request, and the 15:40 backup placed 108 of 112 orders before its placement deadline
+- kind: incident
+- era: ALPACA
+- date: 2026-12-07
+- figures:
+  - the 15:30 run exited 11 (REFUSED) 34 s after its timer fired, on gate `gateway`: "could not open an API session ... ConnectionError: ['executions request timed out']"; the Gateway was logged in, and nothing else was on it (the 15:15 probe had ended at 15:15:06; neither feed unit was running) [V]
+  - IBC logged no dialog, logout or reconnect between 03:00:51 on 2026-12-07 and 00:15 on 2026-12-08, so why IBKR did not answer within the client's 30 s is not known [V]
+  - the 15:40 backup placed its first order at 15:40:32 and its 108th at 15:46:32, a mean of 3.3 s an order (median 3.0 s, the same pace as 2026-12-02 to 2026-12-04, when the 15:30 run sent 84, 66 and 82 orders in 4 to 5 minutes); `place_by` (15:46:30) cut the last 4: JFR's two legs (a change from 1,116 short to 542 long), a new 234-share BUI short and a 334-share BIT sale, about $21,000 at the plan's prices, in the core and events books [V]
+  - verify booked what went (108 symbols filled, 142 bookings, ledger applied, nothing quarantined) and failed on the stopped send alone; the next session's plans sized from that ledger; the P&L effect of the four missed orders is not measured [V]
+  - the design gap: the only backup, close - 20, leaves about 107 orders' room at that pace, and the events book alone sends about 110 a day; the same cut-off follows any day the first slot fails [V]
+- source: `quantt/twin/config.py` @ `7a3da30` (SEND_SLOT_MIN, times); `quantt/twin/run.py` @ `7a3da30` (the transmit loop's cutoff); the VM's `twin/2026-12-07/orders.jsonl`, `send_1530.json` and the unit journal, read 2026-12-08
+- supports: §5
+- status: current
+
+### E-2026-12-08-01 · Ruling and build: the twin's send gets three slots, close - 30, - 26 and - 20 (15:30, 15:34, 15:40); on branch `twin-backup-slot`, not installed
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-08
+- figures:
+  - the team lead's ruling, 2026-12-08, offered a move of the backup to 15:34 or three slots: "Three slots" [V]
+  - 15:34 leaves 12.5 minutes to `place_by`: room for about 216 orders at the 2026-12-07 pace, twice an ordinary day; 15:40 stays as the last try, for a Gateway that is down longer than four minutes, and places what fits, as before [V]
+  - no new way to send twice: a healthy 15:30 batch runs about five minutes, so the 15:34 firing lands inside it every day and systemd merges it into the running start job [S: systemd.timer(5); not yet observed on the VM]; were it ever not merged, the second run refuses at the Gateway session lock or the transmit lock, and every backup still refuses on STARTED, the order log and any resting order [V]
+  - new test `quantt/twin/tests/test_backup_slot.py`, failing on `7a3da30` (room for 107.7 orders against the 112 due) and passing on the branch; it also pins the installer's send timer to exactly the runner's slots [V]
+  - full pytest on the branch: exit 0; doc audit 0 DRIFT [V]
+  - after the install, check the first session's journal: at 15:34 no second "Starting quantt-twin-send.service" while the 15:30 run is active; not yet seen [U]
+- source: `quantt/twin/config.py` @ `7a3da30` (the slots as they were); `quantt/deploy/install_twin_vm.sh` @ `7a3da30` (the send timer)
+- supports: §5
+- status: current (branch `twin-backup-slot`, local)
+
+### E-2026-12-08-02 · Release check: d7ca408 (the twin's three send slots) GO; tagged release-20261208-1, for the twin's clone only
+- kind: release
+- era: ALPACA
+- date: 2026-12-08
+- figures:
+  - release check wf_5d213bde-49c of d7ca408 against release-20261206-1 (whose tree equals 7a3da30, the merge of PR #150): GO; pytest exit 0 (two skips); doc audit 0 DRIFT, 2 NOTE (both older and unrelated); orient exit 0; the cef preview, with a twin state copy taken at 11:30 New York before the day's send, printed the AT IBKR sizing line and stopped at the laptop's panels (closes 2026-10-15), as before [S]
+  - both reviewers (quant-reviewer, execution-engineer): no sequence of the slots 15:30, 15:34 and 15:40 can send a second set (DONE idles a later run before it connects; STARTED, the order log and any resting order refuse; the clock refuses from 15:45; place_by stays 15:46:30); `test_backup_slot.py` fails on 7a3da30 and passes at d7ca408, re-run by the execution-engineer on an extracted old tree; the books' clone imports no changed module, so only the twin's clone moves [S]
+  - one finding, both reviewers, text only: the comments said a backup firing during a running send is merged and starts nothing; systemd holds it back and runs it when the send ends (E-2026-12-08-03) [S]
+  - the tag release-20261208-1 is on d7ca408 itself; the text correction follows it on the branch and is not in the tag [V]
+- source: `quantt/twin/config.py` @ `d7ca408`; `quantt/deploy/install_twin_vm.sh` @ `d7ca408`
+- supports: §5
+- status: current (tag local until pushed; not installed)
+
+### E-2026-12-08-03 · Correction: a send timer that fires during a running send is held back and runs when the send ends; it is not merged (corrects E-2026-12-08-01 and the comments since 2026-11-25)
+- kind: correction
+- era: ALPACA
+- date: 2026-12-08
+- figures:
+  - supersedes E-2026-12-08-01's "systemd merges it into the running start job" and its post-install check ("no second Starting while the 15:30 run is active"); the same claim stood in `quantt/twin/config.py`, `install_twin_vm.sh`, RUNNER.md and RUNBOOK.md since the twin's final review of 2026-11-25 [V]
+  - what systemd does: one unit never runs twice at once; a timer that elapses during the run fires when the run ends, at once if a calendar time passed meanwhile, as the next calendar elapse is counted from the last trigger [S: systemd.timer(5) fetched by the release check's execution-engineer, 2026-12-08]; the VM runs systemd 255 (255.4-1ubuntu8.18), read 2026-12-08 [V]
+  - effect on orders: none; the late run idles on DONE (exit 5), or refuses on STARTED or on the clock from 15:45 [S]
+  - the check after the install becomes: on a healthy day the send unit's journal shows the 15:30 run and then a second start as it ends, exiting 5; on a day the 15:30 run is refused before STARTED, the 15:34 run sends [V]
+- source: `quantt/twin/config.py` @ `d7ca408` (the text corrected); `docs/RUNBOOK.md` @ `d7ca408`
+- supports: §5
+- status: current
+
+### E-2026-12-24-51 · Release check: the release for 2026-12-28, both reviews GO, their findings fixed or recorded
+- kind: release
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - in it: the twin sends its largest orders first; a third send slot at close - 26 minutes (built 2026-12-08, `docs/SYSTEM.md` §5 left it out on 2026-12-21); two capped ex-date sleeves; the unit-trust sleeve at $73,000 full size; the promotion report on the twin's record [V]
+  - two independent reviews of commit 6d4b129f on 2026-12-24: numbers and settings GO, order path GO WITH FIXES, no defect that sends a set twice or sends a wrong order; every test path passed in four parts [V]
+  - fixed after them: the way back once the new slugs have traded (RUNBOOK 8.6), the site's strategy count, and research figures moved to the private repository [V]
+  - accepted knowingly: an order IBKR does not acknowledge still stops the batch, and it can now be an early one, so more would be left unsent than before in that case [V]
+  - decided by the agent under the team lead's instruction of 2026-12-24 to decide on the paper books without asking: the third slot, the send order and the unit-trust size [V]
+- source: `quantt/twin/combine.py` @ `9c2f176d` (before the change); `quantt/twin/config.py` @ `a5a59afb`
+- supports: §5
+- status: current; not installed at the time of writing
+
+### E-2026-12-24-60 · Build: the IB Gateway logs in afresh every night, and the watchdog catches one that is open but not logged in; on branch `gateway-fresh-login`, not installed
+- kind: release
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - the fault: the in-process restart at 03:00 hung on 2026-12-09, 2026-12-15 and 2026-12-22; 7 of the 8 sessions from 2026-12-09 to 2026-12-18 sent no order (E-2026-12-21-01 and `docs/SYSTEM.md` §5 say 7 of 9; there are eight sessions between those dates) [V]
+  - the night now, New York: 03:03 IBC closes the Gateway (ClosedownAt), 03:08 systemd starts it with a full login (RestartSec 300), 03:23 the watchdog checks the login and restarts the unit if it failed or if the closedown did not happen, 04:23 the same again; a Gateway that did not start at all is a failed run (NOT-UP) at every slot until a run sees it up; Sunday's cold restart moves from 18:00 to 18:03 [V]
+  - the Gateway must have a daily logoff or a daily restart and keeps the last one set, so dropping the old key would have kept the 03:00 restart; its own logoff is set to 03:05 AM, while it is down, which clears the restart (IBC 3.24.2 config.ini section 4 and its source, `docs/REFERENCES.md`) [V]
+  - IBKR's default logoff time and its server reset hours are not used: its pages refuse automated reading, and a person has to read them by hand (`docs/REFERENCES.md`) [U]
+  - the login check: one read-only API handshake in the standard library, as `quantt`, under the twin's session lock; not logged in at six looks over at least five minutes before a restart; one good answer ends the run; 19 MB and 0.15 s on the laptop against a fake Gateway, where importing the twin's own client takes 51 MB before it connects [V]
+  - the watchdog's slots: 03:23, 04:23, 08:43, 11:41 and 14:53 Monday to Friday and 18:23 Sunday, from 03:15, 08:45, 11:45, 15:05 and 18:20; the longer check still ends before the next probe, and neither a run nor the restart it makes starts in the same minute as another job [V]
+  - restarts: one for each slot, five a date, from one shared count of three; with logins failing until 08:50 the 11:41 run brings the Gateway back at 11:43, and until 14:50 the 14:53 run at 14:55 (port closed, simulated with a moving clock) [V]
+  - connect asked for the day's executions until now: 4df8be53, titled "no order fetches at connect", had dropped the open- and completed-order requests only. The send, probe and verify ask for themselves. It is the request that refused the 15:30 send of 2026-12-07 (E-2026-12-07-01). Removed [V]
+  - that request also blanked every commission: ib_async 2.1.0 writes a commission report into the first copy of a fill it holds, and the verify read the second. Asked once, the reports reach `verify.json`; shares, prices, bookings and P&L by sleeve are unchanged (made-up fills through the real library, both ways). The report-only net-liquidation residual may now start [V]
+  - so "IBKR sent no commission reports" (`CLAUDE.md` landmine 12, `docs/ROADMAP.md` 8.11, E-2026-12-01-60) was never shown: the desk's own reading hid them if they came. Whether IBKR sends them is open; the first verify after the install tells [U]
+  - taken from the 2026-11-30 login check (branch `sat-release-20261128`, bbe9674f, never installed): exit codes away from Python's own 1 and 2, and the session lock taken without waiting. Not taken: its order-path changes, its own units and its heavier client [V]
+  - the independent review of 2835d551 said GO WITH FIXES; its items 1 to 5 and 11 are fixed here, item 6 is in the runbook, item 8 in the script's header and item 10 in `docs/SYSTEM.md` §5 [V]
+  - tests: 32 of the 157 in the three test files changed for the review fail on 2835d551, among them every simulated night above with the port closed; the commission test passes there and fails on c7f25023, as the request was already gone in 2835d551 [V]
+  - the row of 2026-12-21 in `docs/SYSTEM.md` §5 (the slots, and "it never connects to the Gateway") carries an amendment of this date, under "Login check + restart" (2026-11-30) [S]
+  - not shown here: that the Gateway on the VM closes at 03:03 and logs in at 03:08, and why the in-process restart hangs [U]
+- source: `quantt/deploy/ibc_config.py` @ `c7f25023`; `quantt/deploy/vm/ibgw_watchdog.sh` @ `c7f25023`; `quantt/broker/ibkr.py` @ `c7f25023` (each before the change)
+- supports: §5
+- status: current (in the release for 2026-12-28; the second review said GO on the fixes, and the full suite passed; the commits named here other than `c7f25023` were local drafts)

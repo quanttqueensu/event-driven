@@ -255,7 +255,8 @@ session of 2026-12-02 (§5, 2026-11-30 and 2026-12-01; `EVIDENCE_LOG` E-2026-12-
   its equity is its capital plus its ledger P&L. The core's and C4's capital is the
   one in their frozen specs; the events book's is `capital_usd` in
   `ops/sleeves/events_sleeves.json`, 170,500 USD at the team lead's ruling of
-  2026-11-30, the sum of its eight enabled sleeves' own capital (§5). The book's
+  2026-11-30, then the sum of its eight sleeves' own capital (§5); from the release for
+  2026-12-28 the sleeves use 154,000 of it, the unit-trust sleeve having been cut. The book's
   Alpaca send stands down by itself every session (exit 7, `AT_IBKR`). The twin sends
   a book's set only while that book's own send unit is armed (`DRY_RUN=0` with
   `AUTO_ARMED`) and no halt names it, so arming, disarming and halting a book work
@@ -1292,7 +1293,7 @@ E-2026-12-21-01).
 
 | question | ruling |
 |---|---|
-| How to stop a hung Gateway from missing sessions: a watchdog installed tonight, the same with the three send slots of release-20261208-1, or built only | **"Watchdog tonight."** A root timer (03:15, 08:45, 11:45, 15:05 Mon-Fri; 18:20 Sunday) restarts `quantt-ibgw.service` when nothing listens on its API port at three looks a minute apart, never in a twin window or beside a twin job, at most 3 times a day; it never connects to the Gateway (`quantt/deploy/vm/ibgw_watchdog.sh`). The three slots stay out of this release. "No phone" stands: the watchdog sends no alert |
+| How to stop a hung Gateway from missing sessions: a watchdog installed tonight, the same with the three send slots of release-20261208-1, or built only | **"Watchdog tonight."** A root timer (03:15, 08:45, 11:45, 15:05 Mon-Fri; 18:20 Sunday) restarts `quantt-ibgw.service` when nothing listens on its API port at three looks a minute apart, never in a twin window or beside a twin job, at most 3 times a day; it never connects to the Gateway (`quantt/deploy/vm/ibgw_watchdog.sh`). The three slots stay out of this release. "No phone" stands: the watchdog sends no alert. Amended 2026-12-24: the watchdog also makes one read-only connection to see whether the Gateway is logged in, under the team lead's ruling "Login check + restart" of 2026-11-30; the times are in quantt/deploy/install_twin_vm.sh. |
 
 ### Team lead, 2026-12-23 — a session with no ledger value
 

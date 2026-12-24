@@ -20,3 +20,9 @@ def nan_weight(asof, panels):
 def boom(asof, panels):
     """A signal with a bug: raises something that is not the engine's own Unmeasured."""
     raise KeyError("no such column")
+
+
+def short_window(asof, panels):
+    """A signal whose own inputs are short: raises the engine's Unmeasured."""
+    from shadow.engine import Unmeasured
+    raise Unmeasured("the window is short")

@@ -518,7 +518,7 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
         where = config.slot_state(now, close)
         if where in ("early", "after_close"):
             print(f"twin send: {now:%Y-%m-%d %H:%M} ET is not a send slot for {F} (close {row['close']}; slots "
-                  f"{t['slots'][0]:%H:%M} and {t['slots'][1]:%H:%M}); nothing to do", file=out)
+                  f"{', '.join(f'{s:%H:%M}' for s in t['slots'])}); nothing to do", file=out)
             return _finish(deps, state, None, record, EXIT_IDLE, scheduled=False)
         day = rec.day_dir(state, F)
         if (day / "DONE").exists():

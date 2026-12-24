@@ -311,6 +311,18 @@ def test_the_event_books_strategy_count_comes_from_its_record(snap, tmp_path, co
     assert "Strategies around scheduled corporate events" in home
 
 
+def test_a_capped_strategy_and_the_one_it_replaces_count_once(snap):
+    """Release check, 2026-12-24: after the switch the record holds both slugs, and the page said ten."""
+    before = SITE.event_strategies(snap)
+    ev = next(b for b in snap["books"] if b["name"] == "events")
+    rows = ev["sleeves"]["value"]["rows"]
+    slug = next(r["slug"] for r in rows if r["slug"] != "_book")
+    rows.append({**next(r for r in rows if r["slug"] == slug), "slug": f"{slug}_cap"})
+    assert SITE.event_strategies(snap) == before
+    rows.append({**rows[-1], "slug": "a_new_strategy"})
+    assert SITE.event_strategies(snap) == before + 1
+
+
 def test_the_research_page_is_under_construction(snap, tmp_path, content):
     """Team lead, 2026-11-24: "make the research tab under construction right now"."""
     target = build(snap, tmp_path / "site", content)

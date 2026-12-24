@@ -166,7 +166,7 @@ def test_a_failed_first_send_then_a_refused_backup_still_fails_verify(tmp_path):
     st, w, mk, d, out = world_and_books(tmp_path)
     armed(st)
     w.reject = {"MHD"}
-    stop_on("PDI", w)
+    stop_on("NAD", w)                                        # sent after MHD (combine.send_sequence)
     first = run.send(d)
     assert first not in (run.EXIT_SENT, run.EXIT_NOTHING), out.getvalue()
     mk.now = F.et(2026, 11, 27, 12, 40, 5)
@@ -289,6 +289,124 @@ def test_no_client_asks_for_open_or_completed_orders_at_connect(mode):
     assert kw["raiseSyncErrors"] is True and kw["fetchFields"] is not None
     assert not kw["fetchFields"] & sf.ORDERS_OPEN and not kw["fetchFields"] & sf.ORDERS_COMPLETE
     assert kw["fetchFields"] & sf.POSITIONS and kw["fetchFields"] & sf.ACCOUNT_UPDATES
+    assert not kw["fetchFields"] & sf.EXECUTIONS            # 2026-12-24: the test below says why
+
+
+def test_a_gateway_slow_to_answer_the_executions_request_still_connects(monkeypatch):
+    """The REAL ib_async connect over a client that answers everything but executions. Until 2026-12-24 the
+    startup fetch asked for them too (4df8be53 dropped the two order requests and kept this one), so one slow
+    reply refused the whole connection, and with it the send's slot, for rows every caller asks for itself."""
+    import asyncio
+    ib_async = pytest.importorskip("ib_async")
+
+    class Client(ib_async.client.Client):
+        async def connectAsync(self, host, port, clientId, timeout=2.0): return None
+        def getAccounts(self): return [F.ACCOUNT]
+        def serverVersion(self): return 178
+        def isReady(self): return True
+        def isConnected(self): return True
+
+    async def answered(*a, **kw): return None
+    async def never(*a, **kw): await asyncio.sleep(3600)
+
+    class IB(ib_async.IB):
+        def __init__(self):
+            super().__init__()
+            self.client = Client(self.wrapper)
+            self.wrapper.accounts = [F.ACCOUNT]
+        reqPositionsAsync = reqAccountUpdatesAsync = reqAccountUpdatesMultiAsync = answered
+        reqExecutionsAsync = never
+
+        def disconnect(self): return None
+
+    monkeypatch.setattr(ib_async, "IB", IB)
+    monkeypatch.setattr(I, "CONNECT_TIMEOUT_S", 0.05)
+    c = I.IBKRClient(I.IBKRConfig("127.0.0.1", 4002, 31, F.ACCOUNT), mode="trade", ib_module=ib_async,
+                     sleep=lambda s: None)
+    assert c.connect() is c
+
+
+def rows_from_the_real_library(monkeypatch, executions, *, also_at_connect: bool) -> list:
+    """`IBKRClient.raw_executions` over the REAL ib_async (its wrapper and its request), against a client that
+    answers each executions request as a Gateway does: every fill, its commission report, then the end."""
+    ib_async = pytest.importorskip("ib_async")
+
+    class Client(ib_async.client.Client):
+        asked = 0
+
+        async def connectAsync(self, host, port, clientId, timeout=2.0): return None
+        def getAccounts(self): return [F.ACCOUNT]
+        def serverVersion(self): return 178
+        def isReady(self): return True
+        def isConnected(self): return True
+
+        def reqExecutions(self, reqId, execFilter):
+            type(self).asked += 1
+            for e in executions:
+                x, c, cr = e.execution, e.contract, e.commissionReport
+                self.wrapper.execDetails(
+                    reqId, ib_async.Contract(symbol=c.symbol, localSymbol=c.localSymbol, secType="STK", currency="USD"),
+                    ib_async.Execution(execId=x.execId, time=x.time, acctNumber=x.acctNumber, side=x.side,
+                                       shares=x.shares, price=x.price, permId=x.permId, clientId=x.clientId,
+                                       orderId=x.orderId, orderRef=x.orderRef))
+                self.wrapper.commissionReport(ib_async.CommissionReport(
+                    execId=cr.execId, commission=cr.commission, currency=cr.currency))
+            self.wrapper.execDetailsEnd(reqId)
+
+    async def answered(*a, **kw): return None
+
+    class IB(ib_async.IB):
+        def __init__(self):
+            super().__init__()
+            self.client = Client(self.wrapper)
+            self.wrapper.accounts = [F.ACCOUNT]
+        reqPositionsAsync = reqAccountUpdatesAsync = reqAccountUpdatesMultiAsync = answered
+
+        def connect(self, *a, fetchFields, **kw):
+            if also_at_connect:                            # as it was until 2026-12-24
+                fetchFields |= ib_async.ib.StartupFetch.EXECUTIONS
+            return super().connect(*a, fetchFields=fetchFields, **kw)
+
+        def disconnect(self): return None
+
+    monkeypatch.setattr(ib_async, "IB", IB)
+    c = I.IBKRClient(I.IBKRConfig("127.0.0.1", 4002, 32, F.ACCOUNT), mode="read", ib_module=ib_async,
+                     sleep=lambda s: None)
+    rows = c.connect().raw_executions(F.et(2026, 11, 27, 0, 0))
+    assert Client.asked == (2 if also_at_connect else 1)
+    return rows
+
+
+def test_commission_reports_reach_the_verify_and_move_nothing_else(tmp_path, monkeypatch):
+    """The review of 2835d551, item 4: asked at connect and again by the verify, ib_async kept each commission
+    report on the first copy of the fill, so verify.json never held one. The same fills verified both ways:
+    the commissions arrive, and shares, prices, bookings, positions and P&L by slug are unchanged."""
+    got = {}
+    for name, twice in (("once", False), ("twice", True)):
+        st, w, mk, d, out = world_and_books(tmp_path / name, legacy={"OLD": 10})
+        armed(st)
+        assert run.send(d) == 0, out.getvalue()
+        w.fill_all_at(FILLS, F.et(2026, 11, 27, 12, 59, 50), split={"MHD": [12, 18]})
+        with monkeypatch.context() as m:
+            rows = rows_from_the_real_library(m, w.executions, also_at_connect=twice)
+        n = len(w.executions)
+        assert len(rows) == n
+        mk.now = F.et(2026, 11, 27, 17, 45, 5)
+        with monkeypatch.context() as m:
+            m.setattr(I.IBKRClient, "raw_executions", lambda self, since: rows)
+            assert verify.verify(d) == 0, out.getvalue()
+        text = (st["twin"] / DAY / "verify.json").read_text()
+        got[name] = (json.loads(text.replace(f"/{name}/", "/")),      # an unmeasured Alpaca record names its folder
+                     json.loads((st["twin"] / "ledger.json").read_text()), n)
+    (v, led, n), (v2, led2, _) = got["once"], got["twice"]
+    assert v["commission_reports_missing"] == 0 and v["commissions"] == pytest.approx(0.35 * n)
+    assert v2["commission_reports_missing"] == n and v2["commissions"] is None
+    for k in ("fills_by_symbol", "bookings", "positions_after", "scores", "slug_pnl", "slug_day_change", "fails", "ok"):
+        assert v[k] == v2[k], k
+    assert {k for k in v if v[k] != v2[k]} <= {"commissions", "commission_reports_missing", "net_liquidation", "notes",
+                                              "read_at"}
+    assert v["fills_by_symbol"]["MHD"]["shares"] == 30 and any(v["slug_pnl"].values())
+    assert led == led2                                     # the ledger, which every later P&L is read from
 
 
 def test_the_fetch_flags_are_the_installed_librarys_names():

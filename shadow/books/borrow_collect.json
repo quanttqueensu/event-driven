@@ -1,0 +1,16 @@
+{
+ "slug": "borrow_collect",
+ "card": "shadow/fetch/ibkr_borrow.py",
+ "signal": "shadow.signals.collect:flat",
+ "panels": {
+  "seen": {"path": "ibkr_borrow_seen.parquet", "date_col": "date", "required_asof": true}
+ },
+ "refresh": [
+  ["python3", "-B", "-m", "shadow.fetch.ibkr_borrow"]
+ ],
+ "fill": "next_close",
+ "notional_usd": 1000000,
+ "started": "2026-12-02",
+ "enabled": true,
+ "public": false
+}

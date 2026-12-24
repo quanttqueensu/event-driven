@@ -6,7 +6,7 @@ import json
 import pandas as pd
 
 from shadow import book as book_mod
-from shadow import engine, nightly
+from shadow import engine, nightly, scoreboard
 from shadow.tests.test_engine import _days, _px, _state
 
 NY = engine.NY
@@ -188,4 +188,54 @@ def test_one_books_bug_does_not_stop_the_books_after_it(tmp_path, capsys):
     assert f"decide t1 {days[3]}: DECIDED" in out
     assert (st / "t1" / "decisions" / f"{days[3]}.json").exists()
     assert not (st / "a0" / "decisions" / f"{days[3]}.json").exists()
+
+
+# ---- the optional keys (2026-11-25): a morning-only book, and a book kept off the public page
+
+def _keyed(tmp_path, days, slug, refresh, **keys):
+    f = tmp_path / "books" / f"{slug}.json"
+    f.parent.mkdir(exist_ok=True)
+    f.write_text(json.dumps({
+        "slug": slug, "card": "none", "signal": "shadow.tests._signals:last_return", "fill": "next_close",
+        "panels": {"px": {"path": "px.parquet", "date_col": "date", "required_asof": True}},
+        "refresh": refresh, "notional_usd": 1_000_000, "started": days[1].isoformat(), "enabled": True, **keys}))
+    return book_mod.load(f)
+
+
+def test_a_morning_book_skips_the_as_of_evening_and_decides_the_next_morning(tmp_path, capsys):
+    """Fails without the skip: the evening run refreshes (exit 7 here) and decides the morning book."""
+    days = _days(6)
+    px = _px(days)
+    st = _state(tmp_path, px)
+    morning = _keyed(tmp_path, days, "mm", [["python3", "-c", "import sys; sys.exit(7)"]], decides="morning")
+    anytime = _keyed(tmp_path, days, "t1", [])
+    rc = nightly.run(st, [morning, anytime], FakeSrc(px, days), check=_check(px), now=_at(days[3], 18, 50))
+    out = capsys.readouterr().out
+    assert rc == 0 and "REFRESH FAILED" not in out and "mm: decides in the morning run" in out
+    assert not (st / "mm" / "decisions" / f"{days[3]}.json").exists() and not (st / "mm" / "unmeasured.csv").exists()
+    assert (st / "t1" / "decisions" / f"{days[3]}.json").exists()
+    morning = _keyed(tmp_path, days, "mm", [], decides="morning")
+    assert nightly.run(st, [morning, anytime], FakeSrc(px, days), check=_check(px), now=_at(days[4], 7, 20)) == 0
+    assert (st / "mm" / "decisions" / f"{days[3]}.json").exists()
+
+
+def test_a_private_book_is_on_the_private_page_only(tmp_path):
+    """SCOREBOARD.md (the site copies it) leaves a "public": false book out; SCOREBOARD_ALL.md has every book."""
+    days = _days(8)
+    px = _px(days, seed=2)
+    st = _state(tmp_path, px)
+    pub, priv = _keyed(tmp_path, days, "t1", []), _keyed(tmp_path, days, "zz", [], public=False)
+    for d in days[1:]:
+        nightly.run(st, [pub, priv], FakeSrc(px, days), check=_check(px), now=_at(d, 18, 45))
+    public, every = (st / "SCOREBOARD.md").read_text(), (st / "SCOREBOARD_ALL.md").read_text()
+    assert "| t1 |" in public and "zz" not in public
+    assert "| t1 |" in every and "| zz |" in every and "PRIVATE" in every
+    late = {b.slug: [] for b in (pub, priv)}
+    assert public == scoreboard.render([pub], st, late=late, today=days[-1])
+
+
+def test_the_morning_run_is_monday_to_saturday():
+    """A plan C4 decides at 06:00 on a Monday is read at Monday 07:20 (review, 2026-11-25)."""
+    sh = (engine.REPO / "shadow" / "deploy" / "install_shadow_vm.sh").read_text()
+    assert "OnCalendar=Mon..Sat *-*-* 07:20:00" in sh and "Tue..Sat" not in sh
 

@@ -5,8 +5,10 @@ WHY A FILE AND NOT CODE: starting a book must be a commit, not a build
 function, the panels it reads and how the book is filled; the engine does the rest the
 same way for every book, so two books cannot be scored by two conventions.
 
-Every key is REQUIRED. A missing key raises, naming it: a default here would be a
-parameter nobody chose (CLAUDE.md, no silent fallbacks).
+Every key in REQUIRED is required. A missing key raises, naming it: a default here would be a
+parameter nobody chose (CLAUDE.md, no silent fallbacks). The keys in OPTIONAL (2026-11-25) were
+added after eleven books existed; absent, each means exactly what every book did before it
+(CLAUDE.md: a new key defaults to current behaviour), and shadow/tests/test_book_keys.py proves it.
 """
 from __future__ import annotations
 
@@ -19,6 +21,11 @@ from pathlib import Path
 from typing import Callable
 
 REQUIRED = ("slug", "card", "signal", "panels", "refresh", "fill", "notional_usd", "started", "enabled")
+# public: false keeps a book off SCOREBOARD.md, which the site copies (team lead, 2026-11-25: "Keep them off the site").
+# decides: "morning" skips the book's refresh and decide on the as-of evening (its input lands later that night).
+# compare_to: a slug this book is paired with on the private scoreboard.
+OPTIONAL = {"public": True, "decides": "any", "compare_to": None}
+DECIDES = ("any", "morning")
 # The fill conventions the engine implements. `next_close` is the harness's shift(2):
 # decide on D, fill at the next session's close, earn from that close on.
 FILLS = ("next_close",)
@@ -47,6 +54,9 @@ class Book:
     notional_usd: float
     started: dt.date
     enabled: bool
+    public: bool = OPTIONAL["public"]
+    decides: str = OPTIONAL["decides"]
+    compare_to: str | None = OPTIONAL["compare_to"]
 
     def signal_fn(self) -> Callable:
         """Import `module:function`. Imported at call time, so loading every book file
@@ -90,9 +100,22 @@ def load(path: Path) -> Book:
     if not isinstance(refresh, list) or not all(
             isinstance(c, list) and c and all(isinstance(a, str) for a in c) for c in refresh):
         raise BookError(f"{path}: refresh must be a list of commands, each a non-empty list of strings")
+    opt = {k: raw.get(k, v) for k, v in OPTIONAL.items()}
+    if not isinstance(opt["public"], bool):
+        raise BookError(f"{path}: public must be true or false")
+    if opt["decides"] not in DECIDES:
+        raise BookError(f"{path}: decides {opt['decides']!r} is not one of {DECIDES}")
+    cmp = opt["compare_to"]
+    if cmp is not None and not (isinstance(cmp, str) and re.fullmatch(r"[a-z0-9_]+", cmp) and cmp != slug):
+        raise BookError(f"{path}: compare_to must be another book's slug")
     return Book(slug, raw["card"], raw["signal"], tuple(panels), tuple(tuple(c) for c in refresh), raw["fill"], float(notional),
-                dt.date.fromisoformat(raw["started"]), raw["enabled"])
+                dt.date.fromisoformat(raw["started"]), raw["enabled"], **opt)
 
 
 def load_all(books_dir: Path) -> list[Book]:
-    return [load(p) for p in sorted(Path(books_dir).glob("*.json"))]
+    books = [load(p) for p in sorted(Path(books_dir).glob("*.json"))]
+    by = {b.slug: b for b in books}
+    for b in books:
+        if b.compare_to is not None and (b.compare_to not in by or by[b.compare_to].notional_usd != b.notional_usd):
+            raise BookError(f"{b.slug}: compare_to {b.compare_to!r} is not a book with the same notional")
+    return books

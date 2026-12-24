@@ -48,16 +48,41 @@ install_twin_vm.sh refuses to start if one is missing from the pinned copy):
   AllowBlindTrading=yes                     the paper username has no market data subscription
                                             (contract §8 N4); with "no" each order waits on a
                                             warning dialog nobody is there to click
-  AutoRestartTime=03:00 AM                  the daily restart (no re-login), outside every window
-                                            (it hung at "Authenticating" on 2026-12-09 and -15; the
-                                            watchdog, quantt/deploy/vm/ibgw_watchdog.sh, restarts it)
-                                            the desk runs in: 12:20-13:00, 15:20-16:00, 17:30-18:00,
-                                            the 22:00-01:00 decides, and the 06:00 morning backstop
-  ColdRestartTime=18:00                     IBC's Sunday full restart and re-login after the
-                                            weekly server reset (it must be after 01:00 ET)
+  ClosedownAt=03:03                         IBC ends the Gateway every night (THE NIGHT, below)
+  AutoLogoffTime=03:05 AM                   the Gateway's own daily stop, inside that gap; setting it
+                                            clears its daily auto-restart
+  ColdRestartTime=18:03                     IBC's Sunday full restart and re-login, after the weekly
+                                            token expiry (it must be after 01:00 ET)
   ReloginAfterSecondFactorAuthenticationTimeout=no   a 2FA prompt is not retried in a loop
   CommandServerPort=0, BindAddress=127.0.0.1   IBC's command server is off
   StoreSettingsOnServer=no, MinimizeMainWindow=no
+
+THE NIGHT: A FULL LOGIN, NEVER THE IN-PROCESS RESTART (2026-12-24). Until then AutoRestartTime=03:00 AM
+restarted the Gateway inside the same process without a login, and it hung at "Authenticating" on
+2026-12-09, 2026-12-15 and 2026-12-22; every start of the whole unit has logged in. Now, New York time:
+  03:03  IBC closes the Gateway: "a time at which TWS will close down tidily, with no restart", every day
+         when no weekday is given [V: 3.24.2 config.ini, section 5]. It is IBC's own timer, the one its
+         Sunday cold restart uses, and it ends a Gateway that never finished its login too ("Login has not
+         completed: exiting immediately") [V: 3.24.2 IbcTws.java startShutdownTimerIfRequired, StopTask.java].
+  03:08  systemd starts the unit again (Restart=always, RestartSec=300, install_twin_vm.sh). ibgw_run.sh
+         first removes any saved session, so IBC types the stored paper login.
+  03:23  the watchdog checks the login, and again at 04:23 (quantt/deploy/vm/ibgw_watchdog.sh).
+WHY AutoLogoffTime IS SET AT ALL. "TWS and Gateway insist on being restarted every day": the choice is a
+daily logoff or a daily restart, never neither. If the file names neither, "the currently configured
+settings will apply", and the Gateway has 03:00 AM auto-restart saved, so dropping the old key would have
+kept the old fault. "If a value is supplied for one setting, the other setting is cleared" [V: config.ini,
+section 4]. IBKR's own default is not relied on [U, docs/REFERENCES.md]. At 03:05 the Gateway is already closed and not
+yet started, so its own stop has nothing to stop; if IBC's closedown ever failed, this ends it two minutes
+later. A test keeps 03:05 between the closedown and the next start.
+WHY THESE TIMES. IBKR resets its servers each night and a login may fail then; its hours are on its system
+status page, to be read by hand [U]. So the Gateway stays at 3 a.m., where it has restarted since November,
+and 04:23 looks again. The books' jobs start on the hour, the half
+hour and at :10, :20, :40 and :50; the VM is short of memory, so nothing here starts in the same minute as
+one of them. Every desk window is far away: 12:20-13:00, 15:20-16:00, 17:30-18:00, the 22:00-01:00 decides, the 06:00 backstop.
+SUNDAY. IBKR ends every session's tokens at 01:00 ET on Sunday and wants a full login after it [V:
+ibkrguides.com auto-restart-considerations]. The 03:08 start is one, and the 18:03 cold restart a second,
+nine hours before Monday's. IBC runs whichever of its two times comes first, so both work.
+The pages marked [V] were read on 2026-12-24.
 
 BypassOrderPrecautions, THE TRADE-OFF (flagged for the team lead's review). IBKR's "Precautions"
 are its own size and price checks; for an API order that trips one, the Gateway holds the order
@@ -86,14 +111,15 @@ ENV_PASSWORD = "IBKR_PAPER_PASSWORD"
 ENV_ACCOUNT = "QUANTT_IBKR_ACCOUNT"          # = quantt.broker.ibkr.ENV_ACCOUNT, pinned by a test
 
 TMPFS_ROOT = Path("/run")
-AUTO_RESTART = "03:00 AM"
-COLD_RESTART = "18:00"
+CLOSEDOWN = "03:03"            # nightly; = ibgw_watchdog.sh CLOSEDOWN and quantt/twin/feed.py (pinned by tests)
+AUTO_LOGOFF = "03:05 AM"       # inside the unit's RestartSec after CLOSEDOWN (THE NIGHT)
+COLD_RESTART = "18:03"         # Sunday
 PRECAUTIONS = {"keep": "no", "bypass": "yes"}
 
 FIXED = (("FIX", "no"), ("TradingMode", "paper"), ("AcceptNonBrokerageAccountWarning", "yes"),
          ("ExistingSessionDetectedAction", "primary"), ("AcceptIncomingConnectionAction", "reject"),
          ("ReadOnlyLogin", "no"), ("ReadOnlyApi", "no"), ("AllowBlindTrading", "yes"),
-         ("AutoRestartTime", AUTO_RESTART), ("ColdRestartTime", COLD_RESTART),
+         ("ClosedownAt", CLOSEDOWN), ("AutoLogoffTime", AUTO_LOGOFF), ("ColdRestartTime", COLD_RESTART),
          ("ReloginAfterSecondFactorAuthenticationTimeout", "no"), ("CommandServerPort", "0"),
          ("BindAddress", "127.0.0.1"), ("StoreSettingsOnServer", "no"), ("MinimizeMainWindow", "no"))
 KEYS = ("IbLoginId", "IbPassword", "OverrideTwsApiPort", "BypassOrderPrecautions") + tuple(k for k, _ in FIXED)
