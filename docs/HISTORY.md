@@ -4,7 +4,7 @@
 run the strategy on Alpaca: the IBKR system, the archive, ~140 dated research notes
 and a dozen research families. This page is what survives of them, so that nothing
 is rebuilt by accident. **The canonical record of what is dead is the KILLED table
-in `docs/RESEARCH_STATE.md`** — read it before proposing anything (`/graveyard`).
+in `docs/RESEARCH_STATE.md`** — read it before proposing anything.
 
 **Every deleted file is recoverable** from the git tag `pre-clean-slate`:
 
@@ -52,3 +52,17 @@ The IBKR-era code alone is also tagged `ibkr-final`.
 - **The ledger is a reconstruction; the broker is the fact.** Every IBKR halt in
   September came from the local ledger disagreeing with the account.
 - **Confident wrong numbers cost more than missing ones.** Fetch, don't recall.
+
+## The clean-up of 2026-12-23
+
+The team lead asked for the old agents, rulings and other leftovers to go, to start fresh.
+Deleted: every agent, skill, workflow and the research loop under `.claude/`; the superseded,
+finished and one-off rulings of `docs/SYSTEM.md` §5; the scripts of finished studies that nothing
+in use imports; and the result files that no code, test, setting or current document names. Older
+notes, the idea ledger, the evidence log and code comments still name some of them. Every one is at
+tag `pre-fresh-start-20261223`:
+
+```bash
+git show pre-fresh-start-20261223:<path>             # read one file
+git checkout pre-fresh-start-20261223 -- <path>      # bring it back
+```

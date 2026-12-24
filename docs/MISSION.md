@@ -198,6 +198,8 @@ Write tests for anything that places orders or computes signals for paper.
 
 ## 9. Claude tooling to build (audit `.claude/` first; upgrade rather than duplicate)
 
+*(Note, 2026-12-23: everything built from this section was deleted at the team lead's request, to start fresh. The brief below is unchanged.)*
+
 **Subagents** (`.claude/agents/`)
 - **market-historian-economist:** theory, crises and literature; writes the mechanism, history and counterparty sections of idea cards; maps state variables to regimes.
 - **signal-hunter:** turns idea cards into testable signals and runs Explore.

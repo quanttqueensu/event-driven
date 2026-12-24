@@ -758,7 +758,7 @@ def require_stage0_rulings(flags: pd.DataFrame, rulings_path: Path | str, *, key
     `flags`: the trial's Stage-0 flag table (one row per flag; `keys` identify it).
     `rulings_path`: the trial's rulings CSV -- the `keys` plus `ruling` (the ruled
     treatment, in words), `ruled_by` and `ruled_on` (ISO date), one row per flag. Its
-    path is declared in the pre-registration (`.claude/skills/prereg/SKILL.md`).
+    path is declared in the pre-registration.
     `stage0_rulings_template` writes the empty form.
 
     Raises `Stage0BlockError`, naming every flag concerned, when: the file is missing

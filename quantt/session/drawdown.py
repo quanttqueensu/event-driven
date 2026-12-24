@@ -131,7 +131,7 @@ never through `scripts/`), never a literal. UNITS: a drawdown line is a FRACTION
 of the high-water mark, in (0, 1), and halve < kill. A value >= 1 is a percent
 written where a fraction belongs. That is the units trap that once made
 `book_drawdown_suspend_pct` = 0.99 the tightest live limit in the book
-(.claude/skills/spec-change). It is refused, never rescaled.
+(.claude/rules/frozen-specs.md). It is refused, never rescaled.
 
 MODES (`MODES`; the book json's `risk.drawdown`; absent = off, run.drawdown_for)
 ------------------------------------------------------------------------------
@@ -249,7 +249,7 @@ def levels(spec: dict) -> dict:
             raise Unmeasured(
                 f"frozen spec risk.{key} is {v!r}: a drawdown line is a FRACTION of the "
                 f"high-water mark, in (0, 1); {v!r} reads as a percent (the units trap, "
-                f".claude/skills/spec-change). Refused, not rescaled")
+                f".claude/rules/frozen-specs.md). Refused, not rescaled")
         out[name] = float(v)
     if not out["halve"] < out["kill"]:
         raise Unmeasured(f"frozen spec risk.halve_drawdown {out['halve']} is not below "

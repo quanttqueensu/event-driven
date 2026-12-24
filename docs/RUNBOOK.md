@@ -1707,7 +1707,7 @@ team lead's go after the order list is shown (CLAUDE.md order-path rule 1).
    `eod_equity.csv` (the collector refuses a `from` on or before a row Alpaca has already
    written). A Monday, with the release at the weekend, keeps every decide, send and EOD row of
    one session on one broker.
-2. Commit the key in the book's settings file, through `/spec-change` (a new key; its absence is
+2. Commit the key in the book's settings file, by the procedure in `.claude/rules/frozen-specs.md` (a new key; its absence is
    proved a no-op by `quantt/session/tests/test_broker_switch_noop.py`), with its evidence entry:
    ```json
    "broker": {"name": "ibkr", "from": "YYYY-MM-DD",

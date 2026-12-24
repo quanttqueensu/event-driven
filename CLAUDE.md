@@ -105,10 +105,10 @@ that cannot be undone.
    **Who runs a prod release (team lead, 2026-11-23, `docs/SYSTEM.md` §5).** An
    agent in the team lead's session runs the release check, then merges to
    `main`, tags and installs on the VM. **Arming or disarming a book happens only
-   on the team lead's go in the session**, after the order list is shown. The
-   2026-11-02 standing authority (agents arming on their own) and the 2026-10-27
-   research-loop exception stay withdrawn (`docs/SYSTEM.md` §5 keeps both as
-   history).
+   on the team lead's go in the session**, after the order list is shown.
+   **There is no release check at present**: its workflow and reviewers were deleted
+   on 2026-12-23. Until a new one is built, say so and ask the team lead before any
+   release.
 2. **The trade phase is not idempotent, and the broker does not dedupe.** Open
    positions exclude unfilled MOC orders, so a second armed run's orders fill in
    the same auction and the book doubles. At Alpaca, `client_order_id` is unique
@@ -141,8 +141,8 @@ that cannot be undone.
 - **No lookahead.** Every estimated quantity uses data strictly before the date
   it is used on. State the alignment in a comment. Assert it at runtime.
 - **A new frozen-spec key must default to current behaviour**, and the no-op must
-  be *proved* by diffing sleeve output byte-for-byte with the key absent. Use
-  `/spec-change`.
+  be *proved* by diffing sleeve output byte-for-byte with the key absent. The
+  procedure is `.claude/rules/frozen-specs.md`.
 - **The frozen spec is the only authority on a live parameter.** Read it (through
   `scripts/cef/spec.py`); never write the literal. Scripts once baselined against
   a band width the book had left, and nothing errored.
@@ -205,7 +205,7 @@ yourself with bad code.
   `scripts/research/harness.py` (`EXEC_LAG`, `evaluate`, `report`, and the target
   builders). **Do not build another backtester**: extend this one, visibly. ML goes
   through `scripts/research/ml.py`. A sleeve with a different fill (an open, an
-  intraday window) states its convention and asserts it. `/harness`.
+  intraday window) states its convention and asserts it.
 - **Judge on gross signal. Do not model costs in research.** No cost grid, borrow
   haircut or slippage assumption, and no idea rejected on a guessed cost. Costs are
   measured from paper fills and appear only in a go-live proposal. **Borrow is the one
@@ -234,7 +234,7 @@ yourself with bad code.
 - **Keep the idea ledger.** Every idea tested gets one line in
   `desk/results/IDEA_LEDGER.md` (private) in the same commit: date, idea, data, gross
   result, status. `results/IDEA_LEDGER.md` here holds every line up to 2026-11-24
-  and, after it, analysts' lines only. It is a record, not a gate. Read both, and `/graveyard`, before starting:
+  and, after it, analysts' lines only. It is a record, not a gate. Read both before starting:
   a dead idea may be revived with a new angle (new data, mechanism, horizon or
   instrument). The most common past failure is a stale-price artifact; the second,
   a control group scoring as well as the treatment. Both are bugs to check for.
@@ -359,28 +359,17 @@ every network connection during tests (`ops/netguard.py`).
 
 ## The desk
 
-`.claude/README.md` is the map. `.claude/hooks/` is **advisory** — the
-SessionStart banner, a post-edit check and the status line; nothing blocks.
-Rebuilt on 2026-11-09 for the mission (`docs/MISSION.md` §9); where a skill,
-agent or workflow disagrees with this file, this file wins.
+**Emptied on 2026-12-23 to start fresh** (team lead, `docs/SYSTEM.md` §5.10): every
+agent, skill, workflow and the research loop was deleted. There are none until new ones
+are built, so do not name or call one from an older note. The old files are at tag
+`pre-fresh-start-20261223`, under `.claude/`; the tooling the mission asked for is
+`docs/MISSION.md` §9.
 
-Skills, by pipeline stage: `/hunt`, `/idea`, `/explore`, `/paper`,
-`/scoreboard`, `/combine`, `/go-live`; and `/harness`, `/graveyard`, `/repro`,
-`/next-task`, `/morning-brief`, `/spec-change`. `/paper` and `/scoreboard`
-describe a paper/shadow runner that is **not built or approved yet**: `/paper`
-refuses to start a book until `docs/SYSTEM.md` §5 records the design's approval.
-The pre-registration skill was removed on 2026-11-09; the IBKR-run skills were
-deleted on 2026-09-28 (tag `pre-clean-slate`, under
-`pre-clean-slate:_archive/claude_layer/`).
-
-Subagents. The mission's six seats: `market-historian-economist`,
-`signal-hunter`, `data-scout`, `portfolio-architect`, `execution-engineer`,
-`go-live-reviewer` (go-live stage only; it does not veto ideas earlier).
-Helpers at any stage: `quant-reviewer` (code), `beta-detector` (exposures and
-artifacts, reported, never a veto), `statistician`, `ml-engineer`,
-`data-analyst`. Domain seats: `market-structure-analyst`, `filings-analyst`,
-`deal-analyst`, `credit-situations-analyst`. The saved workflow `research-idea`
-chains them through one Explore run.
+What remains: `.claude/hooks/` is **advisory** (the SessionStart banner, a post-edit
+check and the status line; nothing blocks), and `.claude/rules/` loads path-scoped
+rules. `.claude/README.md` is the map. **A new agent or skill is named in this section
+in the same commit**: `python3 -m ops.doc_audit` checks it. Where one disagrees with
+this file, this file wins.
 
 **Scope is open, options and futures included** (team lead, 2026-11-09):
 `docs/SYSTEM.md` §5.

@@ -92,7 +92,7 @@ These replace pre-registrations for research (team lead, 2026-11-09,
 and are not rewritten.
 
 **An idea card** lives at `results/ideas/YYYY-MM-DD_<slug>.md` and answers, in at
-most a page (`docs/MISSION.md` §4.1; `/idea`):
+most a page (`docs/MISSION.md` §4.1):
 
 - **Mechanism**: the economic force that creates the mispricing.
 - **Counterparty**: who is on the other side, and why they keep trading that way.
@@ -108,5 +108,5 @@ result, status. The status words are defined at the top of the ledger. It is a
 record, not a gate: an idea set aside may return with a new angle, and the
 re-test is another line.
 
-A **go-live proposal** (`/go-live`) is the one document that carries measured
+A **go-live proposal** is the one document that carries measured
 costs and a bar, and the bar is specific to its strategy.

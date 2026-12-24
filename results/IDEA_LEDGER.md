@@ -22,6 +22,9 @@ gate (cost, factor exposure, the deflated bar) no longer applies.
 source gives it. Labels: `[V]` verified in the session that wrote the line, `[S]` copied from
 the named source file, `[U]` unverified.
 
+**Files removed on 2026-12-23.** Some cards, scripts and results named below were deleted in that
+day's clean-up. Read one with `git show pre-fresh-start-20261223:<path>`.
+
 ## From 2026-11-09
 
 | date | idea | data (last date) | gross result | status |

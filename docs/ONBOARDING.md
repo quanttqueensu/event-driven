@@ -199,7 +199,7 @@ Everyone, in your first days:
 | 5 | `docs/BRIEF.md` §1–§3 and §5 | the theory, how the instruments trade, the harness rules H1–H15 |
 | 6 | `docs/RESEARCH_STATE.md` | the trial counters, the verdict legend D1–D7, what is dead and why |
 | 7 | `src/deploy/sleeves/cef_discount.py` | the strategy, in code. Its docstrings carry most of the incident history |
-| 8 | `evaluate()` in `scripts/cef/band_frontier.py` | the one backtest every result must be comparable to (`/harness`) |
+| 8 | `evaluate()` in `scripts/cef/band_frontier.py` | the one backtest every result must be comparable to |
 | 9 | `docs/RUNNER.md`, "The session, in order" | how a day trades |
 | 10 | `results/cef/RESEARCH_PLAN_2026-10-09.md` | the programme the lanes work from |
 
@@ -218,17 +218,15 @@ Then your lane:
 | tool | use it |
 |---|---|
 | `python3 -m ops.orient` | first, every session |
-| `/graveyard` | **before proposing anything**: what has died, and how |
-| `/harness` | before writing any backtest |
-| `/repro` | before quoting any figure |
-| `/prereg` | to draft a pre-registration for a trial |
-| `/research-idea`, `/backtest-request` | saved workflows: an idea taken to a reviewed result; one backtest question, independently re-derived |
-| the subagents (`.claude/README.md`) | one research line of specialist seats: `statistician` before spending a trial (is the test powerful enough to find the effect?), `beta-detector` before trusting a result, `quant-reviewer` after writing research code |
+| `results/IDEA_LEDGER.md` and the KILLED table of `docs/RESEARCH_STATE.md` | **before proposing anything**: what has been tried, and what it showed |
+| `.claude/rules/research-harness.md` | before writing any backtest |
 
-A change to a frozen spec or a book json follows `/spec-change` on your branch,
-like any proposal; the team lead decides and releases it. The team lead's only:
-`/release-check`, `/daily-ops` (it reads prod's state directory), and everything in
-`docs/RUNBOOK.md`.
+The desk's agents, skills and workflows were deleted on 2026-12-23 so that new ones can be
+built; `CLAUDE.md`, "The desk", names whatever exists now.
+
+A change to a frozen spec or a book json follows `.claude/rules/frozen-specs.md` on your
+branch, like any proposal; the team lead decides and releases it. Releases and everything in
+`docs/RUNBOOK.md` are the team lead's only.
 
 ---
 
@@ -242,10 +240,10 @@ like any proposal; the team lead decides and releases it. The team lead's only:
 | **`shift(2)`** | decide at *t*, fill at *t+1*'s close, earn *t+2* | `docs/BRIEF.md` H1 |
 | **discount, z** | `100·(price − NAV)/NAV`; z-scored against the fund's own history, shifted a day | `docs/SYSTEM.md` §1 |
 | **band** | the no-trade band: trade a position back to the band's edge only when it drifts outside | `docs/SYSTEM.md` §1 |
-| **frozen spec** | the versioned JSON that fixes every live parameter; read only through `scripts/cef/spec.py` | `ops/specs/`, `/spec-change` |
+| **frozen spec** | the versioned JSON that fixes every live parameter; read only through `scripts/cef/spec.py` | `ops/specs/`, `.claude/rules/frozen-specs.md` |
 | **IC, TC, BR** | the signal's skill, the share of the ideal book that survives costs, and effective breadth: IR ≈ IC · TC · √BR | `docs/SYSTEM.md` §3 |
 | **trial, counter** | one tested specification; each data source counts its own, and the bar to pass rises with the count (√(2 ln N)) | `docs/RESEARCH_STATE.md` |
-| **pre-registration** | what a trial will test and what would kill it, written and approved before any return is computed | `/prereg` |
+| **pre-registration** | what a trial will test and what would kill it, written and approved before any return is computed | `docs/TEAM.md` §4 |
 | **zero-trial** | measurement that computes no strategy return, so spends no trial | `docs/RESEARCH_STATE.md` |
 | **D1–D7** | the verdict legend: no edge; costs eat it; old data only; it is beta; inventory; conditional; too few trades | `docs/RESEARCH_STATE.md` |
 | **holdout** | data sealed until a pre-registered test opens it, once | `CLAUDE.md`, "Hard rules: research" |
@@ -258,7 +256,7 @@ like any proposal; the team lead decides and releases it. The team lead's only:
 
 ## 7. When something is wrong
 
-- **A document says something you think is false**: check it (`/repro`), then fix
+- **A document says something you think is false**: check it (re-run the script it names), then fix
   it in a PR with a dated correction note, not a silent edit
   (`.claude/rules/documents.md`, rule 5).
 - **A figure you need is not in the repo**: it is a stated gap, never an estimate

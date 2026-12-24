@@ -336,6 +336,20 @@ def test_the_agent_layer_is_held_to_the_same_bar(fake_repo):
     assert _status(rep, "pointers:.claude/skills/spec-change/SKILL.md") == M.OK
 
 
+def test_an_empty_desk_is_ok_and_still_catches_a_deleted_seat(fake_repo):
+    """2026-12-23: every agent and skill was deleted, folders included. No folder is an
+    empty desk, not a fault; but CLAUDE.md naming a deleted seat must still be caught,
+    or a session goes looking for a reviewer that is not there."""
+    (fake_repo / "CLAUDE.md").write_text("There are no agents and no skills.\n")
+    rep = M.Report(); M.check_desk_inventory(rep)
+    assert _status(rep, "desk:agents") == M.OK
+    assert _status(rep, "desk:skills") == M.OK
+    (fake_repo / "CLAUDE.md").write_text("Ask `quant-reviewer`, then run `/harness`.\n")
+    rep = M.Report(); M.check_desk_inventory(rep)
+    assert _status(rep, "desk:agents") == M.DRIFT
+    assert _status(rep, "desk:skills") == M.DRIFT
+
+
 def test_live_prompts_are_held_to_the_figure_bar(fake_repo):
     (fake_repo / "docs/prompts").mkdir()
     w = fake_repo / "docs/prompts/W3_x.md"

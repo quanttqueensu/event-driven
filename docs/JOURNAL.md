@@ -501,3 +501,8 @@ from a named source; [doc] copied from a named note.
 - **release-20261129-1 installed** (E-2026-11-29-62), after two NO-GO release checks whose findings were fixed. The VM rebooted first. Core and C4 stayed armed ("Yes, keep both armed"); events and the twin were restored to armed as ruled on 2026-11-26.
 - **Found at the install** (E-2026-11-29-63): the Gateway had been down since IBC's Sunday 03:00 exit, and the C4 shadow feed refused. Both fixed in release-20261129-2 the same evening (E-2026-11-29-64).
 - **release-20261129-3** (team lead: "fix it all now"; E-2026-11-29-66): the site's latest-session row reads each book's record (E-2026-11-29-67); the site installer skips the always-on Gateway; the twin looks a second time at 30 s for an unanswered order; the twin's data feed hides every runtime folder; C4's reason line names why a held fund has no signal (E-2026-11-29-68). Open for the team lead: whether a held fund whose NAV repeats should be held rather than traded toward zero.
+
+## 2026-12-23 (Wed)
+
+- **The desk was cleaned up to start fresh** (E-2026-12-23-60, -61). Every agent, skill, workflow and the research loop, the scripts of finished studies and the unused result files were deleted; `docs/SYSTEM.md` §5 now holds only the rulings in force. All of it is at tag `pre-fresh-start-20261223` (`docs/HISTORY.md`).
+- **Open.** No release check exists until a new one is built (`docs/ROADMAP.md` 7.42).

@@ -7098,3 +7098,30 @@ that adds it does not exist when it is written.
 - source: the fund's press release (columbiathreadneedleus.com, q4_special_2026_press_release_-_seligman_premium_tech_growth_11.20.pdf), fetched 2026-12-23; the twin's `verify.json` of 2026-12-23 and ledger of 2026-12-22 on the VM; `quantt/twin/verify.py` @ `3308db1c`
 - supports: §5
 - status: current
+
+### E-2026-12-23-60 · Ruling: the old agents, rulings and leftovers go, so the desk starts fresh; section 5 keeps only the rulings in force
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - agents: "Everything" (every agent, skill, workflow and the research loop; "VM releases would have no release check until you build a new one") [V]
+  - rulings: "Keep only those in force", the list reviewed by the team lead before it is merged [V]
+  - files: "Unused research results" and "Old research scripts"; history documents were offered and not chosen, so they stay [V]
+  - git: "Merged and clean only": worktrees and local branches whose work is all in `main`; nothing on GitHub [V]
+- source: `docs/SYSTEM.md` @ `53f6b78` (section 5 before the rewrite); the new text on branch `fresh-start-20261223`
+- supports: §5
+- status: current
+
+### E-2026-12-23-61 · Method: the clean-up of 2026-12-23, on local branch `fresh-start-20261223`; nothing the live books run was changed but one message's text
+- kind: method
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - 1753 tracked files deleted: 36 of the agent layer, the rest scripts of finished studies and result files that no code, test, setting or current document names; each is at tag `pre-fresh-start-20261223` [V]
+  - `docs/SYSTEM.md` §5 rewritten by subject from the dated sections; it takes in rulings that had not reached it: the events book's 1.8x gross cap (2026-11-25), the deal screen's answers (2026-12-04), the review ladder (2026-12-06) and the two-day change (2026-12-23) [V]
+  - 40 worktrees and 106 local branches removed, each tagged `archive/<name>` on the laptop first and each contained in `origin/main` at `2f38b97` [V]
+  - in the live path only the text of one refusal changed (`quantt/session/drawdown.py`: it named a deleted skill, and now names `.claude/rules/frozen-specs.md`) [V]
+  - no release check exists from this date (`docs/ROADMAP.md` 7.42) [V]
+- source: `docs/SYSTEM.md` @ `53f6b78`; `ops/doc_audit.py` @ `53f6b78` (the base; the change on branch `fresh-start-20261223`)
+- supports: §5
+- status: current (branch `fresh-start-20261223`, local)

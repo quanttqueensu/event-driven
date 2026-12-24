@@ -12,14 +12,14 @@
 ## Does it touch the live path? (`docs/TEAM.md` §2)
 
 - [ ] **No**
-- [ ] **Yes**: which file(s) ______. A test fails against the old behaviour and passes now: ______. A frozen-spec or book-json change followed `/spec-change`
+- [ ] **Yes**: which file(s) ______. A test fails against the old behaviour and passes now: ______. A frozen-spec or book-json change followed `.claude/rules/frozen-specs.md`
 
 ## Checks (`CLAUDE.md` is the authority on each)
 
 - [ ] `python3 -m pytest` and `python3 -m ops.doc_audit --check` pass on this branch, after `git merge origin/main`
 - [ ] Every figure in a note names the script that reproduces it, its date, and the last date of each panel it used
 - [ ] Every table leads with gross P&L, with the 5 / 15 / 30bp grid beside it, labelled; comparisons are turnover-matched
-- [ ] `/graveyard` checked before proposing a new mechanism
+- [ ] `results/IDEA_LEDGER.md` and the KILLED table of `docs/RESEARCH_STATE.md` checked before proposing a new mechanism
 - [ ] No silent fallback, no invented value, no lookahead (alignment stated in a comment and asserted)
 - [ ] New external claims are in `docs/REFERENCES.md` with [V] / [S] / [U], under this lane's section prefix
 - [ ] No credential, no VM address, vault or subscription name, no account ID, and no row-level licensed data (CRSP, TRACE, WRDS) in any committed file

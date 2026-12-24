@@ -225,11 +225,11 @@ def check_desk_inventory(rep: Report) -> None:
     claude = _read("CLAUDE.md") or ""
     for kind, d in (("skill", REPO / ".claude/skills"),
                     ("agent", REPO / ".claude/agents")):
-        if not d.exists():
-            rep.add(f"desk:{kind}s", GONE, f"{d.relative_to(REPO)} does not exist")
-            continue
+        # An absent folder is an EMPTY desk (team lead, 2026-12-23: every agent and skill
+        # deleted, to start fresh), not a fault. The ghost check below still runs, so
+        # CLAUDE.md naming a deleted seat is caught.
         on_disk = {p.stem if p.is_file() else p.name for p in d.iterdir()
-                   if not p.name.startswith(".")}
+                   if not p.name.startswith(".")} if d.exists() else set()
         named = {n for n in on_disk if f"`{'/' if kind == 'skill' else ''}{n}`" in claude}
         missing_from_doc = sorted(on_disk - named)
         # and the reverse: a name CLAUDE.md lists that has no file
@@ -287,6 +287,9 @@ _KNOWN_DESK_NAMES = {
               # data-engineer (renamed data-scout), data-librarian,
               # portfolio-manager (renamed portfolio-architect), quant-trader
               # (renamed execution-engineer), event-econometrician.
+              # 2026-12-23: every seat and skill was deleted to start fresh (team
+              # lead, docs/SYSTEM.md §5.10). All names stay here, so CLAUDE.md
+              # naming a deleted one is a ghost.
               "market-historian-economist", "signal-hunter", "data-scout",
               "portfolio-architect", "execution-engineer", "go-live-reviewer"},
 }
@@ -578,7 +581,7 @@ def check_code_doc_pointers(rep: Report) -> None:
 
     Docstrings are where this repo keeps its incident history, so they cite
     documents constantly, and some of those citations sit in files that cannot
-    be touched casually -- the frozen spec needs /spec-change, the live sleeve
+    be touched casually -- the frozen spec has a procedure (.claude/rules/frozen-specs.md), the live sleeve
     needs a test. A stale pointer there misleads but breaks nothing, so it is a
     visible backlog rather than a failing gate.
     """
@@ -603,7 +606,7 @@ def check_code_doc_pointers(rep: Report) -> None:
              "(recover it from tag pre-clean-slate if needed): "
              + "; ".join(sorted(stale)[:10]) if stale
              else "no code or config cites a missing document"),
-            "repoint or drop the citation when the file is next edited; the frozen spec via /spec-change"
+            "repoint or drop the citation when the file is next edited; the frozen spec by .claude/rules/frozen-specs.md"
             if stale else "")
 
 

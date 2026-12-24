@@ -6,7 +6,7 @@ can later run as a SECOND spec of the same sleeve rather than as a copy of the
 z-score: `panel_source`, `nav_repeat_mask` (M1), `zero_volume_mask` (M2) and
 `below_min_names`. The live spec carries none of them, and the house rule is
 that a new key must default to current behaviour, PROVED byte-for-byte
-(CLAUDE.md; `/spec-change` step 3). The plan's §4 says it again for every C4
+(CLAUDE.md; `.claude/rules/frozen-specs.md`). The plan's §4 says it again for every C4
 step: the 13's plan.json and `plan_sha` stay byte-identical until C4 is
 switched on.
 

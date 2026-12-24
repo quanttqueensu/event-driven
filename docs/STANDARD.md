@@ -16,7 +16,7 @@
 | part | applies to | when |
 |---|---|---|
 | **A. The platform** | everything on the desk that runs on a schedule or can send an order, paper and shadow included | now: it is the target of the clean-up |
-| **B. Real money** | a book proposed for real capital | at its go-live proposal (`/go-live`). Real capital waits for a real-money broker (B1) |
+| **B. Real money** | a book proposed for real capital | at its go-live proposal. Real capital waits for a real-money broker (B1) |
 
 **Scope** (team lead, 2026-11-22: "everything on the desk"): the core CEF book, C4,
 the events account and its sleeves, the b6 benchmark, the shadow runner and its
@@ -65,7 +65,7 @@ recorded is a failure, not a waiver.
 |---|---|---|---|
 | A1.1 | Every session, human or agent, starts from `origin/main` or a branch made from it. A checkout behind `origin/main` is named at session start | On 2026-11-22 the main dev folder was 841 commits behind `origin/main` and held an untracked copy of `CLAUDE.md` from before 2026-11-09, so every session opened there loaded superseded rules [V, `git log --oneline HEAD..origin/main`] | orient TREES and the SessionStart banner: commits behind `origin/main` |
 | A1.2 | Every local branch and worktree has a reason to exist: an open pull request, a lane branch (`docs/TEAM.md` §3), or a commit in the last 14 days. Four things are always kept, because deleting them would lose work or break a running job: uncommitted changes in a worktree (and that worktree's branch), the main folder, the tree at the newest release tag, and a branch a VM clone follows (`shadow`). Anything else is tagged `archive/<branch>` and then deleted | On 2026-11-22 the team lead's laptop held 199 local branches and 143 worktrees [V, `git branch`, `git worktree list`] | a read-only script listing each branch and worktree with its reason, or "none" |
-| A1.3 | The rule in force on any subject can be found in one place | `docs/SYSTEM.md` §5 holds 41 dated ruling sections in 654 lines [V, 2026-11-22, counted on `origin/main` a624e13]; a later row supersedes an earlier one only where it says so, so the rule in force has to be reconstructed | a "rules in force" table at the head of §5, one row per subject, pointing at the ruling that holds; `ops.doc_audit` checks that every row points at a ruling that exists |
+| A1.3 | The rule in force on any subject can be found in one place | `docs/SYSTEM.md` §5 holds 41 dated ruling sections in 654 lines [V, 2026-11-22, counted on `origin/main` a624e13]; a later row supersedes an earlier one only where it says so, so the rule in force has to be reconstructed | §5 itself, which since 2026-12-23 holds only the rulings in force, one row per subject with its date |
 | A1.4 | `CLAUDE.md` holds only rules that do not change; anything about one path lives in `.claude/rules/` | `CLAUDE.md` is loaded into every session, and a long one is followed less reliably | the quarterly review (Part D) |
 | A1.5 | A written description of every control exists and matches the code | [KNIGHT] ¶9C: no "adequate written description of its risk management controls" | `docs/RUNNER.md` and this file; the audit compares them with the code |
 
@@ -143,7 +143,7 @@ With no alerts, the dashboard is the only alarm, so it has to show every failure
 | id | check | why | measured by |
 |---|---|---|---|
 | A8.1 | Prod runs only a release tag of `main`, and every unit on the VM runs from that one tag | `docs/ROADMAP.md` phase 6; [KNIGHT] ¶15 | `ops.prod_state`, per unit |
-| A8.2 | Every change to the live path is reviewed by someone other than its author, and `/release-check` passes on the exact commit that is tagged. The install follows the written steps in `docs/RUNBOOK.md` §8.6 | [RTS6] Art 11; [FINRA] §III; [KNIGHT] ¶15, ¶26 | the pull request's review; the skill's verdict, logged |
+| A8.2 | Every change to the live path is reviewed by someone other than its author, and a release check passes on the exact commit that is tagged. The install follows the written steps in `docs/RUNBOOK.md` §8.6 | [RTS6] Art 11; [FINRA] §III; [KNIGHT] ¶15, ¶26 | the pull request's review; the release check's verdict, logged. **A gap from 2026-12-23**: the check was deleted with the old agents and has no replacement yet |
 | A8.3 | The previous tag can be reinstalled with one documented command, rehearsed each quarter with A9. Before a rollback in an incident, check what the older code does with today's state | [KNIGHT] ¶27: uninstalling the new code "worsened the problem" | the rehearsal log |
 | A8.4 | Every release, install and arming is logged | `results/report/EVIDENCE_LOG.md`; [FINRA] §II (retrievable code versions) | the log; the release tags |
 | A8.5 | No account has two armed schedulers | `CLAUDE.md`, "Where it runs" | orient PROD's WARNING |
@@ -166,7 +166,7 @@ A rehearsed procedure, not only a written one (team lead, 2026-11-22).
 | A10.1 | Only named people and the prod VM can send orders. Keys live only in the vault (VM) and `config/.env` (laptop): never in a tracked file, a log or a chat. The repository is public | `CLAUDE.md` order-path rule 5; [15C3-5] (c)(2)(iii) | a secret scan in CI |
 | A10.2 | Two-factor sign-in on GitHub, Azure and every broker account | the desk's own choice; no source in Part C asks for it by name | the team lead's checklist |
 | A10.3 | Keys are rotated on a schedule, and at once after any exposure | `docs/ROADMAP.md` 1.1 | the team lead's log |
-| A10.4 | A list of everyone and everything with access that can change the book (GitHub admins, the VM's users, vault readers, broker logins). The VM's jobs run as a user without sudo; agents never read a key | [RTS6] Art 18(4); [FINRA] §IV; every seat's brief in `.claude/agents/` | the list; the audit |
+| A10.4 | A list of everyone and everything with access that can change the book (GitHub admins, the VM's users, vault readers, broker logins). The VM's jobs run as a user without sudo; agents never read a key | [RTS6] Art 18(4); [FINRA] §IV; `CLAUDE.md`, order-path rule 5 | the list; the audit |
 
 ---
 
@@ -181,8 +181,8 @@ Applies when a book is proposed for real capital. Part A must pass first.
 | B3 | One risk budget | One combined risk budget across every real-money account, measured daily, with each account's limits inside it (team lead, 2026-11-22; [15C3-5] (c)(1)(i), limits "in the aggregate"). Its levels are set at the first go-live proposal |
 | B4 | HALVE and KILL act | HALVE halves the next plan's gross. KILL sends nothing new, and only a person re-arms (team lead, 2026-11-22; [RTS6] Art 15(3); [FIA] §4.2) |
 | B5 | Concentration and liquidity | Per-name limits as a share of equity and of average daily volume, sized to the capital proposed |
-| B6 | Review | Agent review is enough: `quant-reviewer`, `/code-review` and `/release-check` (team lead, 2026-11-22) |
-| B7 | Each strategy | The go-live proposal (`/go-live`, `go-live-reviewer`), plus: an independent re-derivation of its backtest on the harness (`backtest-request`); a day-by-day comparison of its paper record with the backtest on the same dates; and how many variants of the idea were tried, from `results/IDEA_LEDGER.md`, with the Sharpe deflated for them ([DSR]). The paper record is forward data nobody had seen and weighs more than a holdout already looked at ([PSEUDO]). The bar is the strategy's own (`docs/MISSION.md` §1.8) |
+| B6 | Review | Agent review is enough (team lead, 2026-11-22). The reviewers it named were deleted on 2026-12-23 and need replacing first |
+| B7 | Each strategy | The go-live proposal, plus: an independent re-derivation of its backtest on the harness; a day-by-day comparison of its paper record with the backtest on the same dates; and how many variants of the idea were tried, from `results/IDEA_LEDGER.md`, with the Sharpe deflated for them ([DSR]). The paper record is forward data nobody had seen and weighs more than a holdout already looked at ([PSEUDO]). The bar is the strategy's own (`docs/MISSION.md` §1.8) |
 | B8 | First allocation | Set in each proposal; the sleeve ladder (team lead, 2026-11-18) is the default |
 | B9 | Daily acknowledgement | Deferred to the first go-live proposal (A5.3) |
 
@@ -216,7 +216,7 @@ Recorded so that nobody mistakes a choice for an oversight.
 |---|---|---|---|
 | Alerts | real-time alerts within five seconds ([RTS6] Art 16); errors as alerts and automated exposure alerts ([KNIGHT] ¶19, ¶25) | dashboard and logs only | team lead, 2026-11-22 |
 | An independent risk function | limits set and monitoring done by staff independent of trading ([FIA] §1.2; [RTS6] Art 16) | the team lead sets limits and trades; there is no separate risk function | not ruled: a three-person desk; asked again at the first go-live proposal |
-| Review of the order path | testing independent of the code's author ([FINRA] §III) | agent review (`quant-reviewer`, `/code-review`, `/release-check`) is enough | team lead, 2026-11-22 |
+| Review of the order path | testing independent of the code's author ([FINRA] §III) | agent review is enough | team lead, 2026-11-22 |
 | Review interval | annual ([15C3-5] (e); [RTS6] Art 9, Art 14(4)) | quarterly | stricter than the sources |
 
 ---
@@ -237,3 +237,4 @@ Recorded so that nobody mistakes a choice for an oversight.
 |---|---|---|
 | 2026-11-22 | Written. Parts A and B from the team lead's answers of 2026-11-22; Part C from primary sources fetched that day (`docs/REFERENCES.md` §12st) | for the team lead |
 | 2026-11-22 | Before merge, from the first audit (`results/ops/STANDARD_AUDIT_2026-11-22.md`): A1.2 names the four things always kept (uncommitted work, the main folder, the newest release tree, a branch a VM clone follows); the inventory kept the first three, and PR #99 adds the fourth | for the team lead, in PR #98 |
+| 2026-12-23 | The deleted agents, skills and workflows are no longer named; A8.2 and B6 say what is missing; A1.3 follows the rewritten `docs/SYSTEM.md` §5 | the clean-up, for the team lead |

@@ -148,7 +148,7 @@ def check_json(path: str, findings: list):
             "REVERT (usually: delete this key); (3) a change that alters "
             "traded behaviour needs a dated note under results/ (what changes, "
             "why, the revert) and a line in results/IDEA_LEDGER.md before the "
-            "session that trades it. Run /spec-change if you have not already.")
+            "session that trades it. Follow .claude/rules/frozen-specs.md if you have not already.")
 
 
 def main() -> int:

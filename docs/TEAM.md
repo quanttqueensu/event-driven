@@ -45,7 +45,7 @@ What the table means:
 
 Every file here can change what the book trades or how its orders are sent. A
 change to one goes through a pull request, a test that fails against the old
-behaviour (`CLAUDE.md`, "Hard rules: code"), the team lead's `/release-check`, and
+behaviour (`CLAUDE.md`, "Hard rules: code"), the team lead's release check, and
 a release tag. **Nothing merged into `main` reaches the VM until the team lead tags
 it and installs it** (`docs/RUNBOOK.md` §8.6).
 
@@ -53,7 +53,7 @@ it and installs it** (`docs/RUNBOOK.md` §8.6).
 |---|---|
 | `src/deploy/` | the strategy; `sleeves/cef_discount.py` is the book |
 | `quantt/` | the session runner, the broker clients (Alpaca, and IBKR for the twin), the IBKR twin that sends every book's orders from 2026-12-02 (`quantt/twin/`), the nightly collector, the prod installers |
-| `ops/specs/`, `ops/books/` | the frozen spec and the book json: governance objects, changed only through `/spec-change`. Each book json's `broker` key switches that book to the IBKR twin (`docs/RUNBOOK.md` §8.16) |
+| `ops/specs/`, `ops/books/` | the frozen spec and the book json: governance objects, changed only by the procedure in `.claude/rules/frozen-specs.md`. Each book json's `broker` key switches that book to the IBKR twin (`docs/RUNBOOK.md` §8.16) |
 | `ops/sleeves/events_sleeves.json`, `ops/twin/` | the events book's settings (its sleeves, its `broker` key and its capital at IBKR) and the IBKR twin's settings |
 | `ops/schedule/`, `ops/netguard.py` | the NYSE calendar and the network guard, both imported by `quantt/` |
 | `config/costs.yaml` | the cost model |
@@ -91,7 +91,7 @@ it and installs it** (`docs/RUNBOOK.md` §8.6).
 6. **The team lead reviews it**, then asks for changes or merges it. GitHub refuses
    anyone else's merge, push, force-push or deletion on `main`, and anyone else's
    creation, move or deletion of a protected tag (§6).
-7. **Prod is the team lead's alone**: `/release-check`, a release tag, the VM
+7. **Prod is the team lead's alone**: the release check, a release tag, the VM
    install. An analyst never deploys, and never needs to.
 
 ---
