@@ -62,6 +62,7 @@ PX, EX = "px", "exdates"
 # The capped books' ceiling on one name, as a fraction of the book (see THE CAPPED BOOKS above).
 # Read only by `_capped_book`; the uncapped `_book` never sees it.
 MAX_NAME_WEIGHT = 0.10
+LONG_ETF = "PCEF"            # Invesco CEF Income Composite ETF: the long leg of `after_capped_pcef` only
 
 
 def _sessions_after(d: dt.date, n: int) -> dt.date:
@@ -155,6 +156,23 @@ def after_capped(asof: dt.date, panels: dict) -> pd.Series:
     el = set(eligible(panels[PX], asof))
     shorts = _funds_with_ex_on(panels[EX], post_dates(asof)) & el
     return _capped_book(el - shorts, shorts)
+
+
+def after_capped_pcef(asof: dt.date, panels: dict) -> pd.Series:
+    """`after_capped`'s shorts, dates and cap, with the long leg held in one ETF of closed-end funds (PCEF).
+
+    The ETF carries exactly the shorts' gross, so the book is dollar neutral like the others; MAX_NAME_WEIGHT
+    does not bind it, because it is a basket and not one fund's risk. The shorts are taken from `after_capped`
+    itself and not recomputed, so on every session the two books differ in their long leg and in nothing else:
+    that is the comparison the book exists for. PCEF is not in the `cef_v1` universe, on purpose: adding it
+    there would make it a fund the other ex-date books could hold."""
+    w = after_capped(asof, panels)
+    shorts = w[w < 0]
+    if shorts.empty:
+        return pd.Series(dtype=float)                      # flat when `after_capped` is
+    if LONG_ETF in w.index:
+        raise ValueError(f"{LONG_ETF} is in the fund universe: the ETF leg would net into a fund weight")
+    return pd.concat([shorts, pd.Series({LONG_ETF: -float(shorts.sum())})])
 
 
 def before_after_capped(asof: dt.date, panels: dict) -> pd.Series:

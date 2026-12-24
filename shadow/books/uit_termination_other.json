@@ -1,0 +1,17 @@
+{
+ "slug": "uit_termination_other",
+ "card": "private: simonjarviss/quantt-research, desk/ (team lead, 2026-11-24: new research is private)",
+ "signal": "shadow.signals.uit_termination_other:all_events",
+ "panels": {
+  "px": {"path": "uit_terminations_other_v1_px.parquet", "date_col": "date", "required_asof": true}
+ },
+ "refresh": [
+  ["python3", "-B", "-m", "shadow.fetch.uit_other_px"]
+ ],
+ "fill": "next_close",
+ "notional_usd": 1000000,
+ "started": "2026-12-24",
+ "enabled": true,
+ "public": false,
+ "compare_to": "uit_termination"
+}
