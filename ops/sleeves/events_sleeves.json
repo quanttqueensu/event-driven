@@ -45,7 +45,7 @@
    "full_capital_usd": 132000.0,
    "backtest_vol_annual": 0.032,
    "capital_usd": 33000.0,
-   "enabled": true,
+   "enabled": false,
    "modelled_fill_cost_bp": 15.0
   },
   {
@@ -64,7 +64,7 @@
    "full_capital_usd": 97000.0,
    "backtest_vol_annual": 0.038,
    "capital_usd": 24250.0,
-   "enabled": true,
+   "enabled": false,
    "modelled_fill_cost_bp": 15.0
   },
   {
@@ -100,9 +100,9 @@
   {
    "slug": "uit_termination",
    "family": "unit_trust_terminations",
-   "full_capital_usd": 73000.0,
-   "backtest_vol_annual": 0.154,
-   "capital_usd": 18250.0,
+   "full_capital_usd": 119000.0,
+   "backtest_vol_annual": 0.0944,
+   "capital_usd": 59500.0,
    "enabled": true,
    "modelled_fill_cost_bp": 15.0,
    "promotion_waived": true
@@ -135,5 +135,6 @@
  "_note_promotion_waived": "Team lead, 2026-11-19, by question prompt: the ten-clean-session promotion rule of 2026-11-18 is WAIVED for these seven sleeves. At the 2026-11-18 close their shadow books had 6, 6, 5, 5, 1, 1 and 1 sessions. Read by quantt/sleeves/promote.py only (it stops printing `enabled: false` as the edit due); the runner does not read it. The ladder stands: every sleeve is still at a quarter of full_capital_usd. A sleeve added later carries no waiver unless the team lead gives one. docs/SYSTEM.md section 5, 2026-11-19; EVIDENCE_LOG E-2026-11-19-04.",
  "_note_uit_termination": "EIGHTH SLEEVE, a fifth family (team lead, 2026-11-19, by question prompt in both sessions: \"Yes, at a quarter size\" and \"Yes, add it\"; EVIDENCE_LOG E-2026-11-19-20): buy closed-end funds at the close of a unit trust's mandatory termination date, long only, at most 10% a fund. Sized like the others, one family's risk unit of 11,232 USD a year (pead_small_long 96,000 x 0.117): 11,232 / 0.1539 = about 73,000 full, 18,250 at a quarter. RE-DERIVED 2026-12-23: until then backtest_vol_annual was 0.081, from 225 sessions, which gave 139,000 and 34,750. The basis is in the private research repository. The three figures change together. broker.capital_usd stays at 170,500, so 16,500 of it is not given to a sleeve: moving the base of the record would need its own ruling. The ten-session wait is waived as for the seven. Its sibling uit_termination_big_sale is NOT a sleeve: shadow only. It may hold funds the core book also holds: the IBKR twin nets them into one order a symbol.",
  "_note_back_to_simulation": "FOUR SLEEVES GO BACK TO SIMULATION (team lead, 2026-12-24, on a decision card: \"Move all four\"): specdiv_wait, pead_small_long, units_exdate_after and units_exdate_before_after are `enabled`: false, which sets their targets to zero, so their positions close on the first session after the install; What can delay it: a held name without a close defers its whole sleeve (quantt/sleeves/net.py); a quarantined name holds the whole events book (quantt/session/switch.py); a name in ops/twin/residues.json, or whose net change is under min_order_usd, is held alone, and such a remnant has no expiry. BEFORE THE GO: compare the twin's dry-run order count, all books, with what each send slot can place, because the largest orders go first and a cut-off send leaves small longs whose hedge is already closed; and not on the session after a missed send. Their shadow books (shadow/books/) keep running, and are the simulation. Four sleeves stay on: specdiv_wait_small, cef_exdate_after_cap, cef_exdate_before_after_cap and uit_termination, 81,750 USD of capital. broker.capital_usd stays at 170,500: the collector builds every row of the record on it, so lowering it would restate the record, and that needs its own ruling. So max_gross_x_equity is still measured on 170,500 plus the ledger P&L, and is loose for four sleeves. The unit sleeves therefore do not move to their capped forms, as _note_exdate_cap planned, unless they are brought back. GOING BACK is a new release with `enabled`: true, never the previous tag.",
+ "_note_portfolio_2026_12_24": "UNIT TRUSTS RAISED, EX-DATES BACK TO SIMULATION (team lead, 2026-12-24, on a decision card: \"Raise unit trusts, simulate ex-dates\"; docs/SYSTEM.md section 5). uit_termination: full size 119,000 and capital 59,500, half of it. The size drops listed lenders (business development companies), which shadow/signals/uit_termination.py now bars by name: one family's risk unit of 11,232 USD a year / 0.0944, the backtest volatility without lenders, = about 119,000. The three figures change together, and the size must not be kept if that bar is removed. This supersedes the 73,000 and 18,250 in _note_uit_termination. HALF IS BY RULING, AHEAD OF THE LADDER: the sleeve has fewer than 20 position sessions, so quantt.sleeves.promote will report a quarter (29,750) as the edit due until 20 sessions whose fills track; do not make that edit on the report alone. cef_exdate_after_cap and cef_exdate_before_after_cap are `enabled`: false, which sets their targets to zero; their shadow books keep running. What can delay a close, and the order-count check before the go, are in _note_back_to_simulation. BEFORE THE GO, two conditions from the order-safety review: (1) the runner trades the decision files of the VM's shadow clone, which follows the branch `shadow` and not the release tag, so the lender bar (the signal, uit_funds_v1.csv and their test) must be on `shadow`, and the nightly's code line must show it, before this size is installed; (2) release the four sleeves of _note_back_to_simulation first and this change on a later session, because together they close about 190 names, which fit the 15:30 slot but not the later ones; in one release only if the twin's dry run shows about 175 orders or fewer, all books. Two sleeves stay on: specdiv_wait_small and uit_termination, 65,750 USD of capital. broker.capital_usd stays at 170,500. GOING BACK is a new release, never the previous tag.",
  "_note_exdate_cap": "THE CAPPED EX-DATE RULE (team lead, 2026-12-02, \"Cap names, keep units\"): the live ex-date sleeves move to at most 10% of the sleeve in one fund, both sides balanced. This release moves the two closed-end-fund sleeves; the two units sleeves follow once units_exdate_after_cap has ten clean shadow sessions. Done by slug: the old two are `enabled`: false, which sets their targets to zero, and the two `_cap` sleeves open in the same session; the twin nets the two, so only the difference trades. A name whose net change is under min_order_usd is held, so a remnant can stay booked under the old slug for some sessions: the exposure is right, the split of P&L between old and new slug is not until it clears. A name recorded in ops/twin/residues.json is not traded: cef_exdate_after keeps its TY until that entry is settled. Dollars are unchanged. The capped books read the panels their uncapped shadow books fetch, so those must stay enabled in the shadow runner. No waiver of the ten-session rule is set or needed. A new slug starts the ladder's count at zero. RELEASE: not on the session after a missed send, when the order list is longest. GOING BACK, once a session has traded on the new slugs, is a NEW RELEASE with the four `enabled` values swapped, never the previous tag: the old file does not list the new slugs, so the plan would refuse (quantt/sleeves/net.py)."
 }

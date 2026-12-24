@@ -51,11 +51,12 @@ def _syms(n):
     return tuple("FA" + chr(65 + k) for k in range(n))            # FAA, FAB, ...: tickers are letters
 
 
-def _w(asof, rows=None, px=None, notices=None):
+def _w(asof, rows=None, px=None, notices=None, kinds=None):
     px = _px() if px is None else px
     px = px[px["date"].dt.date <= asof]                         # what the engine hands the signal
     cal = sig.read_calendar([_row()] if rows is None else rows)
-    return sig._targets(asof, px, cal, None if notices is None else sig.read_notices(notices))
+    kinds = {r["symbol"]: sig.FUND for r in cal} if kinds is None else kinds
+    return sig._targets(asof, px, cal, None if notices is None else sig.read_notices(notices), kinds)
 
 
 # ------------------------------------------------------------------ alignment
@@ -334,6 +335,39 @@ def test_the_index_keeps_the_two_sponsors_and_the_notice_parser_reads_xml():
     assert b.parse_notice("<edgarSubmission><lastDayOfFiscalYear>2025-06-30</lastDayOfFiscalYear></edgarSubmission>") is None
 
 
+# ------------------------------------------------------------------ no listed lenders
+
+def test_a_listed_lender_is_never_held_and_the_other_funds_are_as_if_it_were_not_there():
+    syms = _syms(12)
+    rows = [_row(sym=s) for s in syms]
+    px = _px(syms=syms + ("LEND",))
+    kinds = {**{s: sig.FUND for s in syms}, "LEND": sig.LENDER}
+    for d in (DAYS[I - 1], DAYS[I], DAYS[I + 1]):
+        got = _w(d, rows=rows + [_row(sym="LEND")], px=px, kinds=kinds)
+        assert "LEND" not in got.index and got.to_dict() == _w(d, rows=rows, px=px).to_dict() and len(got) == 12
+    assert _w(DAYS[I], rows=[_row(sym="LEND")], px=px, kinds=kinds).empty
+
+
+def test_a_symbol_nobody_has_classified_is_refused_by_name_not_assumed_to_be_a_fund():
+    with pytest.raises(sig.CalendarError, match="AAA is not in uit_funds_v1.csv"):
+        _w(DAYS[I], kinds={"BBB": sig.FUND})
+
+
+def test_the_funds_file_is_refused_on_an_unknown_kind_or_a_symbol_listed_twice():
+    for rows in ([{"symbol": "AAA", "kind": "bank"}], [{"symbol": "AAA", "kind": ""}], [{"symbol": "", "kind": "fund"}],
+                 [{"symbol": "AAA", "kind": "fund"}, {"symbol": "AAA", "kind": "lender"}]):
+        with pytest.raises(sig.CalendarError):
+            sig.read_kinds(rows)
+
+
+def test_both_lines_read_the_committed_funds_file(monkeypatch):
+    # the wiring, not only the helper: each line is handed the file's own classification
+    seen = []
+    monkeypatch.setattr(sig, "_targets", lambda asof, px, cal, notices, kinds: seen.append(kinds))
+    sig.all_events(DAYS[I], {"px": None}), sig.big_sale(DAYS[I], {"px": None})
+    assert seen == [sig.read_kinds(_stored("uit_funds_v1.csv"))] * 2
+
+
 # ------------------------------------------------------------------ the committed files
 
 def _stored(name):
@@ -356,6 +390,10 @@ def test_the_stored_calendar_is_well_formed_and_every_row_names_its_filing():
     for u in _stored("uit_terminations_v1_unparsed.csv"):
         assert u["accession"] and u["reason"] and u["url"].startswith("https://www.sec.gov/Archives/edgar/data/")
     sig.read_notices(_stored("uit_notices_v1.csv"))
+    # a rebuilt calendar must not bring in a listed lender, or a symbol nobody has classified
+    kinds = sig.read_kinds(_stored("uit_funds_v1.csv"))
+    assert [r["who"] for r in cal if sig.is_lender(r["symbol"], kinds, r["who"])] == []
+    assert {"ARCC", "MAIN", "PSEC", "FSK"} <= {s for s, k in kinds.items() if k == sig.LENDER}
 
 
 def test_both_book_files_load_and_name_the_two_lines():

@@ -257,7 +257,8 @@ session of 2026-12-02 (§5, 2026-11-30 and 2026-12-01; `EVIDENCE_LOG` E-2026-12-
   `ops/sleeves/events_sleeves.json`, 170,500 USD at the team lead's ruling of
   2026-11-30, then the sum of its eight sleeves' own capital (§5); from the release for
   2026-12-28 the sleeves use 154,000 of it, the unit-trust sleeve having been cut.
-  Once the four sleeves of the 2026-12-24 ruling go back to simulation (§5), they use 81,750. The book's
+  Once the four sleeves of the 2026-12-24 ruling go back to simulation (§5), they use 81,750;
+  with that day's second ruling (unit trusts raised, the ex-date pair off), 65,750. The book's
   Alpaca send stands down by itself every session (exit 7, `AT_IBKR`). The twin sends
   a book's set only while that book's own send unit is armed (`DRY_RUN=0` with
   `AUTO_ARMED`) and no halt names it, so arming, disarming and halting a book work
@@ -1351,6 +1352,16 @@ found small orders costly against what these sleeves are expected to earn (`EVID
 |---|---|
 | Whether large special dividends (`specdiv_wait`), earnings drift (`pead_small_long`) and the two unit ex-date sleeves (`units_exdate_after`, `units_exdate_before_after`) go back to simulation; the other choices were to keep earnings drift, or to keep all eight | **"Move all four."** `enabled` is false in `ops/sleeves/events_sleeves.json`, which closes their positions on the first session after the install; their shadow books keep running. It goes through a normal release, with the closing orders shown to the team lead before anything is sent. The book's stated capital stays at $170,500 |
 
+### Team lead, 2026-12-24 — unit trusts raised, ex-date sleeves back to simulation
+
+Asked on a decision card later the same day (`EVIDENCE_LOG` E-2026-12-24-80). It changes the two
+rulings above it that touch these sleeves: the ex-date pair no longer stays on, and the
+unit-trust sleeve leaves the quarter size of 2026-11-19.
+
+| question | ruling |
+|---|---|
+| Which portfolio to prepare for the next paper release; the other choices were to raise unit trusts and keep the ex-date pair, or to keep the sizes of the release for 2026-12-28 | **"Raise unit trusts, simulate ex-dates."** `uit_termination` goes to $59,500, half of a full size of $119,000 that assumes it never holds a listed lender (business development company); `shadow/signals/uit_termination.py` bars them by name. `cef_exdate_after_cap` and `cef_exdate_before_after_cap` are `enabled` false and their shadow books keep running. Core and C4 stay at $100,000 each. Half is ahead of the ladder of 2026-11-18, by this ruling. It installs only after the team lead has seen the final release and its orders |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |
@@ -1424,3 +1435,4 @@ found small orders costly against what these sleeves are expected to earn (`EVID
 | 2026-12-24 | §5 records the team lead's ruling on the paper books: `order-approver` gives the go before a paper book is armed; real money is unchanged. | team lead, in the session |
 | 2026-12-24 | §5 records the team lead's ruling of 2026-12-24 to turn the hold rule (`hold_one_name`) on for the paper account once its order-safety review passes. | team lead, in the session |
 | 2026-12-24 | §5 records the team lead's ruling of 2026-12-24: four event sleeves go back to simulation ("Move all four"); §4 follows. | team lead, on a decision card |
+| 2026-12-24 | §5 records the team lead's second ruling of 2026-12-24 on the event sleeves: unit trusts to $59,500 without listed lenders, the ex-date pair back to simulation; §4 follows. | team lead, on a decision card |
