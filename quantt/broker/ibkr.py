@@ -667,8 +667,8 @@ class IBKRClient:
         ib.RequestTimeout = REQUEST_TIMEOUT_S    # every blocking request bounded (REQUEST_TIMEOUT_S)
         c = self.config
         try:
-            # raiseSyncErrors (release check 5, 2026-11-26): ib_async 2.1.0's connect syncs positions,
-            # open orders, account values and executions, and with the default False a sync request
+            # raiseSyncErrors (release check 5, 2026-11-26): ib_async 2.1.0's connect syncs what
+            # fetchFields names (below), and with the default False a sync request
             # that times out is only LOGGED, leaving an empty or partial cache that `positions()` would
             # return as the account [V: ib_async/ib.py connect/connectAsync, the installed 2.1.0]. With
             # True it raises ConnectionError, refused here as NotConnected (epoch and the saved read).
@@ -678,12 +678,22 @@ class IBKRClient:
             # have been the first ever to make them, and with raiseSyncErrors a slow completed-orders
             # reply refuses the send. The twin never reads the cache they fill: the guard and
             # open_orders() ask reqAllOpenOrders() themselves, and place_moc judges an order only from it.
+            # No EXECUTIONS either (2026-12-24): 4df8be53, titled "no order fetches at connect", had dropped
+            # the two order requests and kept this one. Asked here it ran last, under CONNECT_TIMEOUT_S, and
+            # one slow reply refused the whole connection: the 15:30 send of 2026-12-07. The guard, the
+            # probe and the verify each ask reqExecutions() themselves (raw_executions), so none needs it.
+            # IT DID ONE THING MORE: IT BLANKED EVERY COMMISSION. ib_async writes a commission report into
+            # the FIRST copy it holds of a fill (wrapper.fills), which was this request's; raw_executions
+            # reads its own request's copies, the second, whose reports stay at the library's default
+            # (execId '', read as "no report"). So until 2026-12-24 verify.json's commissions were missing
+            # whatever IBKR sent. Asked once, the report lands in the row the verify saves. Commissions feed
+            # verify's report-only net-liquidation residual; shares, prices and P&L never read them.
             sf = self._mod.StartupFetch
             # account=: the account-updates subscription is for the expected account by name, never
             # left to ib_async's "the only managed account" pick (the VM's CAD rate came back empty).
             ib.connect(c.host, c.port, clientId=c.client_id, timeout=CONNECT_TIMEOUT_S,
                        readonly=(self.mode == "read"), raiseSyncErrors=True, account=c.account,
-                       fetchFields=sf.POSITIONS | sf.ACCOUNT_UPDATES | sf.SUB_ACCOUNT_UPDATES | sf.EXECUTIONS)
+                       fetchFields=sf.POSITIONS | sf.ACCOUNT_UPDATES | sf.SUB_ACCOUNT_UPDATES)
         except Exception as e:  # noqa: BLE001 -- re-raised as the named refusal, never swallowed
             # ib_async names every managed account in its sync errors: register them before any message.
             for _, other in _SYNC_NAME_RE.findall(str(e)):

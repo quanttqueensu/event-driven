@@ -1293,7 +1293,7 @@ E-2026-12-21-01).
 
 | question | ruling |
 |---|---|
-| How to stop a hung Gateway from missing sessions: a watchdog installed tonight, the same with the three send slots of release-20261208-1, or built only | **"Watchdog tonight."** A root timer (03:15, 08:45, 11:45, 15:05 Mon-Fri; 18:20 Sunday) restarts `quantt-ibgw.service` when nothing listens on its API port at three looks a minute apart, never in a twin window or beside a twin job, at most 3 times a day; it never connects to the Gateway (`quantt/deploy/vm/ibgw_watchdog.sh`). The three slots stay out of this release. "No phone" stands: the watchdog sends no alert |
+| How to stop a hung Gateway from missing sessions: a watchdog installed tonight, the same with the three send slots of release-20261208-1, or built only | **"Watchdog tonight."** A root timer (03:15, 08:45, 11:45, 15:05 Mon-Fri; 18:20 Sunday) restarts `quantt-ibgw.service` when nothing listens on its API port at three looks a minute apart, never in a twin window or beside a twin job, at most 3 times a day; it never connects to the Gateway (`quantt/deploy/vm/ibgw_watchdog.sh`). The three slots stay out of this release. "No phone" stands: the watchdog sends no alert. Amended 2026-12-24: the watchdog also makes one read-only connection to see whether the Gateway is logged in, under the team lead's ruling "Login check + restart" of 2026-11-30; the times are in quantt/deploy/install_twin_vm.sh. |
 
 ### Team lead, 2026-12-23 — a session with no ledger value
 

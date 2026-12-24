@@ -523,7 +523,9 @@ def test_the_gateway_restart_the_feed_avoids_is_the_one_ibc_sets():
     from quantt.deploy import ibc_config as C
     text = C.render({C.ENV_USERNAME: "u", C.ENV_PASSWORD: "p"}, api_port=4002, order_precautions="keep")
     kv = dict(ln.split("=", 1) for ln in text.splitlines() if "=" in ln and not ln.startswith("#"))
-    assert dt.datetime.strptime(kv["AutoRestartTime"], "%I:%M %p").time() == FD.GATEWAY_RESTART_ET
+    assert dt.datetime.strptime(kv["ClosedownAt"], "%H:%M").time() == FD.GATEWAY_RESTART_ET
+    from quantt.deploy.tests.test_ibgw_night import RESTART_S         # and it is up again inside the feed's pad
+    assert dt.timedelta(seconds=RESTART_S) < FD.RESTART_PAD[1]
 
 
 # ------------------------------------------------------------------ the VM's faults of 2026-11-27 to 12-01

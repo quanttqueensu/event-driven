@@ -27,14 +27,15 @@
 #   /var/cache/quantt-ibgw/            the two downloads, kept only if their sha256 is the pinned one
 #   /home/quantt/Jts/ibgateway/<major> the IB Gateway, installed unattended as quantt (install4j -q -dir)
 #   /opt/ibc-<version>                 IBC, unpacked, root-owned and read-only to quantt
-#   /opt/quantt-ibgw/bin/              ibgw_run.sh, ibc_config.py and ibgw_watchdog.sh copied from the code, root-owned
+#   /opt/quantt-ibgw/bin/              ibgw_run.sh, ibc_config.py, ibgw_watchdog.sh and ibgw_login_check.py copied
+#                                      from the code, root-owned
 #   <state>/twin                       the twin's state directory (0700, quantt)
 #   quantt-ibgw-secret.service         vault -> /run/quantt-ibgw/login.env (paper username, password)
 #   quantt-twin-secret.service         vault -> /run/quantt-twin/ibkr.env (the expected account id)
 #   quantt-ibgw.service                Xvfb + IBC + the Gateway; config.ini generated into tmpfs
 #   quantt-ibgw-vnc.service            ON DEMAND only: x11vnc on 127.0.0.1:5947 for a manual login
-#   quantt-ibgw-watchdog .service + .timer   root: restarts quantt-ibgw.service when its API port stays
-#                                      closed (quantt/deploy/vm/ibgw_watchdog.sh; team lead 2026-12-21)
+#   quantt-ibgw-watchdog .service + .timer   root: restarts quantt-ibgw.service when its API port stays closed,
+#                                      or open with nobody logged in (quantt/deploy/vm/ibgw_watchdog.sh)
 #   quantt-twin-send / -verify / -probe .service + .timer
 #   (the port filter, quantt-ibgw-firewall.service, is the bootstrap's: bootstrap_ibgw.sh; checked here)
 #   /srv/quantt-ibkr-feed[-staging]    B10's feed directory (quantt:quantt-shadow 2750) and its requests/
@@ -71,18 +72,20 @@
 #            evening ones retries, 07:00 the catch-up of a session whose evening slots a reboot missed
 #            (booked from its saved read; re-review 1). Each saves the IBKR read at once (IBKR keeps only today's
 #            executions); a session already booked is left alone.
-#   probe    09:00 12:00 15:15 Mon-Fri and 19:30 Sunday (after IBC's 18:00 Sunday cold restart): read-only,
+#   probe    09:00 12:00 15:15 Mon-Fri and 19:30 Sunday (after IBC's 18:03 Sunday cold restart): read-only,
 #            so a logged-out Gateway shows on the daily page before a send would miss.
-#   The Gateway restarts itself daily at 03:00 (IBC AutoRestartTime), outside 12:20-13:00, 15:20-16:00,
-#   17:30-18:00 and the 22:00-01:00 decides.
-#   watchdog 03:15 08:45 11:45 15:05 Mon-Fri and 18:20 Sunday: after IBC's 03:00 daily and 18:00 Sunday
-#            restarts, and before each probe and send window. On 2026-12-09 and 2026-12-15 the 03:00
-#            restart hung at "Authenticating" with the API port closed until Sunday's cold restart, and
-#            7 of 9 sessions sent nothing (EVIDENCE_LOG E-2026-12-21-01). It restarts the unit only when
-#            nothing listens on the port at three looks a minute apart, never in a window above, never
-#            while a twin job runs or a person is logged in through VNC, at most 3 times a day; it never
-#            connects to the Gateway. A run ends within about 7 min 40 s, before the probe that follows it
-#            (09:00, 12:00, 15:15).
+#   The Gateway ends itself every night at 03:03 and this unit's RestartSec starts it again at 03:08 with a
+#   full login (quantt/deploy/ibc_config.py, THE NIGHT), outside 12:20-13:00, 15:20-16:00, 17:30-18:00 and
+#   the 22:00-01:00 decides. Until 2026-12-24 it restarted in its own process at 03:00, which hung three
+#   times; 7 of the 8 sessions from 2026-12-09 to 2026-12-18 sent nothing (EVIDENCE_LOG E-2026-12-21-01).
+#   watchdog 03:23 04:23 08:43 11:41 14:53 Mon-Fri and 18:23 Sunday: twice after the nightly start, so a
+#            failed login is tried again before the morning, then before each probe and send window. It
+#            restarts the unit when the port is closed at three looks a minute apart, or open with nobody
+#            logged in at six looks over five minutes, or (at night) when it was not restarted; never in a
+#            window above, never while a twin job runs or a person is logged in through VNC, and at most once
+#            a slot, so failed logins at night never use up the restart of 11:41 or 14:53. A run ends within
+#            14 min 30 s, before the probe that follows it (09:00, 12:00, 15:15). Neither a run nor the
+#            restart it makes starts in the same minute as another job on this VM (944 MB; a test reads all).
 #
 # MEMORY (free hosting: Standard_B2pts_v2, 944 MB, about 634 MB available, 2 GB swap; 2026-11-25).
 #   JVM heap -Xmx${HEAP_MB}m in the Gateway's ibgateway.vmoptions. IBKR's "4000 MB" is a heap
@@ -211,6 +214,11 @@ check_root_zone_window() {
   command -v runuser >/dev/null 2>&1 || die "runuser not found"
   [ "$(timedatectl show -p Timezone --value)" = "${TZ_NAME}" ] || die "system zone is not ${TZ_NAME}"
   dow="$(date +%u)"; hm="$(date +%H%M)"
+  # Any day (2026-12-24): the Gateway closes at 03:03 and starts at 03:08. Restarted by this script in between,
+  # it would log in twice within minutes, and the 03:03 closedown could end the login this script waits for.
+  if [ "${hm}" -ge 0255 ] && [ "${hm}" -lt 0315 ]; then
+    die "it is ${hm} New York, inside the Gateway's nightly closedown and start (0255-0315); run this after 03:15"
+  fi
   if [ "${dow}" -le 5 ]; then
     for w in "1220 1300" "1520 1600" "1730 1800"; do
       set -- ${w}
@@ -223,7 +231,7 @@ check_root_zone_window() {
   [ -z "$(echo "${running}" | tr -d ' ')" ] || die "a twin job is running: ${running}"
   # A watchdog run in its looks would act on the Gateway this script restarts (release check of 50c2f55).
   case "$(systemctl show -p ActiveState --value quantt-ibgw-watchdog.service 2>/dev/null)" in
-    activating|active|reloading|deactivating) die "quantt-ibgw-watchdog.service is running; wait for it to end (at most 10 minutes)" ;;
+    activating|active|reloading|deactivating) die "quantt-ibgw-watchdog.service is running; wait for it to end (at most 16 minutes)" ;;
   esac
 }
 
@@ -236,7 +244,7 @@ check_layout() {
     [ -f "${PROD}/${f}" ] || die "the books' clone ${PROD} lacks ${f} (QUANTT_BOOKS_CLONE)"
   done
   [ -x "${PY}" ] || die "${PY} is not an executable interpreter"
-  for f in quantt/twin/run.py quantt/broker/ibkr.py quantt/deploy/ibc_config.py quantt/deploy/vm/ibgw_run.sh quantt/deploy/vm/ibgw_watchdog.sh ops/twin/ibkr_twin.json \
+  for f in quantt/twin/run.py quantt/broker/ibkr.py quantt/deploy/ibc_config.py quantt/deploy/vm/ibgw_run.sh quantt/deploy/vm/ibgw_login_check.py quantt/deploy/vm/ibgw_watchdog.sh ops/twin/ibkr_twin.json \
            quantt/twin/feed.py quantt/broker/ibkr_market.py ops/twin/ibkr_feed.json \
            quantt/twin/residues.py ops/twin/residues.json quantt/twin/quarantine.py; do
     [ -f "${CODE}/${f}" ] || die "${CODE}/${f} is missing"
@@ -415,6 +423,7 @@ install_bin() {
   install -o root -g root -m 644 "${CODE}/quantt/deploy/vm/ibgw_check_display.py" "${BIN}/ibgw_check_display.py"
   install -o root -g root -m 644 "${CODE}/quantt/deploy/vm/own_dir.py" "${BIN}/own_dir.py"
   install -o root -g root -m 755 "${CODE}/quantt/deploy/vm/ibgw_watchdog.sh" "${BIN}/ibgw_watchdog.sh"
+  install -o root -g root -m 644 "${CODE}/quantt/deploy/vm/ibgw_login_check.py" "${BIN}/ibgw_login_check.py"
 }
 
 make_state() {
@@ -686,6 +695,8 @@ Environment=HOME=${RUN_HOME}
 # Restart=always (2026-11-29): IBC's Sunday 03:00 restart ENDS the process with status 0, and under
 # Restart=on-failure systemd left the Gateway down all Sunday (release-20261129-1's install found it).
 # A person's `systemctl stop` still stops it: systemd never restarts a unit stopped by hand.
+# RestartSec=300 is also the nightly gap (2026-12-24): IBC ends the Gateway at 03:03, and this starts it at
+# 03:08 with a full login. The Gateway's own 03:05 logoff must fall inside it (ibc_config.py, THE NIGHT).
 # Re-review N2: the Gateway does not start unless the port filter is loaded (as root: the "+").
 ExecStartPre=+/bin/sh ${BIN}/ibgw_check_firewall.sh $(id -u "${RUN_USER}") $(id -u "${SHADOW_USER}")
 ExecStartPre=/usr/bin/python3 -I -B ${BIN}/ibc_config.py --login-env ${LOGIN_RUN}/login.env --out ${IBC_RUN}/config.ini --api-port ${GW_PORT} --order-precautions ${PRECAUTIONS}
@@ -736,34 +747,36 @@ UNIT
   timer feed-close "Mon..Fri *-*-* 13:20:00" "Mon..Fri *-*-* 16:20:00"
   timer feed-evening "Mon..Fri *-*-* 19:05:00"
   unit_file quantt-ibgw-watchdog.service <<UNIT
-# quantt-ibgw-watchdog.service : restarts quantt-ibgw.service when nothing listens on its API port
+# quantt-ibgw-watchdog.service : restarts quantt-ibgw.service when nobody is logged in behind its API port
 # ${GW_PORT} (PAPER). ${TAG}. WRITTEN by quantt/deploy/install_twin_vm.sh.
-# ROOT, because systemctl restart needs it; it never connects to the Gateway and never sends,
-# reads or cancels an order. Every condition, the cap and the record: quantt/deploy/vm/ibgw_watchdog.sh.
+# ROOT, because systemctl restart needs it; its one connection to the Gateway is the read-only login check,
+# as ${RUN_USER}; it never sends, reads or cancels an order. Every condition, the cap and the record:
+# quantt/deploy/vm/ibgw_watchdog.sh.
 [Unit]
 Description=QUANTT IB Gateway watchdog (${TAG})
 After=quantt-ibgw.service
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh ${BIN}/ibgw_watchdog.sh --port ${GW_PORT} --record ${LOGS}/ibgw-watchdog.record
-TimeoutStartSec=600
+ExecStart=/bin/sh ${BIN}/ibgw_watchdog.sh --port ${GW_PORT} --lock ${STATE}/${LOCK_NAME} --record ${LOGS}/ibgw-watchdog.record
+TimeoutStartSec=960
 StandardOutput=append:${LOGS}/ibgw-watchdog.out.log
 StandardError=append:${LOGS}/ibgw-watchdog.err.log
 UNIT
   unit_file quantt-ibgw-watchdog.timer <<UNIT
 # quantt-ibgw-watchdog.timer : New York wall-clock time. Persistent=false: a missed run is not replayed.
-# After IBC's own restarts (03:00 daily, 18:00 Sunday) and before the probe and send windows; never in
-# 12:20-13:00, 15:20-16:00 or 17:30-18:00 (the header's THE TIMES).
+# After the Gateway's nightly start (03:08) and Sunday's cold restart (18:03), and before the probe and send
+# windows; never in 12:20-13:00, 15:20-16:00 or 17:30-18:00 (the header's THE TIMES).
 [Unit]
 Description=QUANTT IB Gateway watchdog schedule
 
 [Timer]
-OnCalendar=Mon..Fri *-*-* 03:15:00
-OnCalendar=Mon..Fri *-*-* 08:45:00
-OnCalendar=Mon..Fri *-*-* 11:45:00
-OnCalendar=Mon..Fri *-*-* 15:05:00
-OnCalendar=Sun *-*-* 18:20:00
+OnCalendar=Mon..Fri *-*-* 03:23:00
+OnCalendar=Mon..Fri *-*-* 04:23:00
+OnCalendar=Mon..Fri *-*-* 08:43:00
+OnCalendar=Mon..Fri *-*-* 11:41:00
+OnCalendar=Mon..Fri *-*-* 14:53:00
+OnCalendar=Sun *-*-* 18:23:00
 AccuracySec=1s
 Persistent=false
 Unit=quantt-ibgw-watchdog.service
@@ -856,7 +869,8 @@ summary() {
 IBKR twin installed (${TAG}). NOT ARMED: every twin job unit has DRY_RUN=1, no AUTO_ARMED was written$( [ -n "${STAGING}" ] && echo ", and STAGING forces DRY_RUN=1 and QUANTT_TWIN_STAGING=1: it can never send" ).
   state ${STATE}; code ${CODE}; Gateway ${GW_VERSION} (heap ${HEAP_MB} MB, MemoryMax ${MEM_MAX}); IBC ${IBC_VERSION}; order precautions: ${PRECAUTIONS}
   B10 feed: ${FEED} (read by ${SHADOW_USER}); timers 13:20/16:20 after-close and 19:05 evening; port filter: table inet quantt_ibgw
-  Gateway watchdog: 03:15 08:45 11:45 15:05 Mon-Fri, 18:20 Sunday; record ${LOGS}/ibgw-watchdog.record
+  Gateway: ends 03:03 nightly, starts 03:08 with a full login (Sunday also 18:03)
+  Gateway watchdog: 03:23 04:23 08:43 11:41 14:53 Mon-Fri, 18:23 Sunday; record ${LOGS}/ibgw-watchdog.record
 
 NEXT, BY HAND (docs/RUNBOOK.md §9):
  1. Read the login:     sudo tail -n 40 ${LOGS}/ibgw.out.log

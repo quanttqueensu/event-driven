@@ -7245,3 +7245,27 @@ that adds it does not exist when it is written.
 - source: `quantt/twin/combine.py` @ `9c2f176d` (before the change); `quantt/twin/config.py` @ `a5a59afb`
 - supports: §5
 - status: current; not installed at the time of writing
+
+### E-2026-12-24-60 · Build: the IB Gateway logs in afresh every night, and the watchdog catches one that is open but not logged in; on branch `gateway-fresh-login`, not installed
+- kind: release
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - the fault: the in-process restart at 03:00 hung on 2026-12-09, 2026-12-15 and 2026-12-22; 7 of the 8 sessions from 2026-12-09 to 2026-12-18 sent no order (E-2026-12-21-01 and `docs/SYSTEM.md` §5 say 7 of 9; there are eight sessions between those dates) [V]
+  - the night now, New York: 03:03 IBC closes the Gateway (ClosedownAt), 03:08 systemd starts it with a full login (RestartSec 300), 03:23 the watchdog checks the login and restarts the unit if it failed or if the closedown did not happen, 04:23 the same again; a Gateway that did not start at all is a failed run (NOT-UP) at every slot until a run sees it up; Sunday's cold restart moves from 18:00 to 18:03 [V]
+  - the Gateway must have a daily logoff or a daily restart and keeps the last one set, so dropping the old key would have kept the 03:00 restart; its own logoff is set to 03:05 AM, while it is down, which clears the restart (IBC 3.24.2 config.ini section 4 and its source, `docs/REFERENCES.md`) [V]
+  - IBKR's default logoff time and its server reset hours are not used: its pages refuse automated reading, and a person has to read them by hand (`docs/REFERENCES.md`) [U]
+  - the login check: one read-only API handshake in the standard library, as `quantt`, under the twin's session lock; not logged in at six looks over at least five minutes before a restart; one good answer ends the run; 19 MB and 0.15 s on the laptop against a fake Gateway, where importing the twin's own client takes 51 MB before it connects [V]
+  - the watchdog's slots: 03:23, 04:23, 08:43, 11:41 and 14:53 Monday to Friday and 18:23 Sunday, from 03:15, 08:45, 11:45, 15:05 and 18:20; the longer check still ends before the next probe, and neither a run nor the restart it makes starts in the same minute as another job [V]
+  - restarts: one for each slot, five a date, from one shared count of three; with logins failing until 08:50 the 11:41 run brings the Gateway back at 11:43, and until 14:50 the 14:53 run at 14:55 (port closed, simulated with a moving clock) [V]
+  - connect asked for the day's executions until now: 4df8be53, titled "no order fetches at connect", had dropped the open- and completed-order requests only. The send, probe and verify ask for themselves. It is the request that refused the 15:30 send of 2026-12-07 (E-2026-12-07-01). Removed [V]
+  - that request also blanked every commission: ib_async 2.1.0 writes a commission report into the first copy of a fill it holds, and the verify read the second. Asked once, the reports reach `verify.json`; shares, prices, bookings and P&L by sleeve are unchanged (made-up fills through the real library, both ways). The report-only net-liquidation residual may now start [V]
+  - so "IBKR sent no commission reports" (`CLAUDE.md` landmine 12, `docs/ROADMAP.md` 8.11, E-2026-12-01-60) was never shown: the desk's own reading hid them if they came. Whether IBKR sends them is open; the first verify after the install tells [U]
+  - taken from the 2026-11-30 login check (branch `sat-release-20261128`, bbe9674f, never installed): exit codes away from Python's own 1 and 2, and the session lock taken without waiting. Not taken: its order-path changes, its own units and its heavier client [V]
+  - the independent review of 2835d551 said GO WITH FIXES; its items 1 to 5 and 11 are fixed here, item 6 is in the runbook, item 8 in the script's header and item 10 in `docs/SYSTEM.md` §5 [V]
+  - tests: 32 of the 157 in the three test files changed for the review fail on 2835d551, among them every simulated night above with the port closed; the commission test passes there and fails on c7f25023, as the request was already gone in 2835d551 [V]
+  - the row of 2026-12-21 in `docs/SYSTEM.md` §5 (the slots, and "it never connects to the Gateway") carries an amendment of this date, under "Login check + restart" (2026-11-30) [S]
+  - not shown here: that the Gateway on the VM closes at 03:03 and logs in at 03:08, and why the in-process restart hangs [U]
+- source: `quantt/deploy/ibc_config.py` @ `c7f25023`; `quantt/deploy/vm/ibgw_watchdog.sh` @ `c7f25023`; `quantt/broker/ibkr.py` @ `c7f25023` (each before the change)
+- supports: §5
+- status: current (in the release for 2026-12-28; the second review said GO on the fixes, and the full suite passed; the commits named here other than `c7f25023` were local drafts)

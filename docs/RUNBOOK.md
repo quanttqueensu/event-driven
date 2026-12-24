@@ -1838,7 +1838,8 @@ flag stays required. Memory: `--heap-mb`, `--memory-high`, `--memory-max` (320, 
 first settings; the probe writes `MemoryPeak` and `MemAvailable` into `status.json`). The installer downloads the Gateway and IBC, refuses on any sha256 other
 than its pins (naming both), installs the Gateway as `quantt` with `-Xmx320m`, writes the units
 with `DRY_RUN=1`, starts the Gateway, and checks the Gateway and VNC listeners. It refuses inside
-12:20-13:00, 15:20-16:00 and 17:30-18:00 on weekdays.
+12:20-13:00, 15:20-16:00 and 17:30-18:00 on weekdays, and inside the Gateway's own restart, 02:55-03:15,
+on any day.
 
 **The Gateway listens on every interface (`*:4002`; staging, 2026-11-26).** IBC 3.24.2 has no key
 for the API's "allow connections from localhost only", and `jts.ini`'s `TrustedIPs=127.0.0.1`
@@ -1855,18 +1856,45 @@ Azure's `table ip security` stays.
 Gateway API settings to confirm once through VNC (§9.5) and screenshot for the record: socket
 port 4002 on 127.0.0.1; trusted IPs 127.0.0.1 only; **Master Client ID** = the send's client id
 (31; staging 41), so `reqAllOpenOrders` sees every client; **"Maintain and resubmit orders when
-connection is restored" OFF**; Auto restart 03:00 (IBC sets it); "Never lock". IBC sets the port,
-trading mode, read-only flags, precautions and auto-restart at every start.
+connection is restored" OFF**; Auto logoff 03:05 AM, not Auto restart (IBC sets it); "Never lock". IBC
+sets the port, trading mode, read-only flags, precautions and the logoff at every start.
 
-**The watchdog (team lead, 2026-12-21).** The installer also writes `quantt-ibgw-watchdog.service`
-and `.timer` (root; 03:15, 08:45, 11:45, 15:05 Mon-Fri and 18:20 Sunday), which restart the Gateway
-when nothing listens on its API port at three looks a minute apart (`quantt/deploy/vm/ibgw_watchdog.sh`
-says every condition; RUNNER.md "The Gateway's watchdog"). What it did: `sudo tail
-/var/log/quantt-twin/ibgw-watchdog.record` (one line a verdict: OK, RESTART, UP, STILL-DOWN, CAP,
-...). After a CAP or STILL-DOWN the login needs a person: read `ibgw.out.log`, then §9.5 (VNC). To
-walk its closed-port path on the VM without touching the Gateway: `sudo sh
-/opt/quantt-ibgw/bin/ibgw_watchdog.sh --port 4999 --record /tmp/wd.record --dry` (outside the
-windows; about two minutes; ends WOULD-RESTART). A person who stops the Gateway on purpose is left
+**The night (from the release that carries `ibgw_login_check.py`, 2026-12-24).** IBC closes the Gateway at
+03:03 New York and systemd starts it at 03:08 with a full login (Sunday also at 18:03); why, and why the
+Gateway's own logoff is set to 03:05: `quantt/deploy/ibc_config.py`, THE NIGHT. A good night in
+`ibgw.out.log`: "Gateway will be shut down at <date> 03:03", "Auto logoff time set to 03:05 AM" (or
+"already set to"), "exiting via [File, Close] menu"; then, after 03:08, "autorestart file not found: full
+authentication will be required" and "Login has completed". And one line `OK logged in` at 03:23 in the
+watchdog's record.
+
+**The watchdog (2026-12-21, extended 2026-12-24).** `quantt-ibgw-watchdog.service` and `.timer` (root;
+03:23, 04:23, 08:43, 11:41, 14:53 Mon-Fri and 18:23 Sunday) restart the Gateway when nothing listens on its
+API port at three looks a minute apart, when the port is open but no API session opens at six looks over
+five minutes, or when the night's restart did not happen (`quantt/deploy/vm/ibgw_watchdog.sh` says every
+condition; RUNNER.md "The Gateway's night, and its watchdog"). What it did: `sudo tail
+/var/log/quantt-twin/ibgw-watchdog.record` (one line a verdict: OK, RESTART, UP, STILL-DOWN, NOT-UP, CAP,
+...). Each slot has one restart of its own, so a night of failed logins leaves the later slots theirs. After
+a CAP or STILL-DOWN the login needs a person: read `ibgw.out.log`, then §9.5 (VNC). NOT-UP: the Gateway did
+not start at 03:08 or did not stay up; read `ibgw.err.log`.
+
+*To rehearse it on the VM without touching the Gateway* (outside the windows; all three end without a
+restart, because of `--dry`), with `W="/opt/quantt-ibgw/bin/ibgw_watchdog.sh --lock
+/home/quantt/quantt_state/twin/.gateway.lock --record /tmp/wd.record --dry"`: `sudo sh $W --port 4002`
+asks the real Gateway, read only, and records `OK logged in`; `sudo sh $W --port 4999` walks the closed path
+(two minutes, WOULD-RESTART); and with `python3 -c 'import socket,time; s=socket.create_server(("127.0.0.1",4999));
+time.sleep(900)' &` running first, the same command walks the open-but-not-logged-in path (about eight
+minutes, WOULD-RESTART).
+
+*To go back* (from the release for 2026-12-28): check out **release-20261223-2** in the twin's clone, never
+`-1`, which does not know TY's fraction and refuses every send, and run its `install_twin_vm.sh`. It
+rewrites the units and the start files, and its settings put the 03:00 in-process restart back. **It also
+writes `DRY_RUN=1` into every twin job, so going back is not finished until the twin is armed again**, on
+the recorded go and after the order list is shown; otherwise the next session sends nothing. **To arm it again,
+after going back or after any install: set `DRY_RUN=0` in `quantt-twin-send.service` and `daemon-reload`, and
+do not run `approve`.** The installer keeps AUTO_ARMED. An approval names one order list; the events book decides
+on the morning of the session, so a list read before then has another hash, and the send refuses it.
+
+A person who stops the Gateway on purpose is left
 alone: the watchdog acts only on an active unit. **It also stands down while `quantt-ibgw-vnc.service`
 is up (§9.5)**, recording LEFT and exiting 0: close the viewer when the login is done, because a
 viewer left connected keeps the watchdog from acting and the health board shows the job as OK.
@@ -1912,6 +1940,8 @@ Nothing alerts. To see why: `sudo tail -n 60 /var/log/quantt-twin/ibgw.out.log` 
 `ssh -L 5947:127.0.0.1:5947 quantt-vm` and a VNC viewer on `localhost:5947`; it closes when
 the viewer leaves or after 15 minutes. **Record at the first login whether the paper username
 asked for 2FA**: if it did, IBC cannot log in unattended and the stored login does not help.
+A login made by hand lasts until 03:03 the next night, when the Gateway closes and IBC logs in again (§9.3):
+while IBC cannot, a person must log in every day.
 
 ### 9.6 Human-run tools (TL)
 
