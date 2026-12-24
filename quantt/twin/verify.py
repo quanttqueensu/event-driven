@@ -47,7 +47,7 @@ from quantt.session import gate as gt
 from quantt.session import records as rec
 from quantt.session.score import fill_vs_auction_bp
 from quantt.sleeves import ledger, net
-from quantt.twin import books, quarantine, residues, run, status
+from quantt.twin import announced, books, hold_one, quarantine, residues, run, status
 from quantt.twin.books import LEGACY, TwinRefused, slug_book
 
 COMPARE_FILE = "compare.csv"
@@ -168,6 +168,25 @@ def quarantined_pnl(pnl: dict, led: dict, entries: dict) -> tuple:
     return {k: (None if k in by_slug else v) for k, v in pnl.items()}, by_slug
 
 
+def held_back_pnl(pnl: dict, led: dict, held: dict) -> dict:
+    """The P&L with the names held back at a fraction of a share taken in (quantt/twin/hold_one.py): a
+    slug holding one has no measured P&L when its book is outside the bound, and keeps its P&L when the
+    book is within, the dollars it could be out by being in the record.
+
+    The slug is NOT listed in `slug_pnl_unmeasured`, whose names the collector never spans
+    (quantt/collect/collect.py `_unpriced_slugs`): listed, the book's change on the day it is released
+    would be blank for good, and the site, orient and the daily page refuse a blank (2026-12-17, INGN and
+    KROS). Null alone, the next measured session's change covers the held ones. The held name's own
+    entry in the record says why, book by book."""
+    pnl = dict(pnl)
+    for sym, h in held.items():
+        out = {b for b, e in (h.get("books") or {}).items() if not e["within"]}
+        for slug, r in led["sleeves"].items():
+            if (r.get("shares") or {}).get(sym, 0) and slug != LEGACY and slug_book(slug) in out:
+                pnl[slug] = None
+    return pnl
+
+
 def slug_pnl(led: dict, marks: dict) -> dict:
     """{slug: cash + shares x official close, or None where a held symbol has no close}."""
     out = {}
@@ -240,7 +259,7 @@ def _save_read(day: Path, read: dict) -> bool:
     return rec.create_exclusive(day / READ_FILE, read)
 
 
-def _read_ibkr(deps, state: Path, day: Path, F: dt.date, at: str, today: dt.date) -> tuple:
+def _read_ibkr(deps, state: Path, day: Path, F: dt.date, at: str, today: dt.date, rule: hold_one.Rule) -> tuple:
     """(read, source), by these rules (re-review 1; the raw rows, 2026-12-03):
       * a read saved for F is THE read: it is used, and IBKR is not asked again;
       * otherwise, raw rows saved for F (RAW_FILE) are F's executions and positions: they are read
@@ -257,24 +276,26 @@ def _read_ibkr(deps, state: Path, day: Path, F: dt.date, at: str, today: dt.date
     reorganization). The read validated as it went, raised on them, and saved nothing; by the next
     morning IBKR returned neither that day's executions nor the old row, and the session could be
     booked only by a one-off rebuild. A read that cannot be validated now keeps its rows: a fixed
-    parser, a recorded residue or a person books the day from the file, never from memory."""
+    parser, a recorded residue or a person books the day from the file, never from memory.
+
+    `rule` (quantt/twin/hold_one.py) judges a position at a fraction of a share; off, it is refused."""
     from quantt.broker.ibkr import IBKRError, NotConnected, WrongAccount
     if (day / READ_FILE).exists():
         saved = json.loads((day / READ_FILE).read_text())
-        return saved, ("saved (from IBKR's Flex statement)" if saved.get("source") == "flex"
-                       else "saved (the read taken on the session day)")
+        return _reopened(saved, rule, "saved (from IBKR's Flex statement)" if saved.get("source") == "flex"
+                         else "saved (the read taken on the session day)")
     raw = _load_raw(day)
     # A Flex statement saved for a lost day (quantt/twin/flex.py), booked only once Flex is verified.
     from quantt.twin import flex
     if raw is None and F < today and (day / flex.FLEX_FILE).exists():
-        read, source = flex.read_for_verify(state, day, F)
+        read, source = flex.read_for_verify(state, day, F, rule)
         if read is not None and not _save_read(day, read):
-            return json.loads((day / READ_FILE).read_text()), "saved (by a run that finished first)"
+            return _reopened(json.loads((day / READ_FILE).read_text()), rule, "saved (by a run that finished first)")
         return read, source
     if raw is None and F < today:
         return None, (f"no IBKR read was saved on {F}, and IBKR now returns {today}'s executions, not {F}'s")
     if raw is not None and (F < today or all(k in raw for k in ("open_orders", "account"))):
-        return _parse_saved(day, F, raw, None, at)
+        return _parse_saved(day, F, raw, None, at, rule)
     client = deps.ibkr("read")
     try:
         client.connect()
@@ -297,7 +318,7 @@ def _read_ibkr(deps, state: Path, day: Path, F: dt.date, at: str, today: dt.date
                 why += f"; the executions and positions are saved in {RAW_FILE}"
         else:
             status.update(state, "gateway", {"logged_in": True, "why": "verify connected"}, at)
-            return _parse_saved(day, F, raw, rest, at)
+            return _parse_saved(day, F, raw, rest, at, rule)
         finally:
             client.disconnect()
     return None, why
@@ -314,7 +335,17 @@ def _load_raw(day: Path) -> dict | None:
     return raw
 
 
-def _parse_saved(day: Path, F: dt.date, raw: dict, rest: dict | None, at: str) -> tuple:
+def _reopened(saved: dict, rule: hold_one.Rule, source: str) -> tuple:
+    """(the saved read, `source`), with a name it held back taken in again if it has been recorded since
+    (hold_one.reopen); or (None, why)."""
+    from quantt.broker.ibkr import IBKRError
+    try:
+        return hold_one.reopen(saved, rule), source
+    except (IBKRError, residues.ResidueError) as e:
+        return None, f"the saved read ({READ_FILE}) cannot be used ({type(e).__name__}: {e})"
+
+
+def _parse_saved(day: Path, F: dt.date, raw: dict, rest: dict | None, at: str, rule: hold_one.Rule) -> tuple:
     """(read, source) from the raw rows and the open orders and account summary (`rest`, read now;
     None: the raw file's own), validated by today's parsers and saved as THE read; or (None, why),
     naming the rows that could not be read and where they are kept."""
@@ -327,15 +358,18 @@ def _parse_saved(day: Path, F: dt.date, raw: dict, rest: dict | None, at: str) -
                       f"{' and '.join(missing)} could not be read that day and cannot be read now "
                       f"({REST_FILE} is not there)")
     try:
-        pos, conflicts, extra = residues.positions_apart(raw["positions"])
-        read = {"read_at": raw["read_at"],
-                "executions": executions_from_raw(raw["executions"], dt.datetime.fromisoformat(raw["since"])),
-                "positions": pos, "position_conflicts": conflicts, "stock_distributions": extra, **rest}
+        def execs():
+            return executions_from_raw(raw["executions"], dt.datetime.fromisoformat(raw["since"]))
+        pos, conflicts, extra, held_one = hold_one.read_rows(raw["positions"], rule,
+                                                             lambda: hold_one.day_shares(execs()))
+        read = {"read_at": raw["read_at"], "executions": execs(),
+                "positions": pos, "position_conflicts": conflicts, "stock_distributions": extra,
+                **({"held_back": held_one} if held_one else {}), **rest}
     except (IBKRError, residues.ResidueError) as e:
         return None, (f"the IBKR read could not be read ({type(e).__name__}: {e}); its rows are saved in "
                       f"{RAW_FILE}, so a fix or a repair can book {F} from them")
     if not _save_read(day, read):          # another run saved one meanwhile: that one stands
-        return json.loads((day / READ_FILE).read_text()), "saved (by a run that finished first)"
+        return _reopened(json.loads((day / READ_FILE).read_text()), rule, "saved (by a run that finished first)")
     # "fresh" only when THIS run took the rows (review of the build, 2026-12-03, 4): rows an earlier
     # slot saved are named with their own time, so the record says the read is not this run's.
     return read, ("fresh" if fresh and raw["read_at"] == at else
@@ -430,9 +464,17 @@ def _verify(deps, date, scheduled: bool = False) -> int:
         else:
             ok, reason = False, (f"MISSED: the send ended {send_d.get('exit', {}).get('name')}: "
                                  + "; ".join(r["detail"] for r in send_d.get("refusals") or [])[:600])
+        # A name the send held back at a fraction of a share (quantt/twin/hold_one.py) is a person's to
+        # record whether or not any order went; {} while the switch is off.
+        one = {s: h for s, h in (((send_d or {}).get(hold_one.SECTION) or {}).get("held") or {}).items()
+               if not h["quarantined"]}
+        if one:
+            ok, reason = False, reason + "; HELD BACK " + "; ".join(
+                hold_one.in_words(s, h, h.get("books") or {}) for s, h in hold_one.in_order(one))
         syms = sorted(set(held_syms) | {f.symbol for a in alp.values() for f in a.get("fills", [])})
         prices, _gaps = _prints(deps, day, syms, F)
         pnl, pnl_q = quarantined_pnl(slug_pnl(before, prices), before, quarantine.load(state))
+        pnl = held_back_pnl(pnl, before, one)
         prev = _prev_pnl(state, F)
         rows = []
         for n in books.BOOK_NAMES:
@@ -443,6 +485,7 @@ def _verify(deps, date, scheduled: bool = False) -> int:
                                       "ledger_applied": False, "recorded": True, "read_at": now,
                                       "slug_pnl": pnl, "slug_pnl_unmeasured": pnl_q,
                                       "slug_day_change": _day_change(pnl, prev),
+                                      **({hold_one.SECTION: {"held": one}} if one else {}),
                                       "alpaca": _alp_rec(alp, prices)})
         _append_compare(state / COMPARE_FILE, rows)
         _log(state, F, ok, reason)
@@ -482,7 +525,9 @@ def _verify(deps, date, scheduled: bool = False) -> int:
         fails.append(f"the send stopped: {send_d['stopped']} ({send_d.get('sent')} sent, "
                      f"{len(rejected)} rejected, of {len(send_d.get('orders') or [])} order(s))")
 
-    read, source = _read_ibkr(deps, state, day, F, at, now.date())
+    read, source = _read_ibkr(deps, state, day, F, at, now.date(), hold_one.Rule(
+        deps.cfg.hold_one_name, lambda: before, lambda: quarantine.load(state), hold_one.past_counts(state, F),
+        announced.due(state, F)))
     if read is None:
         if last:
             return _unbooked(state, day, F, at, f"no IBKR read for {F}: {source}", [], out)
@@ -493,6 +538,8 @@ def _verify(deps, date, scheduled: bool = False) -> int:
     # Two IBKR rows under one name (quantt.broker.ibkr.position_rows): a quarantine candidate, below.
     # A read saved before 2026-12-03 has no such key: its positions were refused on them.
     conflicts = read.get("position_conflicts") or {}
+    # The one name at a fraction of a share (quantt/twin/hold_one.py); {} while the switch is off.
+    held_one = read.get("held_back") or {}
     # CORPORATE-ACTION RESIDUES (quantt/twin/residues.py): out of the reconcile, each at exactly its
     # recorded quantity. A residue held at any other quantity is a problem: the day is not booked.
     # The saved read keeps IBKR's positions as they were; only this comparison leaves them out.
@@ -531,7 +578,7 @@ def _verify(deps, date, scheduled: bool = False) -> int:
     fills = {s: (q, usd / abs(q)) for s, (q, usd) in agg.items() if q}
     tot = ledger.totals(before)
     disagree = {}
-    for s in sorted((set(tot) | set(pos) | set(fills)) - set(conflicts)):
+    for s in sorted((set(tot) | set(pos) | set(fills)) - set(conflicts) - set(held_one)):
         want = tot.get(s, 0) + fills.get(s, (0, None))[0]
         if pos.get(s, 0) != want:
             disagree[s] = (f"{s}: IBKR holds {pos.get(s, 0):+d}; the ledger's {tot.get(s, 0):+d} and today's "
@@ -540,14 +587,43 @@ def _verify(deps, date, scheduled: bool = False) -> int:
     # read BEFORE the booking, from the ledger's last session to F, so a name a reorganization moved
     # is expected, not refused. A name held back is booked by no one today; the rest books.
     q_held = quarantine.load(state)
+    # A name at a fraction that the quarantine holds, or that the twin traded today, is the
+    # quarantine's: its one row goes in beside the two-row names, so nothing releases it and its
+    # executions are held back. Any other is held here, with nothing in it to book.
+    # A name traded today that no slug held BEFORE today is neither. The quarantine finds a name's books
+    # by who holds it, and with its executions held back nobody does: it would stop every book with
+    # their P&L blank, and recording the extra would not end it (review of 2026-12-24). So the day is
+    # not booked, which is loud: it FAILS, every send refuses, and once the extra is recorded the next
+    # verify books the day whole from the saved read.
+    apart, owned = dict(conflicts), set(ledger.held_symbols(before))
+    for s, h in held_one.items():
+        if not h["quarantined"] and s in agg and s not in owned:
+            problems.append(f"{s}: no sleeve held it before today, the twin traded it today ({h['executions']:+d}), and IBKR "
+                            f"shows {h['ibkr']}, {h['gap']} more than that, which nobody has recorded "
+                            f"({hold_one.mark(h)}); record the extra and run the verify again (docs/RUNBOOK.md 9.7)")
+        elif h["quarantined"] or s in agg:
+            apart[s] = [h["row"]]
+            if not h["quarantined"]:
+                disagree[s] = (f"{s}: IBKR holds {h['ibkr']}, which nobody has recorded; the ledger's "
+                               f"{h['ledger']:+d} and today's executions {h['executions']:+d} give "
+                               f"{h['ledger'] + h['executions']:+d}")
+    one = {s: h for s, h in held_one.items() if s not in apart}
     q_start = dt.date.fromisoformat(before["session"]) if before["session"] else F
-    q_syms = sorted(set(tot) | set(pos) | set(fills) | set(conflicts) | set(q_held))
+    q_syms = sorted(set(tot) | set(pos) | set(fills) | set(apart) | set(q_held))
     actions, actions_err = quarantine.read_actions(deps.market, q_syms, q_start, F) \
-        if (disagree or conflicts or q_held) else ([], None)
-    qd = quarantine.decide(held=q_held, disagree=disagree, conflicts=conflicts, pos=pos, totals=tot,
+        if (disagree or apart or q_held) else ([], None)
+    qd = quarantine.decide(held=q_held, disagree=disagree, conflicts=apart, pos=pos, totals=tot,
                            actions=actions, actions_error=actions_err, start=q_start, F=F)
     problems.extend(qd["refuse"])
-    if qd["refuse"]:
+    # A fraction nothing explains is one unexplained name itself, so with another there are two
+    # (hold_one.py, ONE); the quarantine's own cap counts only the names in its hands. A name an
+    # announced payment explains is not one.
+    odd = {s for s, h in held_one.items() if not h["quarantined"] and "announced" not in h}
+    second = sorted(set(qd["unexplained"]) - odd) if odd else []
+    if second and not qd["refuse"]:
+        problems.append(f"{', '.join(sorted(odd))} stands at a fraction of a share nobody has recorded, and nothing explains "
+                        f"{', '.join(second)} either: at most one such name is held back")
+    if qd["refuse"] or second:
         problems.extend(why for s, why in sorted(disagree.items()))
     Q = set(qd["keep"]) | set(qd["new"])
     for s in sorted(qd["new"]):
@@ -592,7 +668,8 @@ def _verify(deps, date, scheduled: bool = False) -> int:
              for p in slugs]
     plans, flip_notes = change_of_side_targets(plans, before, orders, fills)
     notes.extend(flip_notes)
-    plans = quarantine.hold_targets(plans, before, Q)
+    H = Q | set(one)                     # every name held back: neither booked nor compared
+    plans = quarantine.hold_targets(plans, before, H)
     # A symbol whose shares change hands with no fill books at the official close: without that
     # close it waits for the next slot, and after the last one it is UNBOOKED, never a guess.
     need_cross = sorted(s for s in syms if s not in fills and s not in prices and any(
@@ -605,13 +682,19 @@ def _verify(deps, date, scheduled: bool = False) -> int:
                                   "at the next verify slot")
     try:
         new, bookings = ledger.apply(before, plans, fills, prices, F.isoformat())
-        ledger.check_against_broker(quarantine.without(new, Q), {s: q for s, q in pos.items() if s not in Q})
+        ledger.check_against_broker(quarantine.without(new, H), {s: q for s, q in pos.items() if s not in H})
     except ledger.LedgerError as e:
         problems.append(str(e))
         return fail_unbooked(f"{e} | the ledger was NOT booked")
 
     scores = {n: score_twin(n, slugs, before, bookings, prices, rejected, orders, fills) for n in books.BOOK_NAMES}
     pnl, pnl_q = quarantined_pnl(slug_pnl(new, prices), new, {**qd["keep"], **qd["new"]})
+    errors = hold_one.book_errors(one, new["sleeves"], {s: prices.get(s) for s in one},
+                                  {n: books.saved_equity(n, states[n], F) for n in books.BOOK_NAMES}) if one else {}
+    for s, h in one.items():
+        h["close"], h["books"] = prices.get(s), errors[s]
+    fails += [f"HELD BACK {hold_one.in_words(s, h, h['books'])}" for s, h in hold_one.in_order(one)]
+    pnl = held_back_pnl(pnl, new, one)
     prev = _prev_pnl(state, F)
     nlv = _nlv(state, summ, new, pnl, comm, comm_missing, F, prices=prices)
     rows = []
@@ -621,7 +704,8 @@ def _verify(deps, date, scheduled: bool = False) -> int:
         rows.append(_row(F, n, scores[n], a, sa, reconciled="True", double=str(double), verdict="PASS" if not fails else "FAIL"))
     head = (f"sent {send_d.get('sent') if send_d else '?'} MOC order(s), {len(fills)} symbol(s) filled, "
             f"{len(bookings)} booking(s); ledger booked to {F}; reconciled with IBKR on every symbol"
-            + (f" but the quarantined {', '.join(sorted(Q))}" if Q else ""))
+            + (f" but the quarantined {', '.join(sorted(Q))}" if Q else "")
+            + (f"{' and' if Q else ' but'} the held-back {', '.join(one)}" if one else ""))
     for n in books.BOOK_NAMES:
         s = scores[n]
         head += (f"; {n} {s['full']}/{s['orders']} full, fill vs close {_f(s['bp'], 1) or 'none'}bp, "
@@ -636,6 +720,7 @@ def _verify(deps, date, scheduled: bool = False) -> int:
     status.update(state, "quarantine", {"session_date": F.isoformat(), "symbols": {
         s_: {"since": e["since"], "unexplained": bool(e.get("unexplained")), "needs_a_person": s_ in qd["keep"]}
         for s_, e in sorted({**qd["keep"], **qd["new"]}.items())}}, at)
+    hold_one.note(state, deps.cfg.hold_one_name, one, F.isoformat(), "verify", lambda: at)
     rec.write_json_atomic(vpath, {
         "session_date": F, "ok": not fails, "reason": reason, "started": True, "ledger_applied": True,
         "read_at": now, "ibkr_read": source, "fills_by_symbol": {s: {"shares": q, "avg_price": p} for s, (q, p) in fills.items()},
@@ -646,6 +731,7 @@ def _verify(deps, date, scheduled: bool = False) -> int:
         "quarantine": {"held": sorted(Q), "new": qd["new"], "kept": sorted(qd["keep"]), "released": qd["released"],
                        "unexplained": qd["unexplained"], "corporate_actions": actions,
                        "corporate_actions_error": actions_err, "position_conflicts": conflicts},
+        **({hold_one.SECTION: {"held": one}} if deps.cfg.hold_one_name else {}),
         "scores": scores, "slug_pnl": pnl, "slug_pnl_unmeasured": pnl_q, "slug_day_change": _day_change(pnl, prev),
         "commissions": None if comm_missing else comm, "commission_reports_missing": comm_missing,
         "net_liquidation": nlv, "alpaca": _alp_rec(alp, prices), "fails": fails, "notes": notes})

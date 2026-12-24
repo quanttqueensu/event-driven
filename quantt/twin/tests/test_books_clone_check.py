@@ -41,6 +41,19 @@ def test_a_key_the_loader_does_not_know_refuses_as_the_send_would(tmp_path):
         run.check_books_clone(_clone(tmp_path, "deal_screen"))
 
 
+def test_the_twins_own_settings_are_read_with_them(tmp_path, monkeypatch, capsys):
+    """A switch its loader refuses would fail every phase; the installer must refuse it first."""
+    clone = _clone(tmp_path / "books")
+    assert run.check_books_clone(clone)["twin_settings"]["hold_one_name"] is False
+    bad = tmp_path / "ibkr_twin.json"
+    bad.write_text(json.dumps({**json.loads((REPO / "ops/twin/ibkr_twin.json").read_text()), "hold_one_name": "true"}))
+    monkeypatch.setattr(run.config.load, "__defaults__", (bad,))
+    with pytest.raises(run.config.ConfigError, match="hold_one_name 'true'"):
+        run.check_books_clone(clone)
+    assert main(["check-books-clone", "--clone", str(clone)]) == 1
+    assert "FAIL check-books-clone" in capsys.readouterr().out
+
+
 def test_the_command_passes_and_fails_by_its_exit(tmp_path, capsys):
     assert main(["check-books-clone", "--clone", str(_clone(tmp_path / "a"))]) == 0
     assert capsys.readouterr().out.startswith("PASS check-books-clone")

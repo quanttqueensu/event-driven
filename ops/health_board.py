@@ -55,6 +55,8 @@ SEND_UNIT = {"cef": "quantt-cef-session.service", "c4": "quantt-c4-session.servi
              "events": "quantt-events-send.service", "twin": "quantt-twin-send.service"}
 STATE_ROOT = dp.STATE_ROOT
 TWIN_ROOT = f"{STATE_ROOT}/twin"
+TWIN_SETTINGS = "/home/quantt/prod/quantt-twin/ops/twin/ibkr_twin.json"      # the twin's own clone (install_twin_vm.sh)
+TWIN_ANNOUNCED = "/home/quantt/prod/quantt-twin/ops/twin/announced_distributions.json"
 
 # Copies of the live code's constants, pinned by ops/tests/test_health_board.py.
 SESSION_EXIT_REFUSED = 11          # quantt/session/run.py EXIT_REFUSED
@@ -157,6 +159,8 @@ def remote_script(d0: dt.date, d1: dt.date) -> str:
     lines.append(f'if sudo -n test -e {TWIN_ROOT}/{d0}/STARTED; then echo "{B}twin_started_{d0}"; echo yes; '
                  f'echo "{E}twin_started_{d0}"; else echo "{M}twin_started_{d0} {TWIN_ROOT}/{d0}/STARTED"; fi')
     lines.append(f"emit twin_status {dp.TWIN_STATUS}")
+    lines.append(f"emit twin_settings {TWIN_SETTINGS}")
+    lines.append(f"emit twin_announced {TWIN_ANNOUNCED}")
     lines += [f"echo {DONE}", ""]
     return "\n".join(lines)
 
@@ -416,6 +420,29 @@ def explain(name: str, u: dict, chains: dict, got: dict, missing: dict, d0: dt.d
     return _step(FAIL, f"{base}; result {u.get('result')}; no rule explains it")
 
 
+PROBE_COMPARED = dt.time(9, 10)          # the 09:00 probe has compared every position with the ledger
+
+
+def compared(c: dict, now: dt.datetime) -> dict:
+    """The twin's last comparison of IBKR's positions with its ledger (`quantt/twin/run.py`
+    compare_with_ledger): a name that differs is a FAIL, hours before the send refuses every book on it.
+    A ledger that is not booked yet is not a difference: PENDING when that evening's verify books it,
+    UNMEASURED when something else is in the way. An answer older than the last 09:00 probe is no answer."""
+    when = dt.datetime.fromisoformat(c["at"]).astimezone(ET)
+    names, n = c.get("names") or [], c.get("names_n") or 0
+    if names:
+        more = f" and {n - len(names)} more" if n > len(names) else ""
+        return _step(FAIL, f"NOT at the ledger's count at {when:%m-%d %H:%M}: {', '.join(names)}{more}; the send would refuse "
+                           "every book until each is explained (figures in the probe's output; docs/RUNBOOK.md 9.7)"
+                           + (f"; and it could not compare the rest: {c['why']}" if c.get("why") else ""))
+    if now >= at(next_trading_day(when.date()), PROBE_COMPARED):
+        return _step(UNMEASURED, f"no probe has compared the positions with the ledger since {when:%m-%d %H:%M}")
+    if c.get("why"):
+        return _step(PENDING if c.get("tonight") else UNMEASURED,
+                     f"not compared with the ledger at {when:%m-%d %H:%M}: {c['why']}")
+    return _step(PASS, f"every position the send compares was at the ledger's count at {when:%m-%d %H:%M}")
+
+
 # ------------------------------------------------------------------ the board
 
 def build(raw: str, now: dt.datetime, d0: dt.date, d1: dt.date) -> dict:
@@ -471,6 +498,54 @@ def build(raw: str, now: dt.datetime, d0: dt.date, d1: dt.date) -> dict:
                                        (f"held back since: " + ", ".join(f"{s} {e.get('since')}" for s, e in sorted(held.items()))
                                         + (f"; a person looks at {', '.join(bad)}" if bad else ""))
                                        if held else f"nothing held back (verify of {qs.get('session_date')})")
+        # The names held apart because IBKR's figure is not the ledger's (quantt/twin/hold_one.py): a
+        # stop-gap until a person records each, so a FAIL every morning one stands. The unexplained one
+        # comes first, to be looked at that day; a mark that is not ANNOUNCED reads as unexplained, the
+        # louder of the two. The twin writes the section only once its switch has been on.
+        one = tw.get("hold_one_name")
+        if one is not None:
+            held = one.get("symbols") or {}
+            told = {s: e.get("mark") == "ANNOUNCED" for s, e in held.items()}
+            twin["held_name"] = _step(FAIL if held else PASS, (
+                "; ".join(f"{s} {'ANNOUNCED' if told[s] else 'UNEXPLAINED, look at it TODAY'}: off the ledger since "
+                          f"{e.get('since')}, not traded, "
+                          + ("books judged at the send" if e.get("books_held") is None else
+                             f"books held: {', '.join(e['books_held'])}" if e["books_held"] else "no book held")
+                          for s, e in sorted(held.items(), key=lambda kv: (told[kv[0]], kv[0])))
+                + ". A person records each (docs/RUNBOOK.md 9.7)"
+                if held else "nothing held back") + f" ({one.get('by')} of {one.get('session_date')}, switch {one.get('switch')})")
+        if tw.get("probe_ledger") is not None:          # absent from a twin release before 2026-12-28's
+            twin["positions"] = compared(tw["probe_ledger"], now)
+    # The twin's own settings, by its own loader (quantt/twin/config.py): one it refuses fails the probe,
+    # the send and the verify at their start, which the unit lines show only as failed units (review of
+    # 2026-12-24).
+    if "twin_settings" in got:
+        from quantt.twin import config as twin_config
+        try:
+            s = twin_config.parse(got["twin_settings"], TWIN_SETTINGS)
+            twin["settings"] = _step(PASS, f"hold_one_name {'on' if s.hold_one_name else 'off'}, bp_fit_fraction "
+                                           f"{s.bp_fit_fraction}")
+        except twin_config.ConfigError as e:
+            twin["settings"] = _step(FAIL, f"the twin refuses its settings, so nothing is sent or booked: {e}")
+    else:
+        twin["settings"] = _step(UNMEASURED, missing.get("twin_settings", "not in the VM's reply"))
+    # The announced payments the twin judges a difference by (quantt/twin/announced.py). An entry listed
+    # before its fund priced the shares has an older close; left there, a real payment can fall outside its
+    # range and stop every book, so it is a WATCH from the morning after the pricing date.
+    if "twin_announced" in got:
+        from quantt.twin import announced
+        from quantt.twin.residues import ResidueError
+        try:
+            entries = announced.parse(got["twin_announced"], TWIN_ANNOUNCED)
+            old = announced.old_price(entries, now.astimezone(ET).date())
+            twin["announced"] = _step(WATCH if old else PASS, (
+                "replace the price with the pricing date's close: " + ", ".join(
+                    f"{e['symbol']} (priced {e['pricing_date']}, `price` is from {e['price_date']}, pays {e['pay_date']})"
+                    for e in old) + " (docs/RUNBOOK.md 9.7)") if old else f"{len(entries)} announced payment(s) listed")
+        except ResidueError as e:
+            twin["announced"] = _step(FAIL, f"the twin refuses its file of announced payments: {e}")
+    else:
+        twin["announced"] = _step(UNMEASURED, missing.get("twin_announced", "not in the VM's reply"))
     jobs = {n: explain(n, u, chains, got, missing, d0, d1, now) for n, u in sorted(us.items()) if n not in RETIRED}
     releases = {}
     for u in us.values():

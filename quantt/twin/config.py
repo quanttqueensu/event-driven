@@ -1,4 +1,5 @@
-"""The twin's ruled settings (`ops/twin/ibkr_twin.json`) and its clock rules. Every key is required.
+"""The twin's ruled settings (`ops/twin/ibkr_twin.json`) and its clock rules. Every key is required,
+but `hold_one_name` (THE SWITCH, `load`), which is off when absent.
 
 THE TIMES (contract §4.3; team lead 2026-11-25). Measured from the Alpaca calendar's close for the
 session, so a 13:00 early close moves every one with it (2026-11-27, the day after Thanksgiving,
@@ -116,10 +117,40 @@ def gateway_lock_path(state: Path) -> Path:
 class TwinConfig:
     bp_fit_fraction: float
     nlv_report_only: bool
+    hold_one_name: bool = False      # quantt/twin/hold_one.py; off is the behaviour before 2026-12-24
+
+
+def _no_repeats(pairs: list) -> dict:
+    """A JSON object whose keys are each written once. json keeps the LAST of two, so a file saying
+    `hold_one_name` false and, lower down, true would be on with nobody having been told."""
+    out = {}
+    for k, v in pairs:
+        if k in out:
+            raise ConfigError(f"the key {k!r} is written twice")
+        out[k] = v
+    return out
 
 
 def load(path: Path = CONFIG_PATH) -> TwinConfig:
-    d = json.loads(Path(path).read_text())
+    """THE SWITCH, `hold_one_name` (quantt/twin/hold_one.py): exactly `true` or `false`. Absent is
+    off, the behaviour before the key existed (CLAUDE.md: a new key defaults to current behaviour).
+    Anything else ("true", 1, null) raises, as does a file that is not JSON or repeats a key: no
+    phase starts, so nothing is sent on a switch that cannot be read."""
+    try:
+        text = Path(path).read_text()
+    except (OSError, ValueError) as e:
+        raise ConfigError(f"{path} cannot be read ({type(e).__name__}: {e})") from None
+    return parse(text, path)
+
+
+def parse(text: str, path) -> TwinConfig:
+    """`load` for text read elsewhere (the health board reads the VM's file); `path` names it."""
+    try:
+        d = json.loads(text, object_pairs_hook=_no_repeats)
+    except (ValueError, ConfigError) as e:
+        raise ConfigError(f"{path} cannot be read ({type(e).__name__}: {e})") from None
+    if not isinstance(d, dict):
+        raise ConfigError(f"{path} is not an object")
     for k in ("bp_fit_fraction", "nlv_report_only"):
         if k not in d:
             raise ConfigError(f"{path} has no {k}")
@@ -128,7 +159,10 @@ def load(path: Path = CONFIG_PATH) -> TwinConfig:
         raise ConfigError(f"{path}: bp_fit_fraction {f!r} is not a number in (0, 1]")
     if d["nlv_report_only"] is not True:
         raise ConfigError(f"{path}: nlv_report_only must be true until a measured tolerance is ruled")
-    return TwinConfig(float(f), True)
+    one = d.get("hold_one_name", False)
+    if not isinstance(one, bool):
+        raise ConfigError(f"{path}: hold_one_name {one!r} is not true or false")
+    return TwinConfig(float(f), True, one)
 
 
 # NYSE's scheduled 13:00 early closes, copied from NYSE's own page (docs/REFERENCES.md §12ib:

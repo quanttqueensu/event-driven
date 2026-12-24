@@ -22,7 +22,7 @@ from pathlib import Path
 
 from quantt.broker import ibkr_flex as fx
 from quantt.session import records as rec
-from quantt.twin import residues
+from quantt.twin import hold_one, residues
 
 FLEX_FILE = "ibkr_flex.json"
 VERIFIED_FILE = "flex_verified.json"
@@ -89,8 +89,9 @@ def read(env, state: Path, day: dt.date, *, out, http=None, sleep=time.sleep, no
     return 0
 
 
-def read_for_verify(state: Path, day: Path, F: dt.date) -> tuple:
-    """(read, source) for the verify from a saved statement, or (None, why). The read has the API
+def read_for_verify(state: Path, day: Path, F: dt.date, rule: hold_one.Rule) -> tuple:
+    """(read, source) for the verify from a saved statement, or (None, why). `rule` judges a position at
+    a fraction of a share as the verify's own read does (quantt/twin/hold_one.py). The read has the API
     read's shape: open orders are none, because every twin order is MOC with time in force DAY and
     cannot rest past its session (quantt/broker/ibkr.py place_moc); the account summary is not in
     the statement this module reads, so the net-liquidation residual is UNMEASURED that day."""
@@ -109,14 +110,15 @@ def read_for_verify(state: Path, day: Path, F: dt.date) -> tuple:
         since = dt.datetime.combine(F, dt.time(0), tzinfo=fx.STATEMENT_TZ)
         execs = [e for e in executions_from_raw(p["executions"], since)
                  if dt.datetime.fromisoformat(e["time"]).astimezone(fx.STATEMENT_TZ).date() == F]
-        pos, conflicts, extra = residues.positions_apart(p["positions"])
+        pos, conflicts, extra, held_one = hold_one.read_rows(p["positions"], rule, lambda: hold_one.day_shares(execs))
     except (IBKRError, fx.FlexError, residues.ResidueError) as e:
         return None, f"the Flex statement for {F} cannot be read ({type(e).__name__}: {e})"
     if not ver.get("commissions_compared"):
         # Flex's commission sign was never compared with an API report: UNMEASURED, never a guess.
         execs = [{**e, "commission": None, "commission_currency": None} for e in execs]
     return ({"read_at": doc["fetched_at"], "source": "flex", "executions": execs, "positions": pos,
-             "position_conflicts": conflicts, "stock_distributions": extra, "open_orders": [],
+             "position_conflicts": conflicts, "stock_distributions": extra,
+             **({"held_back": held_one} if held_one else {}), "open_orders": [],
              "open_orders_why": "none can rest: every twin order is MOC, time in force DAY",
              "account": {"net_liquidation": None, "base_currency": None, "usd_per_base": None,
                          "fx": {"why": "a Flex statement read here carries no account summary"}}},

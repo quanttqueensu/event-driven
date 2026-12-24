@@ -1,0 +1,5743 @@
+{
+ "changed": {
+  "codes": [
+   1,
+   11,
+   1
+  ],
+  "files": {
+   "2026-11-27/prints.json": {
+    "gaps": {},
+    "prices": {
+     "TYX": 30.0
+    }
+   },
+   "2026-11-27/runs/20261127T173005Z-send.json": {
+    "asof": "2026-11-25",
+    "books_own_arming": {
+     "c4": "armed",
+     "cef": "armed",
+     "events": "armed"
+    },
+    "clock": "2026-11-27T12:30:05-05:00",
+    "close_et": "2026-11-27T13:00:00-05:00",
+    "exit": {
+     "code": 11,
+     "name": "REFUSED"
+    },
+    "finished": true,
+    "mode": "send",
+    "refusals": [
+     {
+      "detail": "stock distribution TYX: IBKR holds 7.5, which leaves 6.1557, not whole shares; residues.json records +1.3443 from a distribution paid in shares (since 2026-12-02): a person must look at it before the twin trades or books",
+      "gate": "residues"
+     }
+    ],
+    "refuse_from": "2026-11-27T12:45:00-05:00",
+    "session_date": "2026-11-27",
+    "slots": "<MASKED>",
+    "staging": false
+   },
+   "2026-11-27/send_1230.json": {
+    "asof": "2026-11-25",
+    "books_own_arming": {
+     "c4": "armed",
+     "cef": "armed",
+     "events": "armed"
+    },
+    "clock": "2026-11-27T12:30:05-05:00",
+    "close_et": "2026-11-27T13:00:00-05:00",
+    "exit": {
+     "code": 11,
+     "name": "REFUSED"
+    },
+    "finished": true,
+    "mode": "send",
+    "refusals": [
+     {
+      "detail": "stock distribution TYX: IBKR holds 7.5, which leaves 6.1557, not whole shares; residues.json records +1.3443 from a distribution paid in shares (since 2026-12-02): a person must look at it before the twin trades or books",
+      "gate": "residues"
+     }
+    ],
+    "refuse_from": "2026-11-27T12:45:00-05:00",
+    "session_date": "2026-11-27",
+    "slots": "<MASKED>",
+    "staging": false
+   },
+   "2026-11-27/verify.json": {
+    "alpaca": {
+     "c4": {
+      "unmeasured": "no <TMP>/quantt_state/c4/2026-11-27/reconcile.json"
+     },
+     "cef": {
+      "unmeasured": "no <TMP>/quantt_state/cef/2026-11-27/reconcile.json"
+     },
+     "events": {
+      "unmeasured": "no <TMP>/quantt_state/events/2026-11-27/verify.json"
+     }
+    },
+    "ledger_applied": false,
+    "ok": false,
+    "read_at": "2026-11-27T17:45:05-05:00",
+    "reason": "REFUSED: [residues] stock distribution TYX: IBKR holds 7.5, which leaves 6.1557, not whole shares; residues.json records +1.3443 from a distribution paid in shares (since 2026-12-02): a person must look at it before the twin trades or books",
+    "recorded": true,
+    "session_date": "2026-11-27",
+    "slug_day_change": {
+     "events/specdiv_wait": null
+    },
+    "slug_pnl": {
+     "events/specdiv_wait": 180.0
+    },
+    "slug_pnl_unmeasured": {},
+    "started": false
+   },
+   "AUTO_ARMED": "",
+   "EPOCH.json": {
+    "base_currency": "USD",
+    "legacy_symbols": 0,
+    "net_liquidation": 1000000.0,
+    "written_utc": "2026-11-27T17:30:05+00:00"
+   },
+   "compare.csv": "date,book,twin_traded,alpaca_traded,twin_orders,twin_full,twin_bp,twin_scored_usd,twin_crossed_shares,twin_unscored,alpaca_orders,alpaca_full,alpaca_bp,alpaca_scored_usd,alpaca_unscored,residual_shares,residual_usd,refused_shorts,reconciled,double_send,verdict,basis\n2026-11-27,cef,False,,,,,,,,,,,,,,,,,,FAIL,\"paper fills vs the primary exchange's official close (condition M), notional-weighted, + = worse; crossed shares excluded from twin_bp; both brokers simulate, neither runs the auction\"\n2026-11-27,c4,False,,,,,,,,,,,,,,,,,,FAIL,\"paper fills vs the primary exchange's official close (condition M), notional-weighted, + = worse; crossed shares excluded from twin_bp; both brokers simulate, neither runs the auction\"\n2026-11-27,events,False,,,,,,,,,,,,,,,,,,FAIL,\"paper fills vs the primary exchange's official close (condition M), notional-weighted, + = worse; crossed shares excluded from twin_bp; both brokers simulate, neither runs the auction\"\n",
+   "ledger.json": {
+    "session": null,
+    "sleeves": {
+     "events/specdiv_wait": {
+      "cash": 0.0,
+      "shares": {
+       "TYX": 6
+      },
+      "stale_sessions": 0
+     }
+    },
+    "version": 1
+   },
+   "status.json": {
+    "firewall": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "detail": "UNMEASURED: no <TMP>/quantt_state/ibgw-status/firewall.json (the probe unit's check did not run)",
+     "in_force": null
+    },
+    "gateway": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "logged_in": true,
+     "why": "send connected"
+    },
+    "last_send": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "exit": "REFUSED",
+     "mode": "send",
+     "orders": 0,
+     "refusals": [
+      "residues"
+     ],
+     "rejected": null,
+     "sent": null,
+     "session_date": "2026-11-27"
+    },
+    "last_session_send": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "exit": "REFUSED",
+     "mode": "send",
+     "orders": 0,
+     "refusals": [
+      "residues"
+     ],
+     "rejected": null,
+     "sent": null,
+     "session_date": "2026-11-27"
+    },
+    "last_verify": {
+     "at": "2026-11-27T22:45:05+00:00",
+     "ok": false,
+     "reason": "REFUSED: [residues] stock distribution TYX: IBKR holds 7.5, which leaves 6.1557, not whole shares; residues.json records +1.3443 from a distribution paid in shares (since 2026-12-02): a person must look at it before the twin trades or books",
+     "session_date": "2026-11-27"
+    },
+    "tally": {
+     "at": "2026-11-27T22:45:05+00:00",
+     "c4": {
+      "alpaca_bp": null,
+      "alpaca_full": 0,
+      "alpaca_orders": 0,
+      "both_traded": 0,
+      "double_sends": 0,
+      "only_alpaca": 0,
+      "only_alpaca_against": 0,
+      "only_alpaca_by_choice": 0,
+      "only_twin": 0,
+      "paired_diff_bp": null,
+      "paired_diff_se_bp": null,
+      "paired_sessions": 0,
+      "reconciled": 0,
+      "refused_shorts": 0,
+      "residual_usd": 0.0,
+      "sessions": 1,
+      "twin_bp": null,
+      "twin_crossed_shares": 0,
+      "twin_full": 0,
+      "twin_orders": 0,
+      "twin_sessions_booked": 0
+     },
+     "cef": {
+      "alpaca_bp": null,
+      "alpaca_full": 0,
+      "alpaca_orders": 0,
+      "both_traded": 0,
+      "double_sends": 0,
+      "only_alpaca": 0,
+      "only_alpaca_against": 0,
+      "only_alpaca_by_choice": 0,
+      "only_twin": 0,
+      "paired_diff_bp": null,
+      "paired_diff_se_bp": null,
+      "paired_sessions": 0,
+      "reconciled": 0,
+      "refused_shorts": 0,
+      "residual_usd": 0.0,
+      "sessions": 1,
+      "twin_bp": null,
+      "twin_crossed_shares": 0,
+      "twin_full": 0,
+      "twin_orders": 0,
+      "twin_sessions_booked": 0
+     },
+     "events": {
+      "alpaca_bp": null,
+      "alpaca_full": 0,
+      "alpaca_orders": 0,
+      "both_traded": 0,
+      "double_sends": 0,
+      "only_alpaca": 0,
+      "only_alpaca_against": 0,
+      "only_alpaca_by_choice": 0,
+      "only_twin": 0,
+      "paired_diff_bp": null,
+      "paired_diff_se_bp": null,
+      "paired_sessions": 0,
+      "reconciled": 0,
+      "refused_shorts": 0,
+      "residual_usd": 0.0,
+      "sessions": 1,
+      "twin_bp": null,
+      "twin_crossed_shares": 0,
+      "twin_full": 0,
+      "twin_orders": 0,
+      "twin_sessions_booked": 0
+     }
+    },
+    "updated_utc": "2026-11-27T22:45:05+00:00",
+    "version": 1
+   },
+   "verify.log": "2026-11-27 FAIL twin REFUSED: [residues] stock distribution TYX: IBKR holds 7.5, which leaves 6.1557, not whole shares; residues.json records +1.3443 from a distribution paid in shares (since 2026-12-02): a person must look at it before the twin trades or books\n"
+  },
+  "placed": [],
+  "printed": [
+   "  REFUSED [residues] stock distribution TYX: IBKR holds 7.5, which leaves 6.1557, not whole shares; residues.json records +1.3443 from a distribution paid in shares (since 2026-12-02): a person must look at it before the twin trades or books",
+   "2026-11-27 FAIL twin REFUSED: [residues] stock distribution TYX: IBKR holds 7.5, which leaves 6.1557, not whole shares; residues.json records +1.3443 from a distribution paid in shares (since 2026-12-02): a person must look at it before the twin trades or books",
+   "EPOCH recorded: 0 position(s) seeded under 'legacy' (flattened by the first session); net liquidation 1,000,000.00 USD",
+   "PROBE FAIL: ResidueError: stock distribution TYX: IBKR holds 7.5, which leaves 6.1557, not whole shares; residues.json records +1.3443 from a distribution paid in shares (since 2026-12-02): a person must look at it before the twin trades or books",
+   "exit 11 REFUSED"
+  ]
+ },
+ "mismatch": {
+  "codes": [
+   0,
+   11,
+   1
+  ],
+  "files": {
+   "2026-11-27/plan.json": {
+    "account": {
+     "base_currency": "USD"
+    },
+    "asof": "2026-11-25",
+    "books": {
+     "c4": {
+      "asof": "2026-11-25",
+      "book": "c4",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "c4",
+        "targets": {
+         "MHD": 30,
+         "NAD": 20
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "book": "cef",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "cef",
+        "targets": {
+         "NAD": -50,
+         "PDI": 100
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "events": {
+      "asof": "2026-11-25",
+      "book": "events",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": "fe19ab5b74c573d936bf346a74e340c4a0ce65a5adf27d28e80236425992efba",
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/pead_small_long",
+        "targets": {
+         "IWM": -5
+        },
+        "why": ""
+       },
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/specdiv_wait",
+        "targets": {
+         "IWM": -10,
+         "PDI": 5,
+         "TYX": 5
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     }
+    },
+    "books_own_arming": {
+     "c4": "armed",
+     "cef": "armed",
+     "events": "armed"
+    },
+    "buying_power": {
+     "base_currency": "USD",
+     "buying_power": 4000000.0,
+     "buying_power_usd": 4000000.0,
+     "factor_needed": 1.0,
+     "fit_fraction": 0.97,
+     "fx": {
+      "bar_date": null,
+      "base_per_usd": 1.0,
+      "currency": "USD",
+      "direction_check": "not needed",
+      "row_evidence": null,
+      "source": "the base is USD",
+      "tag": "ExchangeRate",
+      "why": null
+     },
+     "need_usd": 6331.44,
+     "target_usd": 3880000.0,
+     "usd_per_base": 1.0
+    },
+    "clock": "2026-11-27T12:30:05-05:00",
+    "close_et": "2026-11-27T13:00:00-05:00",
+    "corporate_actions": {
+     "c4": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "MHD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "PDI": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     }
+    },
+    "epoch_simulated": false,
+    "events_below_minimum": [],
+    "mode": "send",
+    "orders": [
+     {
+      "current": 0,
+      "est_notional": 2089.5,
+      "est_price": 19.9,
+      "leg": 1,
+      "order_ref": "twin-20261127-PDI-1",
+      "qty": 105,
+      "side": "buy",
+      "symbol": "PDI",
+      "target": 105
+     },
+     {
+      "current": 0,
+      "est_notional": 330.0,
+      "est_price": 11.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-MHD-1",
+      "qty": 30,
+      "side": "buy",
+      "symbol": "MHD",
+      "target": 30
+     },
+     {
+      "current": 0,
+      "est_notional": 3435.0,
+      "est_price": 229.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-IWM-1",
+      "qty": 15,
+      "side": "sell",
+      "symbol": "IWM",
+      "target": -15
+     },
+     {
+      "current": 0,
+      "est_notional": 363.0,
+      "est_price": 12.1,
+      "leg": 1,
+      "order_ref": "twin-20261127-NAD-1",
+      "qty": 30,
+      "side": "sell",
+      "symbol": "NAD",
+      "target": -30
+     },
+     {
+      "current": 8,
+      "est_notional": 91.02,
+      "est_price": 30.34,
+      "leg": 1,
+      "order_ref": "twin-20261127-TYX-1",
+      "qty": 3,
+      "side": "sell",
+      "symbol": "TYX",
+      "target": 5
+     }
+    ],
+    "plan_sha": "<MASKED>",
+    "positions_n": 1,
+    "prices_by_source": {
+     "IWM": {
+      "events": 229.0
+     },
+     "MHD": {
+      "c4": 11.0
+     },
+     "NAD": {
+      "c4": 12.1,
+      "cef": 12.1
+     },
+     "PDI": {
+      "cef": 19.9,
+      "events": 19.9
+     },
+     "TYX": {
+      "events": 30.34
+     }
+    },
+    "quarantine": {},
+    "quarantine_holds": {},
+    "refusals": [
+     {
+      "detail": "the ledger and the broker disagree (symbol: ledger, broker): TYX: +6, +8. Something traded that this runner did not book; repair the ledger before running",
+      "gate": "ledger"
+     }
+    ],
+    "refuse_from": "2026-11-27T12:45:00-05:00",
+    "residues": {},
+    "session_date": "2026-11-27",
+    "slots": "<MASKED>",
+    "slugs": [
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "c4",
+      "targets": {
+       "MHD": 30,
+       "NAD": 20
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "cef",
+      "targets": {
+       "NAD": -50,
+       "PDI": 100
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/pead_small_long",
+      "targets": {
+       "IWM": -5
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/specdiv_wait",
+      "targets": {
+       "IWM": -10,
+       "PDI": 5,
+       "TYX": 5
+      },
+      "why": ""
+     }
+    ],
+    "staging": false,
+    "status": "refused",
+    "stock_distributions": {},
+    "targets": {
+     "IWM": -15,
+     "MHD": 30,
+     "NAD": -30,
+     "PDI": 105,
+     "TYX": 5
+    }
+   },
+   "2026-11-27/prints.json": {
+    "gaps": {},
+    "prices": {
+     "TYX": 30.0
+    }
+   },
+   "2026-11-27/runs/20261127T173005Z-send.json": {
+    "account": {
+     "base_currency": "USD"
+    },
+    "asof": "2026-11-25",
+    "books": {
+     "c4": {
+      "asof": "2026-11-25",
+      "book": "c4",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "c4",
+        "targets": {
+         "MHD": 30,
+         "NAD": 20
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "book": "cef",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "cef",
+        "targets": {
+         "NAD": -50,
+         "PDI": 100
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "events": {
+      "asof": "2026-11-25",
+      "book": "events",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": "fe19ab5b74c573d936bf346a74e340c4a0ce65a5adf27d28e80236425992efba",
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/pead_small_long",
+        "targets": {
+         "IWM": -5
+        },
+        "why": ""
+       },
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/specdiv_wait",
+        "targets": {
+         "IWM": -10,
+         "PDI": 5,
+         "TYX": 5
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     }
+    },
+    "books_own_arming": {
+     "c4": "armed",
+     "cef": "armed",
+     "events": "armed"
+    },
+    "buying_power": {
+     "base_currency": "USD",
+     "buying_power": 4000000.0,
+     "buying_power_usd": 4000000.0,
+     "factor_needed": 1.0,
+     "fit_fraction": 0.97,
+     "fx": {
+      "bar_date": null,
+      "base_per_usd": 1.0,
+      "currency": "USD",
+      "direction_check": "not needed",
+      "row_evidence": null,
+      "source": "the base is USD",
+      "tag": "ExchangeRate",
+      "why": null
+     },
+     "need_usd": 6331.44,
+     "target_usd": 3880000.0,
+     "usd_per_base": 1.0
+    },
+    "clock": "2026-11-27T12:30:05-05:00",
+    "close_et": "2026-11-27T13:00:00-05:00",
+    "corporate_actions": {
+     "c4": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "MHD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "PDI": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     }
+    },
+    "epoch_simulated": false,
+    "events_below_minimum": [],
+    "exit": {
+     "code": 11,
+     "name": "REFUSED"
+    },
+    "finished": true,
+    "mode": "send",
+    "orders": [
+     {
+      "current": 0,
+      "est_notional": 2089.5,
+      "est_price": 19.9,
+      "leg": 1,
+      "order_ref": "twin-20261127-PDI-1",
+      "qty": 105,
+      "side": "buy",
+      "symbol": "PDI",
+      "target": 105
+     },
+     {
+      "current": 0,
+      "est_notional": 330.0,
+      "est_price": 11.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-MHD-1",
+      "qty": 30,
+      "side": "buy",
+      "symbol": "MHD",
+      "target": 30
+     },
+     {
+      "current": 0,
+      "est_notional": 3435.0,
+      "est_price": 229.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-IWM-1",
+      "qty": 15,
+      "side": "sell",
+      "symbol": "IWM",
+      "target": -15
+     },
+     {
+      "current": 0,
+      "est_notional": 363.0,
+      "est_price": 12.1,
+      "leg": 1,
+      "order_ref": "twin-20261127-NAD-1",
+      "qty": 30,
+      "side": "sell",
+      "symbol": "NAD",
+      "target": -30
+     },
+     {
+      "current": 8,
+      "est_notional": 91.02,
+      "est_price": 30.34,
+      "leg": 1,
+      "order_ref": "twin-20261127-TYX-1",
+      "qty": 3,
+      "side": "sell",
+      "symbol": "TYX",
+      "target": 5
+     }
+    ],
+    "plan_sha": "<MASKED>",
+    "positions_n": 1,
+    "prices_by_source": {
+     "IWM": {
+      "events": 229.0
+     },
+     "MHD": {
+      "c4": 11.0
+     },
+     "NAD": {
+      "c4": 12.1,
+      "cef": 12.1
+     },
+     "PDI": {
+      "cef": 19.9,
+      "events": 19.9
+     },
+     "TYX": {
+      "events": 30.34
+     }
+    },
+    "quarantine": {},
+    "quarantine_holds": {},
+    "refusals": [
+     {
+      "detail": "the ledger and the broker disagree (symbol: ledger, broker): TYX: +6, +8. Something traded that this runner did not book; repair the ledger before running",
+      "gate": "ledger"
+     }
+    ],
+    "refuse_from": "2026-11-27T12:45:00-05:00",
+    "residues": {},
+    "session_date": "2026-11-27",
+    "slots": "<MASKED>",
+    "slugs": [
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "c4",
+      "targets": {
+       "MHD": 30,
+       "NAD": 20
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "cef",
+      "targets": {
+       "NAD": -50,
+       "PDI": 100
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/pead_small_long",
+      "targets": {
+       "IWM": -5
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/specdiv_wait",
+      "targets": {
+       "IWM": -10,
+       "PDI": 5,
+       "TYX": 5
+      },
+      "why": ""
+     }
+    ],
+    "staging": false,
+    "stock_distributions": {},
+    "targets": {
+     "IWM": -15,
+     "MHD": 30,
+     "NAD": -30,
+     "PDI": 105,
+     "TYX": 5
+    }
+   },
+   "2026-11-27/send_1230.json": {
+    "account": {
+     "base_currency": "USD"
+    },
+    "asof": "2026-11-25",
+    "books": {
+     "c4": {
+      "asof": "2026-11-25",
+      "book": "c4",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "c4",
+        "targets": {
+         "MHD": 30,
+         "NAD": 20
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "book": "cef",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "cef",
+        "targets": {
+         "NAD": -50,
+         "PDI": 100
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "events": {
+      "asof": "2026-11-25",
+      "book": "events",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": "fe19ab5b74c573d936bf346a74e340c4a0ce65a5adf27d28e80236425992efba",
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/pead_small_long",
+        "targets": {
+         "IWM": -5
+        },
+        "why": ""
+       },
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/specdiv_wait",
+        "targets": {
+         "IWM": -10,
+         "PDI": 5,
+         "TYX": 5
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     }
+    },
+    "books_own_arming": {
+     "c4": "armed",
+     "cef": "armed",
+     "events": "armed"
+    },
+    "buying_power": {
+     "base_currency": "USD",
+     "buying_power": 4000000.0,
+     "buying_power_usd": 4000000.0,
+     "factor_needed": 1.0,
+     "fit_fraction": 0.97,
+     "fx": {
+      "bar_date": null,
+      "base_per_usd": 1.0,
+      "currency": "USD",
+      "direction_check": "not needed",
+      "row_evidence": null,
+      "source": "the base is USD",
+      "tag": "ExchangeRate",
+      "why": null
+     },
+     "need_usd": 6331.44,
+     "target_usd": 3880000.0,
+     "usd_per_base": 1.0
+    },
+    "clock": "2026-11-27T12:30:05-05:00",
+    "close_et": "2026-11-27T13:00:00-05:00",
+    "corporate_actions": {
+     "c4": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "MHD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "PDI": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     }
+    },
+    "epoch_simulated": false,
+    "events_below_minimum": [],
+    "exit": {
+     "code": 11,
+     "name": "REFUSED"
+    },
+    "finished": true,
+    "mode": "send",
+    "orders": [
+     {
+      "current": 0,
+      "est_notional": 2089.5,
+      "est_price": 19.9,
+      "leg": 1,
+      "order_ref": "twin-20261127-PDI-1",
+      "qty": 105,
+      "side": "buy",
+      "symbol": "PDI",
+      "target": 105
+     },
+     {
+      "current": 0,
+      "est_notional": 330.0,
+      "est_price": 11.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-MHD-1",
+      "qty": 30,
+      "side": "buy",
+      "symbol": "MHD",
+      "target": 30
+     },
+     {
+      "current": 0,
+      "est_notional": 3435.0,
+      "est_price": 229.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-IWM-1",
+      "qty": 15,
+      "side": "sell",
+      "symbol": "IWM",
+      "target": -15
+     },
+     {
+      "current": 0,
+      "est_notional": 363.0,
+      "est_price": 12.1,
+      "leg": 1,
+      "order_ref": "twin-20261127-NAD-1",
+      "qty": 30,
+      "side": "sell",
+      "symbol": "NAD",
+      "target": -30
+     },
+     {
+      "current": 8,
+      "est_notional": 91.02,
+      "est_price": 30.34,
+      "leg": 1,
+      "order_ref": "twin-20261127-TYX-1",
+      "qty": 3,
+      "side": "sell",
+      "symbol": "TYX",
+      "target": 5
+     }
+    ],
+    "plan_sha": "<MASKED>",
+    "positions_n": 1,
+    "prices_by_source": {
+     "IWM": {
+      "events": 229.0
+     },
+     "MHD": {
+      "c4": 11.0
+     },
+     "NAD": {
+      "c4": 12.1,
+      "cef": 12.1
+     },
+     "PDI": {
+      "cef": 19.9,
+      "events": 19.9
+     },
+     "TYX": {
+      "events": 30.34
+     }
+    },
+    "quarantine": {},
+    "quarantine_holds": {},
+    "refusals": [
+     {
+      "detail": "the ledger and the broker disagree (symbol: ledger, broker): TYX: +6, +8. Something traded that this runner did not book; repair the ledger before running",
+      "gate": "ledger"
+     }
+    ],
+    "refuse_from": "2026-11-27T12:45:00-05:00",
+    "residues": {},
+    "session_date": "2026-11-27",
+    "slots": "<MASKED>",
+    "slugs": [
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "c4",
+      "targets": {
+       "MHD": 30,
+       "NAD": 20
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "cef",
+      "targets": {
+       "NAD": -50,
+       "PDI": 100
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/pead_small_long",
+      "targets": {
+       "IWM": -5
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/specdiv_wait",
+      "targets": {
+       "IWM": -10,
+       "PDI": 5,
+       "TYX": 5
+      },
+      "why": ""
+     }
+    ],
+    "staging": false,
+    "stock_distributions": {},
+    "targets": {
+     "IWM": -15,
+     "MHD": 30,
+     "NAD": -30,
+     "PDI": 105,
+     "TYX": 5
+    }
+   },
+   "2026-11-27/verify.json": {
+    "alpaca": {
+     "c4": {
+      "unmeasured": "no <TMP>/quantt_state/c4/2026-11-27/reconcile.json"
+     },
+     "cef": {
+      "unmeasured": "no <TMP>/quantt_state/cef/2026-11-27/reconcile.json"
+     },
+     "events": {
+      "unmeasured": "no <TMP>/quantt_state/events/2026-11-27/verify.json"
+     }
+    },
+    "ledger_applied": false,
+    "ok": false,
+    "read_at": "2026-11-27T17:45:05-05:00",
+    "reason": "REFUSED: [ledger] the ledger and the broker disagree (symbol: ledger, broker): TYX: +6, +8. Something traded that this runner did not book; repair the ledger before running",
+    "recorded": true,
+    "session_date": "2026-11-27",
+    "slug_day_change": {
+     "events/specdiv_wait": null
+    },
+    "slug_pnl": {
+     "events/specdiv_wait": 180.0
+    },
+    "slug_pnl_unmeasured": {},
+    "started": false
+   },
+   "AUTO_ARMED": "",
+   "EPOCH.json": {
+    "base_currency": "USD",
+    "legacy_symbols": 0,
+    "net_liquidation": 1000000.0,
+    "written_utc": "2026-11-27T17:30:05+00:00"
+   },
+   "compare.csv": "date,book,twin_traded,alpaca_traded,twin_orders,twin_full,twin_bp,twin_scored_usd,twin_crossed_shares,twin_unscored,alpaca_orders,alpaca_full,alpaca_bp,alpaca_scored_usd,alpaca_unscored,residual_shares,residual_usd,refused_shorts,reconciled,double_send,verdict,basis\n2026-11-27,cef,False,,,,,,,,,,,,,,,,,,FAIL,\"paper fills vs the primary exchange's official close (condition M), notional-weighted, + = worse; crossed shares excluded from twin_bp; both brokers simulate, neither runs the auction\"\n2026-11-27,c4,False,,,,,,,,,,,,,,,,,,FAIL,\"paper fills vs the primary exchange's official close (condition M), notional-weighted, + = worse; crossed shares excluded from twin_bp; both brokers simulate, neither runs the auction\"\n2026-11-27,events,False,,,,,,,,,,,,,,,,,,FAIL,\"paper fills vs the primary exchange's official close (condition M), notional-weighted, + = worse; crossed shares excluded from twin_bp; both brokers simulate, neither runs the auction\"\n",
+   "ledger.json": {
+    "session": null,
+    "sleeves": {
+     "events/specdiv_wait": {
+      "cash": 0.0,
+      "shares": {
+       "TYX": 6
+      },
+      "stale_sessions": 0
+     }
+    },
+    "version": 1
+   },
+   "probe/20261127T173005Z.json": {
+    "at": "2026-11-27T17:30:05+00:00",
+    "base_currency": "USD",
+    "buying_power": 4000000.0,
+    "executions_today": 0,
+    "fx": {
+     "bar_date": null,
+     "base_per_usd": 1.0,
+     "currency": "USD",
+     "direction_check": "not needed",
+     "row_evidence": null,
+     "source": "the base is USD",
+     "tag": "ExchangeRate",
+     "why": null
+    },
+    "gross_shares": 8,
+    "ibgw_memory_peak_bytes": 1,
+    "logged_in": true,
+    "mem_available_kb": 2,
+    "net_liquidation": 1000000.0,
+    "noise": 0,
+    "open_orders": 0,
+    "open_orders_rows": [],
+    "positions": 1,
+    "positions_by_symbol": {
+     "TYX": 8
+    },
+    "stock_distributions": {},
+    "why": "probe connected"
+   },
+   "status.json": {
+    "firewall": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "detail": "UNMEASURED: no <TMP>/quantt_state/ibgw-status/firewall.json (the probe unit's check did not run)",
+     "in_force": null
+    },
+    "gateway": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "logged_in": true,
+     "why": "send connected"
+    },
+    "last_send": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "exit": "REFUSED",
+     "mode": "send",
+     "orders": 5,
+     "refusals": [
+      "ledger"
+     ],
+     "rejected": null,
+     "sent": null,
+     "session_date": "2026-11-27"
+    },
+    "last_session_send": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "exit": "REFUSED",
+     "mode": "send",
+     "orders": 5,
+     "refusals": [
+      "ledger"
+     ],
+     "rejected": null,
+     "sent": null,
+     "session_date": "2026-11-27"
+    },
+    "last_verify": {
+     "at": "2026-11-27T22:45:05+00:00",
+     "ok": false,
+     "reason": "REFUSED: [ledger] the ledger and the broker disagree (symbol: ledger, broker): TYX: +6, +8. Something traded that this runner did not book; repair the ledger before running",
+     "session_date": "2026-11-27"
+    },
+    "tally": {
+     "at": "2026-11-27T22:45:05+00:00",
+     "c4": {
+      "alpaca_bp": null,
+      "alpaca_full": 0,
+      "alpaca_orders": 0,
+      "both_traded": 0,
+      "double_sends": 0,
+      "only_alpaca": 0,
+      "only_alpaca_against": 0,
+      "only_alpaca_by_choice": 0,
+      "only_twin": 0,
+      "paired_diff_bp": null,
+      "paired_diff_se_bp": null,
+      "paired_sessions": 0,
+      "reconciled": 0,
+      "refused_shorts": 0,
+      "residual_usd": 0.0,
+      "sessions": 1,
+      "twin_bp": null,
+      "twin_crossed_shares": 0,
+      "twin_full": 0,
+      "twin_orders": 0,
+      "twin_sessions_booked": 0
+     },
+     "cef": {
+      "alpaca_bp": null,
+      "alpaca_full": 0,
+      "alpaca_orders": 0,
+      "both_traded": 0,
+      "double_sends": 0,
+      "only_alpaca": 0,
+      "only_alpaca_against": 0,
+      "only_alpaca_by_choice": 0,
+      "only_twin": 0,
+      "paired_diff_bp": null,
+      "paired_diff_se_bp": null,
+      "paired_sessions": 0,
+      "reconciled": 0,
+      "refused_shorts": 0,
+      "residual_usd": 0.0,
+      "sessions": 1,
+      "twin_bp": null,
+      "twin_crossed_shares": 0,
+      "twin_full": 0,
+      "twin_orders": 0,
+      "twin_sessions_booked": 0
+     },
+     "events": {
+      "alpaca_bp": null,
+      "alpaca_full": 0,
+      "alpaca_orders": 0,
+      "both_traded": 0,
+      "double_sends": 0,
+      "only_alpaca": 0,
+      "only_alpaca_against": 0,
+      "only_alpaca_by_choice": 0,
+      "only_twin": 0,
+      "paired_diff_bp": null,
+      "paired_diff_se_bp": null,
+      "paired_sessions": 0,
+      "reconciled": 0,
+      "refused_shorts": 0,
+      "residual_usd": 0.0,
+      "sessions": 1,
+      "twin_bp": null,
+      "twin_crossed_shares": 0,
+      "twin_full": 0,
+      "twin_orders": 0,
+      "twin_sessions_booked": 0
+     }
+    },
+    "updated_utc": "2026-11-27T22:45:05+00:00",
+    "version": 1
+   },
+   "verify.log": "2026-11-27 FAIL twin REFUSED: [ledger] the ledger and the broker disagree (symbol: ledger, broker): TYX: +6, +8. Something traded that this runner did not book; repair the ledger before running\n"
+  },
+  "placed": [],
+  "printed": [
+   "    c4                                decided     2 name(s)",
+   "    cef                               decided     2 name(s)",
+   "    events/pead_small_long            decided     1 name(s)",
+   "    events/specdiv_wait               decided     3 name(s)",
+   "  REFUSED [ledger] the ledger and the broker disagree (symbol: ledger, broker): TYX: +6, +8. Something traded that this runner did not book; repair the ledger before running",
+   "  buying power: need $6,331.44; IBKR 4000000.0 USD (USD 4000000.0); factor needed 1.0",
+   "  c4     decided  ff23a33d48c0ec8e",
+   "  cef    decided  8d5c031ac667f1f9",
+   "  corporate actions c4: report CLEAR",
+   "  corporate actions cef: report CLEAR",
+   "  events decided  f3feb122271ba6b9",
+   "2026-11-27 FAIL twin REFUSED: [ledger] the ledger and the broker disagree (symbol: ledger, broker): TYX: +6, +8. Something traded that this runner did not book; repair the ledger before running",
+   "5 MOC order(s), est. $6,309 traded",
+   "EPOCH recorded: 0 position(s) seeded under 'legacy' (flattened by the first session); net liquidation 1,000,000.00 USD",
+   "IWM     sell        15         0       -15    229.00       3,435",
+   "MHD     buy         30         0        30     11.00         330",
+   "NAD     sell        30         0       -30     12.10         363",
+   "PDI     buy        105         0       105     19.90       2,090",
+   "PROBE ExchangeRate rows: none; USD rate used: 1 (the base is USD)",
+   "PROBE gateway logged in; base USD; net liquidation 1,000,000.00; buying power 4,000,000.00; 1 position(s); 0 open order(s); 0 execution(s) today; <NOISE> from this machine's",
+   "TYX     sell         3         8         5     30.34          91",
+   "exit 11 REFUSED",
+   "plan_sha <SHA>",
+   "symbol  side       qty   current    target    est px       est $",
+   "twin send 2026-11-27 (as-of 2026-11-25), clock 2026-11-27 12:30:05 ET, close 13:00"
+  ]
+ },
+ "recorded": {
+  "codes": [
+   0,
+   0,
+   0
+  ],
+  "files": {
+   "2026-11-27/DONE": "SENT at 20261127T173005Z\n",
+   "2026-11-27/STARTED": {
+    "books": {
+     "c4": {
+      "asof": "2026-11-25",
+      "book": "c4",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "c4",
+        "targets": {
+         "MHD": 30,
+         "NAD": 20
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "book": "cef",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "cef",
+        "targets": {
+         "NAD": -50,
+         "PDI": 100
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "events": {
+      "asof": "2026-11-25",
+      "book": "events",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": "fe19ab5b74c573d936bf346a74e340c4a0ce65a5adf27d28e80236425992efba",
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/pead_small_long",
+        "targets": {
+         "IWM": -5
+        },
+        "why": ""
+       },
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/specdiv_wait",
+        "targets": {
+         "IWM": -10,
+         "PDI": 5,
+         "TYX": 5
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     }
+    },
+    "close_et": "2026-11-27T13:00:00-05:00",
+    "epoch": {
+     "base_currency": "USD",
+     "legacy_symbols": 0,
+     "net_liquidation": 1000000.0,
+     "written_utc": "2026-11-27T17:30:05+00:00"
+    },
+    "ledger_sha": "17e57b109aaff3dbf7a91da06c8ad5f7fc6ba47a9b3d3feabcc565494ac53cea",
+    "noise": 0,
+    "order_refs": [
+     "twin-20261127-IWM-1",
+     "twin-20261127-MHD-1",
+     "twin-20261127-NAD-1",
+     "twin-20261127-PDI-1"
+    ],
+    "orders": [
+     {
+      "current": 0,
+      "est_notional": 2089.5,
+      "est_price": 19.9,
+      "leg": 1,
+      "order_ref": "twin-20261127-PDI-1",
+      "qty": 105,
+      "side": "buy",
+      "symbol": "PDI",
+      "target": 105
+     },
+     {
+      "current": 0,
+      "est_notional": 330.0,
+      "est_price": 11.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-MHD-1",
+      "qty": 30,
+      "side": "buy",
+      "symbol": "MHD",
+      "target": 30
+     },
+     {
+      "current": 0,
+      "est_notional": 3435.0,
+      "est_price": 229.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-IWM-1",
+      "qty": 15,
+      "side": "sell",
+      "symbol": "IWM",
+      "target": -15
+     },
+     {
+      "current": 0,
+      "est_notional": 363.0,
+      "est_price": 12.1,
+      "leg": 1,
+      "order_ref": "twin-20261127-NAD-1",
+      "qty": 30,
+      "side": "sell",
+      "symbol": "NAD",
+      "target": -30
+     }
+    ],
+    "plan_sha": "<MASKED>",
+    "session_date": "2026-11-27",
+    "slugs": [
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "c4",
+      "targets": {
+       "MHD": 30,
+       "NAD": 20
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "cef",
+      "targets": {
+       "NAD": -50,
+       "PDI": 100
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/pead_small_long",
+      "targets": {
+       "IWM": -5
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/specdiv_wait",
+      "targets": {
+       "IWM": -10,
+       "PDI": 5,
+       "TYX": 6
+      },
+      "why": ""
+     }
+    ],
+    "written_utc": "2026-11-27T17:30:05+00:00"
+   },
+   "2026-11-27/ibkr_raw.json": {
+    "executions": [
+     {
+      "client_id": 31,
+      "commission_report": {
+       "commission": 0.35,
+       "currency": "USD",
+       "exec_id": "<MASKED>"
+      },
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "exec_id": "<MASKED>",
+      "local_symbol": "IWM",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-IWM-1",
+      "perm_id": "<MASKED>",
+      "price": 229.9,
+      "sec_type": "STK",
+      "shares": 15.0,
+      "side": "SLD",
+      "symbol": "IWM",
+      "time": "2026-11-27T12:59:50-05:00",
+      "time_aware": true
+     },
+     {
+      "client_id": 31,
+      "commission_report": {
+       "commission": 0.35,
+       "currency": "USD",
+       "exec_id": "<MASKED>"
+      },
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "exec_id": "<MASKED>",
+      "local_symbol": "MHD",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-MHD-1",
+      "perm_id": "<MASKED>",
+      "price": 11.02,
+      "sec_type": "STK",
+      "shares": 30.0,
+      "side": "BOT",
+      "symbol": "MHD",
+      "time": "2026-11-27T12:59:50-05:00",
+      "time_aware": true
+     },
+     {
+      "client_id": 31,
+      "commission_report": {
+       "commission": 0.35,
+       "currency": "USD",
+       "exec_id": "<MASKED>"
+      },
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "exec_id": "<MASKED>",
+      "local_symbol": "NAD",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-NAD-1",
+      "perm_id": "<MASKED>",
+      "price": 11.99,
+      "sec_type": "STK",
+      "shares": 30.0,
+      "side": "SLD",
+      "symbol": "NAD",
+      "time": "2026-11-27T12:59:50-05:00",
+      "time_aware": true
+     },
+     {
+      "client_id": 31,
+      "commission_report": {
+       "commission": 0.35,
+       "currency": "USD",
+       "exec_id": "<MASKED>"
+      },
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "exec_id": "<MASKED>",
+      "local_symbol": "PDI",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-PDI-1",
+      "perm_id": "<MASKED>",
+      "price": 20.01,
+      "sec_type": "STK",
+      "shares": 105.0,
+      "side": "BOT",
+      "symbol": "PDI",
+      "time": "2026-11-27T12:59:50-05:00",
+      "time_aware": true
+     }
+    ],
+    "positions": [
+     {
+      "avg_cost": 10.0,
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "local_symbol": "IWM",
+      "position": -15.0,
+      "sec_type": "STK",
+      "symbol": "IWM"
+     },
+     {
+      "avg_cost": 10.0,
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "local_symbol": "MHD",
+      "position": 30.0,
+      "sec_type": "STK",
+      "symbol": "MHD"
+     },
+     {
+      "avg_cost": 10.0,
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "local_symbol": "NAD",
+      "position": -30.0,
+      "sec_type": "STK",
+      "symbol": "NAD"
+     },
+     {
+      "avg_cost": 10.0,
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "local_symbol": "PDI",
+      "position": 105.0,
+      "sec_type": "STK",
+      "symbol": "PDI"
+     },
+     {
+      "avg_cost": 10.0,
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "local_symbol": "TYX",
+      "position": 7.3443,
+      "sec_type": "STK",
+      "symbol": "TYX"
+     }
+    ],
+    "read_at": "2026-11-27T22:45:05+00:00",
+    "since": "2026-11-27T00:00:00-05:00"
+   },
+   "2026-11-27/ibkr_raw_rest.json": {
+    "account": {
+     "base_currency": "USD",
+     "buying_power": 4000000.0,
+     "fx": {
+      "base": "USD",
+      "base_per_usd": 1.0,
+      "currency": "USD",
+      "direction_check": "not needed",
+      "rows": [],
+      "source": "the base is USD",
+      "tag": "ExchangeRate",
+      "usd_per_base": 1.0
+     },
+     "net_liquidation": 1000000.0,
+     "usd_per_base": 1.0
+    },
+    "open_orders": []
+   },
+   "2026-11-27/ibkr_read.json": {
+    "account": {
+     "base_currency": "USD",
+     "buying_power": 4000000.0,
+     "fx": {
+      "base": "USD",
+      "base_per_usd": 1.0,
+      "currency": "USD",
+      "direction_check": "not needed",
+      "rows": [],
+      "source": "the base is USD",
+      "tag": "ExchangeRate",
+      "usd_per_base": 1.0
+     },
+     "net_liquidation": 1000000.0,
+     "usd_per_base": 1.0
+    },
+    "executions": [
+     {
+      "client_id": 31,
+      "commission": 0.35,
+      "commission_currency": "USD",
+      "exec_id": "<MASKED>",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-IWM-1",
+      "perm_id": "<MASKED>",
+      "price": 229.9,
+      "qty": 15,
+      "side": "sell",
+      "symbol": "IWM",
+      "time": "2026-11-27T12:59:50-05:00"
+     },
+     {
+      "client_id": 31,
+      "commission": 0.35,
+      "commission_currency": "USD",
+      "exec_id": "<MASKED>",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-MHD-1",
+      "perm_id": "<MASKED>",
+      "price": 11.02,
+      "qty": 30,
+      "side": "buy",
+      "symbol": "MHD",
+      "time": "2026-11-27T12:59:50-05:00"
+     },
+     {
+      "client_id": 31,
+      "commission": 0.35,
+      "commission_currency": "USD",
+      "exec_id": "<MASKED>",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-NAD-1",
+      "perm_id": "<MASKED>",
+      "price": 11.99,
+      "qty": 30,
+      "side": "sell",
+      "symbol": "NAD",
+      "time": "2026-11-27T12:59:50-05:00"
+     },
+     {
+      "client_id": 31,
+      "commission": 0.35,
+      "commission_currency": "USD",
+      "exec_id": "<MASKED>",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-PDI-1",
+      "perm_id": "<MASKED>",
+      "price": 20.01,
+      "qty": 105,
+      "side": "buy",
+      "symbol": "PDI",
+      "time": "2026-11-27T12:59:50-05:00"
+     }
+    ],
+    "open_orders": [],
+    "position_conflicts": {},
+    "positions": {
+     "IWM": -15,
+     "MHD": 30,
+     "NAD": -30,
+     "PDI": 105,
+     "TYX": 6
+    },
+    "read_at": "2026-11-27T22:45:05+00:00",
+    "stock_distributions": {
+     "TYX": "1.3443"
+    }
+   },
+   "2026-11-27/ledger_before.json": {
+    "session": null,
+    "sleeves": {
+     "events/specdiv_wait": {
+      "cash": 0.0,
+      "shares": {
+       "TYX": 6
+      },
+      "stale_sessions": 0
+     }
+    },
+    "version": 1
+   },
+   "2026-11-27/orders.jsonl": [
+    {
+     "accepted": true,
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "error_after_submit": false,
+     "event": "placed",
+     "found_open": false,
+     "messages": [],
+     "noise": 0,
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-IWM-1",
+     "perm_id": "<MASKED>",
+     "qty": 15,
+     "requeries": 0,
+     "side": "sell",
+     "status": "PreSubmitted",
+     "symbol": "IWM",
+     "warnings": []
+    },
+    {
+     "accepted": true,
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "error_after_submit": false,
+     "event": "placed",
+     "found_open": false,
+     "messages": [],
+     "noise": 0,
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-MHD-1",
+     "perm_id": "<MASKED>",
+     "qty": 30,
+     "requeries": 0,
+     "side": "buy",
+     "status": "PreSubmitted",
+     "symbol": "MHD",
+     "warnings": []
+    },
+    {
+     "accepted": true,
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "error_after_submit": false,
+     "event": "placed",
+     "found_open": false,
+     "messages": [],
+     "noise": 0,
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-NAD-1",
+     "perm_id": "<MASKED>",
+     "qty": 30,
+     "requeries": 0,
+     "side": "sell",
+     "status": "PreSubmitted",
+     "symbol": "NAD",
+     "warnings": []
+    },
+    {
+     "accepted": true,
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "error_after_submit": false,
+     "event": "placed",
+     "found_open": false,
+     "messages": [],
+     "noise": 0,
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-PDI-1",
+     "perm_id": "<MASKED>",
+     "qty": 105,
+     "requeries": 0,
+     "side": "buy",
+     "status": "PreSubmitted",
+     "symbol": "PDI",
+     "warnings": []
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "event": "submitted",
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-IWM-1",
+     "perm_id": "<MASKED>",
+     "qty": 15,
+     "side": "sell",
+     "symbol": "IWM"
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "event": "submitted",
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-MHD-1",
+     "perm_id": "<MASKED>",
+     "qty": 30,
+     "side": "buy",
+     "symbol": "MHD"
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "event": "submitted",
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-NAD-1",
+     "perm_id": "<MASKED>",
+     "qty": 30,
+     "side": "sell",
+     "symbol": "NAD"
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "event": "submitted",
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-PDI-1",
+     "perm_id": "<MASKED>",
+     "qty": 105,
+     "side": "buy",
+     "symbol": "PDI"
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "close_et": "2026-11-27T13:00:00-05:00",
+     "event": "intent",
+     "order_ref": "twin-20261127-IWM-1",
+     "qty": 15,
+     "session_date": "2026-11-27",
+     "side": "sell",
+     "symbol": "IWM"
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "close_et": "2026-11-27T13:00:00-05:00",
+     "event": "intent",
+     "order_ref": "twin-20261127-MHD-1",
+     "qty": 30,
+     "session_date": "2026-11-27",
+     "side": "buy",
+     "symbol": "MHD"
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "close_et": "2026-11-27T13:00:00-05:00",
+     "event": "intent",
+     "order_ref": "twin-20261127-NAD-1",
+     "qty": 30,
+     "session_date": "2026-11-27",
+     "side": "sell",
+     "symbol": "NAD"
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "close_et": "2026-11-27T13:00:00-05:00",
+     "event": "intent",
+     "order_ref": "twin-20261127-PDI-1",
+     "qty": 105,
+     "session_date": "2026-11-27",
+     "side": "buy",
+     "symbol": "PDI"
+    }
+   ],
+   "2026-11-27/plan.json": {
+    "account": {
+     "base_currency": "USD"
+    },
+    "asof": "2026-11-25",
+    "books": {
+     "c4": {
+      "asof": "2026-11-25",
+      "book": "c4",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "c4",
+        "targets": {
+         "MHD": 30,
+         "NAD": 20
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "book": "cef",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "cef",
+        "targets": {
+         "NAD": -50,
+         "PDI": 100
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "events": {
+      "asof": "2026-11-25",
+      "book": "events",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": "fe19ab5b74c573d936bf346a74e340c4a0ce65a5adf27d28e80236425992efba",
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/pead_small_long",
+        "targets": {
+         "IWM": -5
+        },
+        "why": ""
+       },
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/specdiv_wait",
+        "targets": {
+         "IWM": -10,
+         "PDI": 5,
+         "TYX": 5
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     }
+    },
+    "books_own_arming": {
+     "c4": "armed",
+     "cef": "armed",
+     "events": "armed"
+    },
+    "buying_power": {
+     "base_currency": "USD",
+     "buying_power": 4000000.0,
+     "buying_power_usd": 4000000.0,
+     "factor_needed": 1.0,
+     "fit_fraction": 0.97,
+     "fx": {
+      "bar_date": null,
+      "base_per_usd": 1.0,
+      "currency": "USD",
+      "direction_check": "not needed",
+      "row_evidence": null,
+      "source": "the base is USD",
+      "tag": "ExchangeRate",
+      "why": null
+     },
+     "need_usd": 6331.44,
+     "target_usd": 3880000.0,
+     "usd_per_base": 1.0
+    },
+    "clock": "2026-11-27T12:30:05-05:00",
+    "close_et": "2026-11-27T13:00:00-05:00",
+    "corporate_actions": {
+     "c4": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "MHD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "PDI": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     }
+    },
+    "epoch_simulated": false,
+    "events_below_minimum": [],
+    "mode": "send",
+    "orders": [
+     {
+      "current": 0,
+      "est_notional": 2089.5,
+      "est_price": 19.9,
+      "leg": 1,
+      "order_ref": "twin-20261127-PDI-1",
+      "qty": 105,
+      "side": "buy",
+      "symbol": "PDI",
+      "target": 105
+     },
+     {
+      "current": 0,
+      "est_notional": 330.0,
+      "est_price": 11.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-MHD-1",
+      "qty": 30,
+      "side": "buy",
+      "symbol": "MHD",
+      "target": 30
+     },
+     {
+      "current": 0,
+      "est_notional": 3435.0,
+      "est_price": 229.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-IWM-1",
+      "qty": 15,
+      "side": "sell",
+      "symbol": "IWM",
+      "target": -15
+     },
+     {
+      "current": 0,
+      "est_notional": 363.0,
+      "est_price": 12.1,
+      "leg": 1,
+      "order_ref": "twin-20261127-NAD-1",
+      "qty": 30,
+      "side": "sell",
+      "symbol": "NAD",
+      "target": -30
+     }
+    ],
+    "plan_sha": "<MASKED>",
+    "positions_n": 1,
+    "prices_by_source": {
+     "IWM": {
+      "events": 229.0
+     },
+     "MHD": {
+      "c4": 11.0
+     },
+     "NAD": {
+      "c4": 12.1,
+      "cef": 12.1
+     },
+     "PDI": {
+      "cef": 19.9,
+      "events": 19.9
+     }
+    },
+    "quarantine": {},
+    "quarantine_holds": {},
+    "refusals": [],
+    "refuse_from": "2026-11-27T12:45:00-05:00",
+    "residues": {},
+    "session_date": "2026-11-27",
+    "slots": "<MASKED>",
+    "slugs": [
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "c4",
+      "targets": {
+       "MHD": 30,
+       "NAD": 20
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "cef",
+      "targets": {
+       "NAD": -50,
+       "PDI": 100
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/pead_small_long",
+      "targets": {
+       "IWM": -5
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/specdiv_wait",
+      "targets": {
+       "IWM": -10,
+       "PDI": 5,
+       "TYX": 6
+      },
+      "why": ""
+     }
+    ],
+    "staging": false,
+    "status": "decided",
+    "stock_distributions": {
+     "TYX": "1.3443"
+    },
+    "targets": {
+     "IWM": -15,
+     "MHD": 30,
+     "NAD": -30,
+     "PDI": 105,
+     "TYX": 6
+    },
+    "wrote_started": true
+   },
+   "2026-11-27/prints.json": {
+    "gaps": {},
+    "prices": {
+     "IWM": 230.0,
+     "MHD": 11.0,
+     "NAD": 12.0,
+     "PDI": 20.0,
+     "TYX": 30.0
+    }
+   },
+   "2026-11-27/runs/20261127T173005Z-send.json": {
+    "account": {
+     "base_currency": "USD"
+    },
+    "asof": "2026-11-25",
+    "books": {
+     "c4": {
+      "asof": "2026-11-25",
+      "book": "c4",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "c4",
+        "targets": {
+         "MHD": 30,
+         "NAD": 20
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "book": "cef",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "cef",
+        "targets": {
+         "NAD": -50,
+         "PDI": 100
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "events": {
+      "asof": "2026-11-25",
+      "book": "events",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": "fe19ab5b74c573d936bf346a74e340c4a0ce65a5adf27d28e80236425992efba",
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/pead_small_long",
+        "targets": {
+         "IWM": -5
+        },
+        "why": ""
+       },
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/specdiv_wait",
+        "targets": {
+         "IWM": -10,
+         "PDI": 5,
+         "TYX": 5
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     }
+    },
+    "books_own_arming": {
+     "c4": "armed",
+     "cef": "armed",
+     "events": "armed"
+    },
+    "buying_power": {
+     "base_currency": "USD",
+     "buying_power": 4000000.0,
+     "buying_power_usd": 4000000.0,
+     "factor_needed": 1.0,
+     "fit_fraction": 0.97,
+     "fx": {
+      "bar_date": null,
+      "base_per_usd": 1.0,
+      "currency": "USD",
+      "direction_check": "not needed",
+      "row_evidence": null,
+      "source": "the base is USD",
+      "tag": "ExchangeRate",
+      "why": null
+     },
+     "need_usd": 6331.44,
+     "target_usd": 3880000.0,
+     "usd_per_base": 1.0
+    },
+    "clock": "2026-11-27T12:30:05-05:00",
+    "close_et": "2026-11-27T13:00:00-05:00",
+    "corporate_actions": {
+     "c4": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "MHD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "PDI": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     }
+    },
+    "epoch_simulated": false,
+    "events_below_minimum": [],
+    "exit": {
+     "code": 0,
+     "name": "SENT"
+    },
+    "finished": true,
+    "mode": "send",
+    "orders": [
+     {
+      "current": 0,
+      "est_notional": 2089.5,
+      "est_price": 19.9,
+      "leg": 1,
+      "order_ref": "twin-20261127-PDI-1",
+      "qty": 105,
+      "side": "buy",
+      "symbol": "PDI",
+      "target": 105
+     },
+     {
+      "current": 0,
+      "est_notional": 330.0,
+      "est_price": 11.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-MHD-1",
+      "qty": 30,
+      "side": "buy",
+      "symbol": "MHD",
+      "target": 30
+     },
+     {
+      "current": 0,
+      "est_notional": 3435.0,
+      "est_price": 229.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-IWM-1",
+      "qty": 15,
+      "side": "sell",
+      "symbol": "IWM",
+      "target": -15
+     },
+     {
+      "current": 0,
+      "est_notional": 363.0,
+      "est_price": 12.1,
+      "leg": 1,
+      "order_ref": "twin-20261127-NAD-1",
+      "qty": 30,
+      "side": "sell",
+      "symbol": "NAD",
+      "target": -30
+     }
+    ],
+    "plan_sha": "<MASKED>",
+    "positions_n": 1,
+    "prices_by_source": {
+     "IWM": {
+      "events": 229.0
+     },
+     "MHD": {
+      "c4": 11.0
+     },
+     "NAD": {
+      "c4": 12.1,
+      "cef": 12.1
+     },
+     "PDI": {
+      "cef": 19.9,
+      "events": 19.9
+     }
+    },
+    "quarantine": {},
+    "quarantine_holds": {},
+    "refusals": [],
+    "refuse_from": "2026-11-27T12:45:00-05:00",
+    "rejected": [],
+    "residues": {},
+    "sent": 4,
+    "session_date": "2026-11-27",
+    "slots": "<MASKED>",
+    "slugs": [
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "c4",
+      "targets": {
+       "MHD": 30,
+       "NAD": 20
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "cef",
+      "targets": {
+       "NAD": -50,
+       "PDI": 100
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/pead_small_long",
+      "targets": {
+       "IWM": -5
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/specdiv_wait",
+      "targets": {
+       "IWM": -10,
+       "PDI": 5,
+       "TYX": 6
+      },
+      "why": ""
+     }
+    ],
+    "staging": false,
+    "stock_distributions": {
+     "TYX": "1.3443"
+    },
+    "stopped": null,
+    "targets": {
+     "IWM": -15,
+     "MHD": 30,
+     "NAD": -30,
+     "PDI": 105,
+     "TYX": 6
+    },
+    "wrote_started": true
+   },
+   "2026-11-27/send.json": {
+    "account": {
+     "base_currency": "USD"
+    },
+    "asof": "2026-11-25",
+    "books": {
+     "c4": {
+      "asof": "2026-11-25",
+      "book": "c4",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "c4",
+        "targets": {
+         "MHD": 30,
+         "NAD": 20
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "book": "cef",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "cef",
+        "targets": {
+         "NAD": -50,
+         "PDI": 100
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "events": {
+      "asof": "2026-11-25",
+      "book": "events",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": "fe19ab5b74c573d936bf346a74e340c4a0ce65a5adf27d28e80236425992efba",
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/pead_small_long",
+        "targets": {
+         "IWM": -5
+        },
+        "why": ""
+       },
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/specdiv_wait",
+        "targets": {
+         "IWM": -10,
+         "PDI": 5,
+         "TYX": 5
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     }
+    },
+    "books_own_arming": {
+     "c4": "armed",
+     "cef": "armed",
+     "events": "armed"
+    },
+    "buying_power": {
+     "base_currency": "USD",
+     "buying_power": 4000000.0,
+     "buying_power_usd": 4000000.0,
+     "factor_needed": 1.0,
+     "fit_fraction": 0.97,
+     "fx": {
+      "bar_date": null,
+      "base_per_usd": 1.0,
+      "currency": "USD",
+      "direction_check": "not needed",
+      "row_evidence": null,
+      "source": "the base is USD",
+      "tag": "ExchangeRate",
+      "why": null
+     },
+     "need_usd": 6331.44,
+     "target_usd": 3880000.0,
+     "usd_per_base": 1.0
+    },
+    "clock": "2026-11-27T12:30:05-05:00",
+    "close_et": "2026-11-27T13:00:00-05:00",
+    "corporate_actions": {
+     "c4": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "MHD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "PDI": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     }
+    },
+    "epoch_simulated": false,
+    "events_below_minimum": [],
+    "exit": {
+     "code": 0,
+     "name": "SENT"
+    },
+    "finished": true,
+    "mode": "send",
+    "orders": [
+     {
+      "current": 0,
+      "est_notional": 2089.5,
+      "est_price": 19.9,
+      "leg": 1,
+      "order_ref": "twin-20261127-PDI-1",
+      "qty": 105,
+      "side": "buy",
+      "symbol": "PDI",
+      "target": 105
+     },
+     {
+      "current": 0,
+      "est_notional": 330.0,
+      "est_price": 11.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-MHD-1",
+      "qty": 30,
+      "side": "buy",
+      "symbol": "MHD",
+      "target": 30
+     },
+     {
+      "current": 0,
+      "est_notional": 3435.0,
+      "est_price": 229.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-IWM-1",
+      "qty": 15,
+      "side": "sell",
+      "symbol": "IWM",
+      "target": -15
+     },
+     {
+      "current": 0,
+      "est_notional": 363.0,
+      "est_price": 12.1,
+      "leg": 1,
+      "order_ref": "twin-20261127-NAD-1",
+      "qty": 30,
+      "side": "sell",
+      "symbol": "NAD",
+      "target": -30
+     }
+    ],
+    "plan_sha": "<MASKED>",
+    "positions_n": 1,
+    "prices_by_source": {
+     "IWM": {
+      "events": 229.0
+     },
+     "MHD": {
+      "c4": 11.0
+     },
+     "NAD": {
+      "c4": 12.1,
+      "cef": 12.1
+     },
+     "PDI": {
+      "cef": 19.9,
+      "events": 19.9
+     }
+    },
+    "quarantine": {},
+    "quarantine_holds": {},
+    "refusals": [],
+    "refuse_from": "2026-11-27T12:45:00-05:00",
+    "rejected": [],
+    "residues": {},
+    "sent": 4,
+    "session_date": "2026-11-27",
+    "slots": "<MASKED>",
+    "slugs": [
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "c4",
+      "targets": {
+       "MHD": 30,
+       "NAD": 20
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "cef",
+      "targets": {
+       "NAD": -50,
+       "PDI": 100
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/pead_small_long",
+      "targets": {
+       "IWM": -5
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/specdiv_wait",
+      "targets": {
+       "IWM": -10,
+       "PDI": 5,
+       "TYX": 6
+      },
+      "why": ""
+     }
+    ],
+    "staging": false,
+    "stock_distributions": {
+     "TYX": "1.3443"
+    },
+    "stopped": null,
+    "targets": {
+     "IWM": -15,
+     "MHD": 30,
+     "NAD": -30,
+     "PDI": 105,
+     "TYX": 6
+    },
+    "wrote_started": true
+   },
+   "2026-11-27/verify.json": {
+    "alpaca": {
+     "c4": {
+      "unmeasured": "no <TMP>/quantt_state/c4/2026-11-27/reconcile.json"
+     },
+     "cef": {
+      "unmeasured": "no <TMP>/quantt_state/cef/2026-11-27/reconcile.json"
+     },
+     "events": {
+      "unmeasured": "no <TMP>/quantt_state/events/2026-11-27/verify.json"
+     }
+    },
+    "bookings": [
+     {
+      "kind": "fill",
+      "price": 11.02,
+      "shares": 30,
+      "slug": "c4",
+      "symbol": "MHD"
+     },
+     {
+      "kind": "fill",
+      "price": 11.99,
+      "shares": -50,
+      "slug": "cef",
+      "symbol": "NAD"
+     },
+     {
+      "kind": "fill",
+      "price": 11.99,
+      "shares": 20,
+      "slug": "c4",
+      "symbol": "NAD"
+     },
+     {
+      "kind": "fill",
+      "price": 20.01,
+      "shares": 100,
+      "slug": "cef",
+      "symbol": "PDI"
+     },
+     {
+      "kind": "fill",
+      "price": 20.01,
+      "shares": 5,
+      "slug": "events/specdiv_wait",
+      "symbol": "PDI"
+     },
+     {
+      "kind": "fill",
+      "price": 229.9,
+      "shares": -10,
+      "slug": "events/specdiv_wait",
+      "symbol": "IWM"
+     },
+     {
+      "kind": "fill",
+      "price": 229.9,
+      "shares": -5,
+      "slug": "events/pead_small_long",
+      "symbol": "IWM"
+     }
+    ],
+    "commission_reports_missing": 0,
+    "commissions": 1.4,
+    "fails": [],
+    "fills_by_symbol": {
+     "IWM": {
+      "avg_price": 229.9,
+      "shares": -15
+     },
+     "MHD": {
+      "avg_price": 11.02,
+      "shares": 30
+     },
+     "NAD": {
+      "avg_price": 11.99,
+      "shares": -30
+     },
+     "PDI": {
+      "avg_price": 20.01,
+      "shares": 105
+     }
+    },
+    "ibkr_read": "fresh",
+    "ledger_applied": true,
+    "net_liquidation": {
+     "base_currency": "USD",
+     "net_liquidation": 1000000.0,
+     "net_liquidation_usd": 1000000.0,
+     "residual_usd": null,
+     "usd_per_base": 1.0,
+     "why": "baseline recorded this session; the residual starts next session"
+    },
+    "notes": [],
+    "official_close_gaps": {},
+    "official_closes": {
+     "IWM": 230.0,
+     "MHD": 11.0,
+     "NAD": 12.0,
+     "PDI": 20.0,
+     "TYX": 30.0
+    },
+    "ok": true,
+    "positions_after": {
+     "IWM": -15,
+     "MHD": 30,
+     "NAD": -30,
+     "PDI": 105,
+     "TYX": 6
+    },
+    "quarantine": {
+     "corporate_actions": [],
+     "corporate_actions_error": null,
+     "held": [],
+     "kept": [],
+     "new": {},
+     "position_conflicts": {},
+     "released": {},
+     "unexplained": []
+    },
+    "read_at": "2026-11-27T17:45:05-05:00",
+    "reason": "sent 4 MOC order(s), 4 symbol(s) filled, 7 booking(s); ledger booked to 2026-11-27; reconciled with IBKR on every symbol; cef 2/2 full, fill vs close 5.5bp, 20 share(s) crossed inside the account; c4 2/2 full, fill vs close 18.2bp, 20 share(s) crossed inside the account; events 2/2 full, fill vs close 4.4bp, 0 share(s) crossed inside the account",
+    "residues": {
+     "held": {},
+     "marked": false,
+     "note": "corporate-action residues (quantt/twin/residues.py, recorded in ops/twin/residues.json): held at IBKR, outside the ledger and every slug's P&L, not marked",
+     "stock_distributions": {
+      "TYX": "1.3443"
+     }
+    },
+    "scores": {
+     "c4": {
+      "bp": 18.181818181817793,
+      "crossed_shares": 20.0,
+      "full": 2,
+      "orders": 2,
+      "refused_shorts": [],
+      "residual_shares": 0,
+      "residual_usd": 0.0,
+      "scored_usd": 330.0,
+      "unscored": []
+     },
+     "cef": {
+      "bp": 5.508474576271822,
+      "crossed_shares": 20.0,
+      "full": 2,
+      "orders": 2,
+      "refused_shorts": [],
+      "residual_shares": 0,
+      "residual_usd": 0.0,
+      "scored_usd": 2360.0,
+      "unscored": []
+     },
+     "events": {
+      "bp": 4.3661971830983735,
+      "crossed_shares": 0.0,
+      "full": 2,
+      "orders": 2,
+      "refused_shorts": [],
+      "residual_shares": 0,
+      "residual_usd": 0.0,
+      "scored_usd": 3550.0,
+      "unscored": []
+     }
+    },
+    "session_date": "2026-11-27",
+    "slug_day_change": {
+     "c4": null,
+     "cef": null,
+     "events/pead_small_long": null,
+     "events/specdiv_wait": null
+    },
+    "slug_pnl": {
+     "c4": -0.39999999999997726,
+     "cef": -1.5000000000002274,
+     "events/pead_small_long": -0.5,
+     "events/specdiv_wait": 178.94999999999982
+    },
+    "slug_pnl_unmeasured": {},
+    "started": true
+   },
+   "AUTO_ARMED": "",
+   "EPOCH.json": {
+    "base_currency": "USD",
+    "legacy_symbols": 0,
+    "net_liquidation": 1000000.0,
+    "written_utc": "2026-11-27T17:30:05+00:00"
+   },
+   "compare.csv": "date,book,twin_traded,alpaca_traded,twin_orders,twin_full,twin_bp,twin_scored_usd,twin_crossed_shares,twin_unscored,alpaca_orders,alpaca_full,alpaca_bp,alpaca_scored_usd,alpaca_unscored,residual_shares,residual_usd,refused_shorts,reconciled,double_send,verdict,basis\n2026-11-27,cef,True,,2,2,5.51,2360.00,20,0,,,,,,0,0.00,0,True,False,PASS,\"paper fills vs the primary exchange's official close (condition M), notional-weighted, + = worse; crossed shares excluded from twin_bp; both brokers simulate, neither runs the auction\"\n2026-11-27,c4,True,,2,2,18.18,330.00,20,0,,,,,,0,0.00,0,True,False,PASS,\"paper fills vs the primary exchange's official close (condition M), notional-weighted, + = worse; crossed shares excluded from twin_bp; both brokers simulate, neither runs the auction\"\n2026-11-27,events,True,,2,2,4.37,3550.00,0,0,,,,,,0,0.00,0,True,False,PASS,\"paper fills vs the primary exchange's official close (condition M), notional-weighted, + = worse; crossed shares excluded from twin_bp; both brokers simulate, neither runs the auction\"\n",
+   "ledger.json": {
+    "session": "2026-11-27",
+    "sleeves": {
+     "c4": {
+      "cash": -570.4,
+      "shares": {
+       "MHD": 30,
+       "NAD": 20
+      },
+      "stale_sessions": 0
+     },
+     "cef": {
+      "cash": -1401.5000000000002,
+      "shares": {
+       "NAD": -50,
+       "PDI": 100
+      },
+      "stale_sessions": 0
+     },
+     "events/pead_small_long": {
+      "cash": 1149.5,
+      "shares": {
+       "IWM": -5
+      },
+      "stale_sessions": 0
+     },
+     "events/specdiv_wait": {
+      "cash": 2198.95,
+      "shares": {
+       "IWM": -10,
+       "PDI": 5,
+       "TYX": 6
+      },
+      "stale_sessions": 0
+     }
+    },
+    "version": 1
+   },
+   "nlv_baseline.json": {
+    "commissions": 1.4,
+    "ledger_pnl": 176.5499999999996,
+    "net_liquidation": 1000000.0,
+    "net_liquidation_usd": 1000000.0,
+    "session_date": "2026-11-27"
+   },
+   "probe/20261127T173005Z.json": {
+    "at": "2026-11-27T17:30:05+00:00",
+    "base_currency": "USD",
+    "buying_power": 4000000.0,
+    "executions_today": 0,
+    "fx": {
+     "bar_date": null,
+     "base_per_usd": 1.0,
+     "currency": "USD",
+     "direction_check": "not needed",
+     "row_evidence": null,
+     "source": "the base is USD",
+     "tag": "ExchangeRate",
+     "why": null
+    },
+    "gross_shares": 6,
+    "ibgw_memory_peak_bytes": 1,
+    "logged_in": true,
+    "mem_available_kb": 2,
+    "net_liquidation": 1000000.0,
+    "noise": 0,
+    "open_orders": 0,
+    "open_orders_rows": [],
+    "positions": 1,
+    "positions_by_symbol": {
+     "TYX": 6
+    },
+    "stock_distributions": {
+     "TYX": "1.3443"
+    },
+    "why": "probe connected"
+   },
+   "status.json": {
+    "firewall": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "detail": "UNMEASURED: no <TMP>/quantt_state/ibgw-status/firewall.json (the probe unit's check did not run)",
+     "in_force": null
+    },
+    "gateway": {
+     "at": "2026-11-27T22:45:05+00:00",
+     "logged_in": true,
+     "why": "verify connected"
+    },
+    "last_send": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "exit": "SENT",
+     "mode": "send",
+     "orders": 4,
+     "refusals": [],
+     "rejected": [],
+     "sent": 4,
+     "session_date": "2026-11-27"
+    },
+    "last_session_send": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "exit": "SENT",
+     "mode": "send",
+     "orders": 4,
+     "refusals": [],
+     "rejected": [],
+     "sent": 4,
+     "session_date": "2026-11-27"
+    },
+    "last_verify": {
+     "at": "2026-11-27T22:45:05+00:00",
+     "ok": true,
+     "reason": "sent 4 MOC order(s), 4 symbol(s) filled, 7 booking(s); ledger booked to 2026-11-27; reconciled with IBKR on every symbol; cef 2/2 full, fill vs close 5.5bp, 20 share(s) crossed inside the account; c4 2/2 full, fill vs close 18.2bp, 20 share(s) crossed inside the account; events 2/2 full, fill vs clo",
+     "session_date": "2026-11-27"
+    },
+    "quarantine": {
+     "at": "2026-11-27T22:45:05+00:00",
+     "session_date": "2026-11-27",
+     "symbols": {}
+    },
+    "tally": {
+     "at": "2026-11-27T22:45:05+00:00",
+     "c4": {
+      "alpaca_bp": null,
+      "alpaca_full": 0,
+      "alpaca_orders": 0,
+      "both_traded": 0,
+      "double_sends": 0,
+      "only_alpaca": 0,
+      "only_alpaca_against": 0,
+      "only_alpaca_by_choice": 0,
+      "only_twin": 1,
+      "paired_diff_bp": null,
+      "paired_diff_se_bp": null,
+      "paired_sessions": 0,
+      "reconciled": 1,
+      "refused_shorts": 0,
+      "residual_usd": 0.0,
+      "sessions": 1,
+      "twin_bp": null,
+      "twin_crossed_shares": 20,
+      "twin_full": 0,
+      "twin_orders": 0,
+      "twin_sessions_booked": 1
+     },
+     "cef": {
+      "alpaca_bp": null,
+      "alpaca_full": 0,
+      "alpaca_orders": 0,
+      "both_traded": 0,
+      "double_sends": 0,
+      "only_alpaca": 0,
+      "only_alpaca_against": 0,
+      "only_alpaca_by_choice": 0,
+      "only_twin": 1,
+      "paired_diff_bp": null,
+      "paired_diff_se_bp": null,
+      "paired_sessions": 0,
+      "reconciled": 1,
+      "refused_shorts": 0,
+      "residual_usd": 0.0,
+      "sessions": 1,
+      "twin_bp": null,
+      "twin_crossed_shares": 20,
+      "twin_full": 0,
+      "twin_orders": 0,
+      "twin_sessions_booked": 1
+     },
+     "events": {
+      "alpaca_bp": null,
+      "alpaca_full": 0,
+      "alpaca_orders": 0,
+      "both_traded": 0,
+      "double_sends": 0,
+      "only_alpaca": 0,
+      "only_alpaca_against": 0,
+      "only_alpaca_by_choice": 0,
+      "only_twin": 1,
+      "paired_diff_bp": null,
+      "paired_diff_se_bp": null,
+      "paired_sessions": 0,
+      "reconciled": 1,
+      "refused_shorts": 0,
+      "residual_usd": 0.0,
+      "sessions": 1,
+      "twin_bp": null,
+      "twin_crossed_shares": 0,
+      "twin_full": 0,
+      "twin_orders": 0,
+      "twin_sessions_booked": 1
+     }
+    },
+    "updated_utc": "2026-11-27T22:45:05+00:00",
+    "version": 1
+   },
+   "verify.log": "2026-11-27 PASS twin sent 4 MOC order(s), 4 symbol(s) filled, 7 booking(s); ledger booked to 2026-11-27; reconciled with IBKR on every symbol; cef 2/2 full, fill vs close 5.5bp, 20 share(s) crossed inside the account; c4 2/2 full, fill vs close 18.2bp, 20 share(s) crossed inside the account; events 2/2 full, fill vs close 4.4bp, 0 share(s) crossed inside the account\n"
+  },
+  "placed": [
+   [
+    "BUY",
+    "DAY",
+    "MHD",
+    "MOC",
+    "twin-20261127-MHD-1",
+    30
+   ],
+   [
+    "BUY",
+    "DAY",
+    "MOC",
+    "PDI",
+    "twin-20261127-PDI-1",
+    105
+   ],
+   [
+    "DAY",
+    "IWM",
+    "MOC",
+    "SELL",
+    "twin-20261127-IWM-1",
+    15
+   ],
+   [
+    "DAY",
+    "MOC",
+    "NAD",
+    "SELL",
+    "twin-20261127-NAD-1",
+    30
+   ]
+  ],
+  "printed": [
+   "    c4                                decided     2 name(s)",
+   "    cef                               decided     2 name(s)",
+   "    events/pead_small_long            decided     1 name(s)",
+   "    events/specdiv_wait               decided     3 name(s)",
+   "  buying power: need $6,331.44; IBKR 4000000.0 USD (USD 4000000.0); factor needed 1.0",
+   "  c4     decided  ff23a33d48c0ec8e",
+   "  cef    decided  8d5c031ac667f1f9",
+   "  corporate actions c4: report CLEAR",
+   "  corporate actions cef: report CLEAR",
+   "  events decided  f3feb122271ba6b9",
+   "  every gate passed",
+   "  sent 4 of 4; rejected 0",
+   "2026-11-27 PASS twin sent 4 MOC order(s), 4 symbol(s) filled, 7 booking(s); ledger booked to 2026-11-27; reconciled with IBKR on every symbol; cef 2/2 full, fill vs close 5.5bp, 20 share(s) crossed inside the account; c4 2/2 full, fill vs close 18.2bp, 20 share(s) crossed inside the account; events 2/2 full, fill vs close 4.4bp, 0 share(s) crossed inside the account",
+   "4 MOC order(s), est. $6,218 traded",
+   "EPOCH recorded: 0 position(s) seeded under 'legacy' (flattened by the first session); net liquidation 1,000,000.00 USD",
+   "IWM     sell        15         0       -15    229.00       3,435",
+   "MHD     buy         30         0        30     11.00         330",
+   "NAD     sell        30         0       -30     12.10         363",
+   "PDI     buy        105         0       105     19.90       2,090",
+   "PROBE ExchangeRate rows: none; USD rate used: 1 (the base is USD)",
+   "PROBE gateway logged in; base USD; net liquidation 1,000,000.00; buying power 4,000,000.00; 1 position(s); 0 open order(s); 0 execution(s) today; <NOISE> from this machine's",
+   "exit 0 SENT",
+   "plan_sha <SHA>",
+   "symbol  side       qty   current    target    est px       est $",
+   "twin send 2026-11-27 (as-of 2026-11-25), clock 2026-11-27 12:30:05 ET, close 13:00"
+  ]
+ },
+ "unrecorded": {
+  "codes": [
+   1,
+   11,
+   1
+  ],
+  "files": {
+   "2026-11-27/prints.json": {
+    "gaps": {},
+    "prices": {
+     "TYX": 30.0
+    }
+   },
+   "2026-11-27/runs/20261127T173005Z-send.json": {
+    "asof": "2026-11-25",
+    "books_own_arming": {
+     "c4": "armed",
+     "cef": "armed",
+     "events": "armed"
+    },
+    "clock": "2026-11-27T12:30:05-05:00",
+    "close_et": "2026-11-27T13:00:00-05:00",
+    "exit": {
+     "code": 11,
+     "name": "REFUSED"
+    },
+    "finished": true,
+    "mode": "send",
+    "refusals": [
+     {
+      "detail": "UnexpectedReply: position TYX = 7.3443 is not a whole number of shares",
+      "gate": "ibkr_read"
+     }
+    ],
+    "refuse_from": "2026-11-27T12:45:00-05:00",
+    "session_date": "2026-11-27",
+    "slots": "<MASKED>",
+    "staging": false
+   },
+   "2026-11-27/send_1230.json": {
+    "asof": "2026-11-25",
+    "books_own_arming": {
+     "c4": "armed",
+     "cef": "armed",
+     "events": "armed"
+    },
+    "clock": "2026-11-27T12:30:05-05:00",
+    "close_et": "2026-11-27T13:00:00-05:00",
+    "exit": {
+     "code": 11,
+     "name": "REFUSED"
+    },
+    "finished": true,
+    "mode": "send",
+    "refusals": [
+     {
+      "detail": "UnexpectedReply: position TYX = 7.3443 is not a whole number of shares",
+      "gate": "ibkr_read"
+     }
+    ],
+    "refuse_from": "2026-11-27T12:45:00-05:00",
+    "session_date": "2026-11-27",
+    "slots": "<MASKED>",
+    "staging": false
+   },
+   "2026-11-27/verify.json": {
+    "alpaca": {
+     "c4": {
+      "unmeasured": "no <TMP>/quantt_state/c4/2026-11-27/reconcile.json"
+     },
+     "cef": {
+      "unmeasured": "no <TMP>/quantt_state/cef/2026-11-27/reconcile.json"
+     },
+     "events": {
+      "unmeasured": "no <TMP>/quantt_state/events/2026-11-27/verify.json"
+     }
+    },
+    "ledger_applied": false,
+    "ok": false,
+    "read_at": "2026-11-27T17:45:05-05:00",
+    "reason": "REFUSED: [ibkr_read] UnexpectedReply: position TYX = 7.3443 is not a whole number of shares",
+    "recorded": true,
+    "session_date": "2026-11-27",
+    "slug_day_change": {
+     "events/specdiv_wait": null
+    },
+    "slug_pnl": {
+     "events/specdiv_wait": 180.0
+    },
+    "slug_pnl_unmeasured": {},
+    "started": false
+   },
+   "AUTO_ARMED": "",
+   "EPOCH.json": {
+    "base_currency": "USD",
+    "legacy_symbols": 0,
+    "net_liquidation": 1000000.0,
+    "written_utc": "2026-11-27T17:30:05+00:00"
+   },
+   "compare.csv": "date,book,twin_traded,alpaca_traded,twin_orders,twin_full,twin_bp,twin_scored_usd,twin_crossed_shares,twin_unscored,alpaca_orders,alpaca_full,alpaca_bp,alpaca_scored_usd,alpaca_unscored,residual_shares,residual_usd,refused_shorts,reconciled,double_send,verdict,basis\n2026-11-27,cef,False,,,,,,,,,,,,,,,,,,FAIL,\"paper fills vs the primary exchange's official close (condition M), notional-weighted, + = worse; crossed shares excluded from twin_bp; both brokers simulate, neither runs the auction\"\n2026-11-27,c4,False,,,,,,,,,,,,,,,,,,FAIL,\"paper fills vs the primary exchange's official close (condition M), notional-weighted, + = worse; crossed shares excluded from twin_bp; both brokers simulate, neither runs the auction\"\n2026-11-27,events,False,,,,,,,,,,,,,,,,,,FAIL,\"paper fills vs the primary exchange's official close (condition M), notional-weighted, + = worse; crossed shares excluded from twin_bp; both brokers simulate, neither runs the auction\"\n",
+   "ledger.json": {
+    "session": null,
+    "sleeves": {
+     "events/specdiv_wait": {
+      "cash": 0.0,
+      "shares": {
+       "TYX": 6
+      },
+      "stale_sessions": 0
+     }
+    },
+    "version": 1
+   },
+   "status.json": {
+    "firewall": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "detail": "UNMEASURED: no <TMP>/quantt_state/ibgw-status/firewall.json (the probe unit's check did not run)",
+     "in_force": null
+    },
+    "gateway": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "logged_in": true,
+     "why": "send connected"
+    },
+    "last_send": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "exit": "REFUSED",
+     "mode": "send",
+     "orders": 0,
+     "refusals": [
+      "ibkr_read"
+     ],
+     "rejected": null,
+     "sent": null,
+     "session_date": "2026-11-27"
+    },
+    "last_session_send": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "exit": "REFUSED",
+     "mode": "send",
+     "orders": 0,
+     "refusals": [
+      "ibkr_read"
+     ],
+     "rejected": null,
+     "sent": null,
+     "session_date": "2026-11-27"
+    },
+    "last_verify": {
+     "at": "2026-11-27T22:45:05+00:00",
+     "ok": false,
+     "reason": "REFUSED: [ibkr_read] UnexpectedReply: position TYX = 7.3443 is not a whole number of shares",
+     "session_date": "2026-11-27"
+    },
+    "tally": {
+     "at": "2026-11-27T22:45:05+00:00",
+     "c4": {
+      "alpaca_bp": null,
+      "alpaca_full": 0,
+      "alpaca_orders": 0,
+      "both_traded": 0,
+      "double_sends": 0,
+      "only_alpaca": 0,
+      "only_alpaca_against": 0,
+      "only_alpaca_by_choice": 0,
+      "only_twin": 0,
+      "paired_diff_bp": null,
+      "paired_diff_se_bp": null,
+      "paired_sessions": 0,
+      "reconciled": 0,
+      "refused_shorts": 0,
+      "residual_usd": 0.0,
+      "sessions": 1,
+      "twin_bp": null,
+      "twin_crossed_shares": 0,
+      "twin_full": 0,
+      "twin_orders": 0,
+      "twin_sessions_booked": 0
+     },
+     "cef": {
+      "alpaca_bp": null,
+      "alpaca_full": 0,
+      "alpaca_orders": 0,
+      "both_traded": 0,
+      "double_sends": 0,
+      "only_alpaca": 0,
+      "only_alpaca_against": 0,
+      "only_alpaca_by_choice": 0,
+      "only_twin": 0,
+      "paired_diff_bp": null,
+      "paired_diff_se_bp": null,
+      "paired_sessions": 0,
+      "reconciled": 0,
+      "refused_shorts": 0,
+      "residual_usd": 0.0,
+      "sessions": 1,
+      "twin_bp": null,
+      "twin_crossed_shares": 0,
+      "twin_full": 0,
+      "twin_orders": 0,
+      "twin_sessions_booked": 0
+     },
+     "events": {
+      "alpaca_bp": null,
+      "alpaca_full": 0,
+      "alpaca_orders": 0,
+      "both_traded": 0,
+      "double_sends": 0,
+      "only_alpaca": 0,
+      "only_alpaca_against": 0,
+      "only_alpaca_by_choice": 0,
+      "only_twin": 0,
+      "paired_diff_bp": null,
+      "paired_diff_se_bp": null,
+      "paired_sessions": 0,
+      "reconciled": 0,
+      "refused_shorts": 0,
+      "residual_usd": 0.0,
+      "sessions": 1,
+      "twin_bp": null,
+      "twin_crossed_shares": 0,
+      "twin_full": 0,
+      "twin_orders": 0,
+      "twin_sessions_booked": 0
+     }
+    },
+    "updated_utc": "2026-11-27T22:45:05+00:00",
+    "version": 1
+   },
+   "verify.log": "2026-11-27 FAIL twin REFUSED: [ibkr_read] UnexpectedReply: position TYX = 7.3443 is not a whole number of shares\n"
+  },
+  "placed": [],
+  "printed": [
+   "  REFUSED [ibkr_read] UnexpectedReply: position TYX = 7.3443 is not a whole number of shares",
+   "2026-11-27 FAIL twin REFUSED: [ibkr_read] UnexpectedReply: position TYX = 7.3443 is not a whole number of shares",
+   "EPOCH recorded: 0 position(s) seeded under 'legacy' (flattened by the first session); net liquidation 1,000,000.00 USD",
+   "PROBE FAIL: UnexpectedReply: position TYX = 7.3443 is not a whole number of shares",
+   "exit 11 REFUSED"
+  ]
+ },
+ "whole": {
+  "codes": [
+   0,
+   0,
+   0
+  ],
+  "files": {
+   "2026-11-27/DONE": "SENT at 20261127T173005Z\n",
+   "2026-11-27/STARTED": {
+    "books": {
+     "c4": {
+      "asof": "2026-11-25",
+      "book": "c4",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "c4",
+        "targets": {
+         "MHD": 30,
+         "NAD": 20
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "book": "cef",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "cef",
+        "targets": {
+         "NAD": -50,
+         "PDI": 100
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "events": {
+      "asof": "2026-11-25",
+      "book": "events",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": "fe19ab5b74c573d936bf346a74e340c4a0ce65a5adf27d28e80236425992efba",
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/pead_small_long",
+        "targets": {
+         "IWM": -5
+        },
+        "why": ""
+       },
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/specdiv_wait",
+        "targets": {
+         "IWM": -10,
+         "PDI": 5,
+         "TYX": 5
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     }
+    },
+    "close_et": "2026-11-27T13:00:00-05:00",
+    "epoch": {
+     "base_currency": "USD",
+     "legacy_symbols": 0,
+     "net_liquidation": 1000000.0,
+     "written_utc": "2026-11-27T17:30:05+00:00"
+    },
+    "ledger_sha": "17e57b109aaff3dbf7a91da06c8ad5f7fc6ba47a9b3d3feabcc565494ac53cea",
+    "noise": 0,
+    "order_refs": [
+     "twin-20261127-IWM-1",
+     "twin-20261127-MHD-1",
+     "twin-20261127-NAD-1",
+     "twin-20261127-PDI-1",
+     "twin-20261127-TYX-1"
+    ],
+    "orders": [
+     {
+      "current": 0,
+      "est_notional": 2089.5,
+      "est_price": 19.9,
+      "leg": 1,
+      "order_ref": "twin-20261127-PDI-1",
+      "qty": 105,
+      "side": "buy",
+      "symbol": "PDI",
+      "target": 105
+     },
+     {
+      "current": 0,
+      "est_notional": 330.0,
+      "est_price": 11.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-MHD-1",
+      "qty": 30,
+      "side": "buy",
+      "symbol": "MHD",
+      "target": 30
+     },
+     {
+      "current": 0,
+      "est_notional": 3435.0,
+      "est_price": 229.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-IWM-1",
+      "qty": 15,
+      "side": "sell",
+      "symbol": "IWM",
+      "target": -15
+     },
+     {
+      "current": 0,
+      "est_notional": 363.0,
+      "est_price": 12.1,
+      "leg": 1,
+      "order_ref": "twin-20261127-NAD-1",
+      "qty": 30,
+      "side": "sell",
+      "symbol": "NAD",
+      "target": -30
+     },
+     {
+      "current": 6,
+      "est_notional": 30.34,
+      "est_price": 30.34,
+      "leg": 1,
+      "order_ref": "twin-20261127-TYX-1",
+      "qty": 1,
+      "side": "sell",
+      "symbol": "TYX",
+      "target": 5
+     }
+    ],
+    "plan_sha": "<MASKED>",
+    "session_date": "2026-11-27",
+    "slugs": [
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "c4",
+      "targets": {
+       "MHD": 30,
+       "NAD": 20
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "cef",
+      "targets": {
+       "NAD": -50,
+       "PDI": 100
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/pead_small_long",
+      "targets": {
+       "IWM": -5
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/specdiv_wait",
+      "targets": {
+       "IWM": -10,
+       "PDI": 5,
+       "TYX": 5
+      },
+      "why": ""
+     }
+    ],
+    "written_utc": "2026-11-27T17:30:05+00:00"
+   },
+   "2026-11-27/ibkr_raw.json": {
+    "executions": [
+     {
+      "client_id": 31,
+      "commission_report": {
+       "commission": 0.35,
+       "currency": "USD",
+       "exec_id": "<MASKED>"
+      },
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "exec_id": "<MASKED>",
+      "local_symbol": "IWM",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-IWM-1",
+      "perm_id": "<MASKED>",
+      "price": 229.9,
+      "sec_type": "STK",
+      "shares": 15.0,
+      "side": "SLD",
+      "symbol": "IWM",
+      "time": "2026-11-27T12:59:50-05:00",
+      "time_aware": true
+     },
+     {
+      "client_id": 31,
+      "commission_report": {
+       "commission": 0.35,
+       "currency": "USD",
+       "exec_id": "<MASKED>"
+      },
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "exec_id": "<MASKED>",
+      "local_symbol": "MHD",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-MHD-1",
+      "perm_id": "<MASKED>",
+      "price": 11.02,
+      "sec_type": "STK",
+      "shares": 30.0,
+      "side": "BOT",
+      "symbol": "MHD",
+      "time": "2026-11-27T12:59:50-05:00",
+      "time_aware": true
+     },
+     {
+      "client_id": 31,
+      "commission_report": {
+       "commission": 0.35,
+       "currency": "USD",
+       "exec_id": "<MASKED>"
+      },
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "exec_id": "<MASKED>",
+      "local_symbol": "NAD",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-NAD-1",
+      "perm_id": "<MASKED>",
+      "price": 11.99,
+      "sec_type": "STK",
+      "shares": 30.0,
+      "side": "SLD",
+      "symbol": "NAD",
+      "time": "2026-11-27T12:59:50-05:00",
+      "time_aware": true
+     },
+     {
+      "client_id": 31,
+      "commission_report": {
+       "commission": 0.35,
+       "currency": "USD",
+       "exec_id": "<MASKED>"
+      },
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "exec_id": "<MASKED>",
+      "local_symbol": "PDI",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-PDI-1",
+      "perm_id": "<MASKED>",
+      "price": 20.01,
+      "sec_type": "STK",
+      "shares": 105.0,
+      "side": "BOT",
+      "symbol": "PDI",
+      "time": "2026-11-27T12:59:50-05:00",
+      "time_aware": true
+     },
+     {
+      "client_id": 31,
+      "commission_report": {
+       "commission": 0.35,
+       "currency": "USD",
+       "exec_id": "<MASKED>"
+      },
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "exec_id": "<MASKED>",
+      "local_symbol": "TYX",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-TYX-1",
+      "perm_id": "<MASKED>",
+      "price": 30.0,
+      "sec_type": "STK",
+      "shares": 1.0,
+      "side": "SLD",
+      "symbol": "TYX",
+      "time": "2026-11-27T12:59:50-05:00",
+      "time_aware": true
+     }
+    ],
+    "positions": [
+     {
+      "avg_cost": 10.0,
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "local_symbol": "IWM",
+      "position": -15.0,
+      "sec_type": "STK",
+      "symbol": "IWM"
+     },
+     {
+      "avg_cost": 10.0,
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "local_symbol": "MHD",
+      "position": 30.0,
+      "sec_type": "STK",
+      "symbol": "MHD"
+     },
+     {
+      "avg_cost": 10.0,
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "local_symbol": "NAD",
+      "position": -30.0,
+      "sec_type": "STK",
+      "symbol": "NAD"
+     },
+     {
+      "avg_cost": 10.0,
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "local_symbol": "PDI",
+      "position": 105.0,
+      "sec_type": "STK",
+      "symbol": "PDI"
+     },
+     {
+      "avg_cost": 10.0,
+      "con_id": "<MASKED>",
+      "currency": "USD",
+      "local_symbol": "TYX",
+      "position": 5.0,
+      "sec_type": "STK",
+      "symbol": "TYX"
+     }
+    ],
+    "read_at": "2026-11-27T22:45:05+00:00",
+    "since": "2026-11-27T00:00:00-05:00"
+   },
+   "2026-11-27/ibkr_raw_rest.json": {
+    "account": {
+     "base_currency": "USD",
+     "buying_power": 4000000.0,
+     "fx": {
+      "base": "USD",
+      "base_per_usd": 1.0,
+      "currency": "USD",
+      "direction_check": "not needed",
+      "rows": [],
+      "source": "the base is USD",
+      "tag": "ExchangeRate",
+      "usd_per_base": 1.0
+     },
+     "net_liquidation": 1000000.0,
+     "usd_per_base": 1.0
+    },
+    "open_orders": []
+   },
+   "2026-11-27/ibkr_read.json": {
+    "account": {
+     "base_currency": "USD",
+     "buying_power": 4000000.0,
+     "fx": {
+      "base": "USD",
+      "base_per_usd": 1.0,
+      "currency": "USD",
+      "direction_check": "not needed",
+      "rows": [],
+      "source": "the base is USD",
+      "tag": "ExchangeRate",
+      "usd_per_base": 1.0
+     },
+     "net_liquidation": 1000000.0,
+     "usd_per_base": 1.0
+    },
+    "executions": [
+     {
+      "client_id": 31,
+      "commission": 0.35,
+      "commission_currency": "USD",
+      "exec_id": "<MASKED>",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-IWM-1",
+      "perm_id": "<MASKED>",
+      "price": 229.9,
+      "qty": 15,
+      "side": "sell",
+      "symbol": "IWM",
+      "time": "2026-11-27T12:59:50-05:00"
+     },
+     {
+      "client_id": 31,
+      "commission": 0.35,
+      "commission_currency": "USD",
+      "exec_id": "<MASKED>",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-MHD-1",
+      "perm_id": "<MASKED>",
+      "price": 11.02,
+      "qty": 30,
+      "side": "buy",
+      "symbol": "MHD",
+      "time": "2026-11-27T12:59:50-05:00"
+     },
+     {
+      "client_id": 31,
+      "commission": 0.35,
+      "commission_currency": "USD",
+      "exec_id": "<MASKED>",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-NAD-1",
+      "perm_id": "<MASKED>",
+      "price": 11.99,
+      "qty": 30,
+      "side": "sell",
+      "symbol": "NAD",
+      "time": "2026-11-27T12:59:50-05:00"
+     },
+     {
+      "client_id": 31,
+      "commission": 0.35,
+      "commission_currency": "USD",
+      "exec_id": "<MASKED>",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-PDI-1",
+      "perm_id": "<MASKED>",
+      "price": 20.01,
+      "qty": 105,
+      "side": "buy",
+      "symbol": "PDI",
+      "time": "2026-11-27T12:59:50-05:00"
+     },
+     {
+      "client_id": 31,
+      "commission": 0.35,
+      "commission_currency": "USD",
+      "exec_id": "<MASKED>",
+      "order_id": "<MASKED>",
+      "order_ref": "twin-20261127-TYX-1",
+      "perm_id": "<MASKED>",
+      "price": 30.0,
+      "qty": 1,
+      "side": "sell",
+      "symbol": "TYX",
+      "time": "2026-11-27T12:59:50-05:00"
+     }
+    ],
+    "open_orders": [],
+    "position_conflicts": {},
+    "positions": {
+     "IWM": -15,
+     "MHD": 30,
+     "NAD": -30,
+     "PDI": 105,
+     "TYX": 5
+    },
+    "read_at": "2026-11-27T22:45:05+00:00",
+    "stock_distributions": {}
+   },
+   "2026-11-27/ledger_before.json": {
+    "session": null,
+    "sleeves": {
+     "events/specdiv_wait": {
+      "cash": 0.0,
+      "shares": {
+       "TYX": 6
+      },
+      "stale_sessions": 0
+     }
+    },
+    "version": 1
+   },
+   "2026-11-27/orders.jsonl": [
+    {
+     "accepted": true,
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "error_after_submit": false,
+     "event": "placed",
+     "found_open": false,
+     "messages": [],
+     "noise": 0,
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-IWM-1",
+     "perm_id": "<MASKED>",
+     "qty": 15,
+     "requeries": 0,
+     "side": "sell",
+     "status": "PreSubmitted",
+     "symbol": "IWM",
+     "warnings": []
+    },
+    {
+     "accepted": true,
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "error_after_submit": false,
+     "event": "placed",
+     "found_open": false,
+     "messages": [],
+     "noise": 0,
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-MHD-1",
+     "perm_id": "<MASKED>",
+     "qty": 30,
+     "requeries": 0,
+     "side": "buy",
+     "status": "PreSubmitted",
+     "symbol": "MHD",
+     "warnings": []
+    },
+    {
+     "accepted": true,
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "error_after_submit": false,
+     "event": "placed",
+     "found_open": false,
+     "messages": [],
+     "noise": 0,
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-NAD-1",
+     "perm_id": "<MASKED>",
+     "qty": 30,
+     "requeries": 0,
+     "side": "sell",
+     "status": "PreSubmitted",
+     "symbol": "NAD",
+     "warnings": []
+    },
+    {
+     "accepted": true,
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "error_after_submit": false,
+     "event": "placed",
+     "found_open": false,
+     "messages": [],
+     "noise": 0,
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-PDI-1",
+     "perm_id": "<MASKED>",
+     "qty": 105,
+     "requeries": 0,
+     "side": "buy",
+     "status": "PreSubmitted",
+     "symbol": "PDI",
+     "warnings": []
+    },
+    {
+     "accepted": true,
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "error_after_submit": false,
+     "event": "placed",
+     "found_open": false,
+     "messages": [],
+     "noise": 0,
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-TYX-1",
+     "perm_id": "<MASKED>",
+     "qty": 1,
+     "requeries": 0,
+     "side": "sell",
+     "status": "PreSubmitted",
+     "symbol": "TYX",
+     "warnings": []
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "event": "submitted",
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-IWM-1",
+     "perm_id": "<MASKED>",
+     "qty": 15,
+     "side": "sell",
+     "symbol": "IWM"
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "event": "submitted",
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-MHD-1",
+     "perm_id": "<MASKED>",
+     "qty": 30,
+     "side": "buy",
+     "symbol": "MHD"
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "event": "submitted",
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-NAD-1",
+     "perm_id": "<MASKED>",
+     "qty": 30,
+     "side": "sell",
+     "symbol": "NAD"
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "event": "submitted",
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-PDI-1",
+     "perm_id": "<MASKED>",
+     "qty": 105,
+     "side": "buy",
+     "symbol": "PDI"
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "client_id": 31,
+     "event": "submitted",
+     "order_id": "<MASKED>",
+     "order_ref": "twin-20261127-TYX-1",
+     "perm_id": "<MASKED>",
+     "qty": 1,
+     "side": "sell",
+     "symbol": "TYX"
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "close_et": "2026-11-27T13:00:00-05:00",
+     "event": "intent",
+     "order_ref": "twin-20261127-IWM-1",
+     "qty": 15,
+     "session_date": "2026-11-27",
+     "side": "sell",
+     "symbol": "IWM"
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "close_et": "2026-11-27T13:00:00-05:00",
+     "event": "intent",
+     "order_ref": "twin-20261127-MHD-1",
+     "qty": 30,
+     "session_date": "2026-11-27",
+     "side": "buy",
+     "symbol": "MHD"
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "close_et": "2026-11-27T13:00:00-05:00",
+     "event": "intent",
+     "order_ref": "twin-20261127-NAD-1",
+     "qty": 30,
+     "session_date": "2026-11-27",
+     "side": "sell",
+     "symbol": "NAD"
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "close_et": "2026-11-27T13:00:00-05:00",
+     "event": "intent",
+     "order_ref": "twin-20261127-PDI-1",
+     "qty": 105,
+     "session_date": "2026-11-27",
+     "side": "buy",
+     "symbol": "PDI"
+    },
+    {
+     "at": "2026-11-27T17:30:05+00:00",
+     "close_et": "2026-11-27T13:00:00-05:00",
+     "event": "intent",
+     "order_ref": "twin-20261127-TYX-1",
+     "qty": 1,
+     "session_date": "2026-11-27",
+     "side": "sell",
+     "symbol": "TYX"
+    }
+   ],
+   "2026-11-27/plan.json": {
+    "account": {
+     "base_currency": "USD"
+    },
+    "asof": "2026-11-25",
+    "books": {
+     "c4": {
+      "asof": "2026-11-25",
+      "book": "c4",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "c4",
+        "targets": {
+         "MHD": 30,
+         "NAD": 20
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "book": "cef",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "cef",
+        "targets": {
+         "NAD": -50,
+         "PDI": 100
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "events": {
+      "asof": "2026-11-25",
+      "book": "events",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": "fe19ab5b74c573d936bf346a74e340c4a0ce65a5adf27d28e80236425992efba",
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/pead_small_long",
+        "targets": {
+         "IWM": -5
+        },
+        "why": ""
+       },
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/specdiv_wait",
+        "targets": {
+         "IWM": -10,
+         "PDI": 5,
+         "TYX": 5
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     }
+    },
+    "books_own_arming": {
+     "c4": "armed",
+     "cef": "armed",
+     "events": "armed"
+    },
+    "buying_power": {
+     "base_currency": "USD",
+     "buying_power": 4000000.0,
+     "buying_power_usd": 4000000.0,
+     "factor_needed": 1.0,
+     "fit_fraction": 0.97,
+     "fx": {
+      "bar_date": null,
+      "base_per_usd": 1.0,
+      "currency": "USD",
+      "direction_check": "not needed",
+      "row_evidence": null,
+      "source": "the base is USD",
+      "tag": "ExchangeRate",
+      "why": null
+     },
+     "need_usd": 6331.44,
+     "target_usd": 3880000.0,
+     "usd_per_base": 1.0
+    },
+    "clock": "2026-11-27T12:30:05-05:00",
+    "close_et": "2026-11-27T13:00:00-05:00",
+    "corporate_actions": {
+     "c4": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "MHD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "PDI": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     }
+    },
+    "epoch_simulated": false,
+    "events_below_minimum": [],
+    "mode": "send",
+    "orders": [
+     {
+      "current": 0,
+      "est_notional": 2089.5,
+      "est_price": 19.9,
+      "leg": 1,
+      "order_ref": "twin-20261127-PDI-1",
+      "qty": 105,
+      "side": "buy",
+      "symbol": "PDI",
+      "target": 105
+     },
+     {
+      "current": 0,
+      "est_notional": 330.0,
+      "est_price": 11.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-MHD-1",
+      "qty": 30,
+      "side": "buy",
+      "symbol": "MHD",
+      "target": 30
+     },
+     {
+      "current": 0,
+      "est_notional": 3435.0,
+      "est_price": 229.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-IWM-1",
+      "qty": 15,
+      "side": "sell",
+      "symbol": "IWM",
+      "target": -15
+     },
+     {
+      "current": 0,
+      "est_notional": 363.0,
+      "est_price": 12.1,
+      "leg": 1,
+      "order_ref": "twin-20261127-NAD-1",
+      "qty": 30,
+      "side": "sell",
+      "symbol": "NAD",
+      "target": -30
+     },
+     {
+      "current": 6,
+      "est_notional": 30.34,
+      "est_price": 30.34,
+      "leg": 1,
+      "order_ref": "twin-20261127-TYX-1",
+      "qty": 1,
+      "side": "sell",
+      "symbol": "TYX",
+      "target": 5
+     }
+    ],
+    "plan_sha": "<MASKED>",
+    "positions_n": 1,
+    "prices_by_source": {
+     "IWM": {
+      "events": 229.0
+     },
+     "MHD": {
+      "c4": 11.0
+     },
+     "NAD": {
+      "c4": 12.1,
+      "cef": 12.1
+     },
+     "PDI": {
+      "cef": 19.9,
+      "events": 19.9
+     },
+     "TYX": {
+      "events": 30.34
+     }
+    },
+    "quarantine": {},
+    "quarantine_holds": {},
+    "refusals": [],
+    "refuse_from": "2026-11-27T12:45:00-05:00",
+    "residues": {},
+    "session_date": "2026-11-27",
+    "slots": "<MASKED>",
+    "slugs": [
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "c4",
+      "targets": {
+       "MHD": 30,
+       "NAD": 20
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "cef",
+      "targets": {
+       "NAD": -50,
+       "PDI": 100
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/pead_small_long",
+      "targets": {
+       "IWM": -5
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/specdiv_wait",
+      "targets": {
+       "IWM": -10,
+       "PDI": 5,
+       "TYX": 5
+      },
+      "why": ""
+     }
+    ],
+    "staging": false,
+    "status": "decided",
+    "stock_distributions": {},
+    "targets": {
+     "IWM": -15,
+     "MHD": 30,
+     "NAD": -30,
+     "PDI": 105,
+     "TYX": 5
+    },
+    "wrote_started": true
+   },
+   "2026-11-27/prints.json": {
+    "gaps": {},
+    "prices": {
+     "IWM": 230.0,
+     "MHD": 11.0,
+     "NAD": 12.0,
+     "PDI": 20.0,
+     "TYX": 30.0
+    }
+   },
+   "2026-11-27/runs/20261127T173005Z-send.json": {
+    "account": {
+     "base_currency": "USD"
+    },
+    "asof": "2026-11-25",
+    "books": {
+     "c4": {
+      "asof": "2026-11-25",
+      "book": "c4",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "c4",
+        "targets": {
+         "MHD": 30,
+         "NAD": 20
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "book": "cef",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "cef",
+        "targets": {
+         "NAD": -50,
+         "PDI": 100
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "events": {
+      "asof": "2026-11-25",
+      "book": "events",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": "fe19ab5b74c573d936bf346a74e340c4a0ce65a5adf27d28e80236425992efba",
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/pead_small_long",
+        "targets": {
+         "IWM": -5
+        },
+        "why": ""
+       },
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/specdiv_wait",
+        "targets": {
+         "IWM": -10,
+         "PDI": 5,
+         "TYX": 5
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     }
+    },
+    "books_own_arming": {
+     "c4": "armed",
+     "cef": "armed",
+     "events": "armed"
+    },
+    "buying_power": {
+     "base_currency": "USD",
+     "buying_power": 4000000.0,
+     "buying_power_usd": 4000000.0,
+     "factor_needed": 1.0,
+     "fit_fraction": 0.97,
+     "fx": {
+      "bar_date": null,
+      "base_per_usd": 1.0,
+      "currency": "USD",
+      "direction_check": "not needed",
+      "row_evidence": null,
+      "source": "the base is USD",
+      "tag": "ExchangeRate",
+      "why": null
+     },
+     "need_usd": 6331.44,
+     "target_usd": 3880000.0,
+     "usd_per_base": 1.0
+    },
+    "clock": "2026-11-27T12:30:05-05:00",
+    "close_et": "2026-11-27T13:00:00-05:00",
+    "corporate_actions": {
+     "c4": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "MHD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "PDI": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     }
+    },
+    "epoch_simulated": false,
+    "events_below_minimum": [],
+    "exit": {
+     "code": 0,
+     "name": "SENT"
+    },
+    "finished": true,
+    "mode": "send",
+    "orders": [
+     {
+      "current": 0,
+      "est_notional": 2089.5,
+      "est_price": 19.9,
+      "leg": 1,
+      "order_ref": "twin-20261127-PDI-1",
+      "qty": 105,
+      "side": "buy",
+      "symbol": "PDI",
+      "target": 105
+     },
+     {
+      "current": 0,
+      "est_notional": 330.0,
+      "est_price": 11.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-MHD-1",
+      "qty": 30,
+      "side": "buy",
+      "symbol": "MHD",
+      "target": 30
+     },
+     {
+      "current": 0,
+      "est_notional": 3435.0,
+      "est_price": 229.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-IWM-1",
+      "qty": 15,
+      "side": "sell",
+      "symbol": "IWM",
+      "target": -15
+     },
+     {
+      "current": 0,
+      "est_notional": 363.0,
+      "est_price": 12.1,
+      "leg": 1,
+      "order_ref": "twin-20261127-NAD-1",
+      "qty": 30,
+      "side": "sell",
+      "symbol": "NAD",
+      "target": -30
+     },
+     {
+      "current": 6,
+      "est_notional": 30.34,
+      "est_price": 30.34,
+      "leg": 1,
+      "order_ref": "twin-20261127-TYX-1",
+      "qty": 1,
+      "side": "sell",
+      "symbol": "TYX",
+      "target": 5
+     }
+    ],
+    "plan_sha": "<MASKED>",
+    "positions_n": 1,
+    "prices_by_source": {
+     "IWM": {
+      "events": 229.0
+     },
+     "MHD": {
+      "c4": 11.0
+     },
+     "NAD": {
+      "c4": 12.1,
+      "cef": 12.1
+     },
+     "PDI": {
+      "cef": 19.9,
+      "events": 19.9
+     },
+     "TYX": {
+      "events": 30.34
+     }
+    },
+    "quarantine": {},
+    "quarantine_holds": {},
+    "refusals": [],
+    "refuse_from": "2026-11-27T12:45:00-05:00",
+    "rejected": [],
+    "residues": {},
+    "sent": 5,
+    "session_date": "2026-11-27",
+    "slots": "<MASKED>",
+    "slugs": [
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "c4",
+      "targets": {
+       "MHD": 30,
+       "NAD": 20
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "cef",
+      "targets": {
+       "NAD": -50,
+       "PDI": 100
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/pead_small_long",
+      "targets": {
+       "IWM": -5
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/specdiv_wait",
+      "targets": {
+       "IWM": -10,
+       "PDI": 5,
+       "TYX": 5
+      },
+      "why": ""
+     }
+    ],
+    "staging": false,
+    "stock_distributions": {},
+    "stopped": null,
+    "targets": {
+     "IWM": -15,
+     "MHD": 30,
+     "NAD": -30,
+     "PDI": 105,
+     "TYX": 5
+    },
+    "wrote_started": true
+   },
+   "2026-11-27/send.json": {
+    "account": {
+     "base_currency": "USD"
+    },
+    "asof": "2026-11-25",
+    "books": {
+     "c4": {
+      "asof": "2026-11-25",
+      "book": "c4",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "c4",
+        "targets": {
+         "MHD": 30,
+         "NAD": 20
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "book": "cef",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": null,
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "cef",
+        "targets": {
+         "NAD": -50,
+         "PDI": 100
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     },
+     "events": {
+      "asof": "2026-11-25",
+      "book": "events",
+      "notes": {},
+      "plan_sha": "<MASKED>",
+      "record_sha": "fe19ab5b74c573d936bf346a74e340c4a0ce65a5adf27d28e80236425992efba",
+      "slugs": [
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/pead_small_long",
+        "targets": {
+         "IWM": -5
+        },
+        "why": ""
+       },
+       {
+        "action": "decided",
+        "dropped": [],
+        "slug": "events/specdiv_wait",
+        "targets": {
+         "IWM": -10,
+         "PDI": 5,
+         "TYX": 5
+        },
+        "why": ""
+       }
+      ],
+      "status": "decided",
+      "why": ""
+     }
+    },
+    "books_own_arming": {
+     "c4": "armed",
+     "cef": "armed",
+     "events": "armed"
+    },
+    "buying_power": {
+     "base_currency": "USD",
+     "buying_power": 4000000.0,
+     "buying_power_usd": 4000000.0,
+     "factor_needed": 1.0,
+     "fit_fraction": 0.97,
+     "fx": {
+      "bar_date": null,
+      "base_per_usd": 1.0,
+      "currency": "USD",
+      "direction_check": "not needed",
+      "row_evidence": null,
+      "source": "the base is USD",
+      "tag": "ExchangeRate",
+      "why": null
+     },
+     "need_usd": 6331.44,
+     "target_usd": 3880000.0,
+     "usd_per_base": 1.0
+    },
+    "clock": "2026-11-27T12:30:05-05:00",
+    "close_et": "2026-11-27T13:00:00-05:00",
+    "corporate_actions": {
+     "c4": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "MHD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     },
+     "cef": {
+      "asof": "2026-11-25",
+      "blocking": [],
+      "events": [],
+      "mode": "report",
+      "names": {
+       "NAD": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       },
+       "PDI": {
+        "held_since": null,
+        "window": [
+         "2026-11-25",
+         "2026-11-27"
+        ]
+       }
+      },
+      "query": [
+       "2026-10-25",
+       "2028-11-27"
+      ],
+      "session_date": "2026-11-27",
+      "status": "CLEAR"
+     }
+    },
+    "epoch_simulated": false,
+    "events_below_minimum": [],
+    "exit": {
+     "code": 0,
+     "name": "SENT"
+    },
+    "finished": true,
+    "mode": "send",
+    "orders": [
+     {
+      "current": 0,
+      "est_notional": 2089.5,
+      "est_price": 19.9,
+      "leg": 1,
+      "order_ref": "twin-20261127-PDI-1",
+      "qty": 105,
+      "side": "buy",
+      "symbol": "PDI",
+      "target": 105
+     },
+     {
+      "current": 0,
+      "est_notional": 330.0,
+      "est_price": 11.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-MHD-1",
+      "qty": 30,
+      "side": "buy",
+      "symbol": "MHD",
+      "target": 30
+     },
+     {
+      "current": 0,
+      "est_notional": 3435.0,
+      "est_price": 229.0,
+      "leg": 1,
+      "order_ref": "twin-20261127-IWM-1",
+      "qty": 15,
+      "side": "sell",
+      "symbol": "IWM",
+      "target": -15
+     },
+     {
+      "current": 0,
+      "est_notional": 363.0,
+      "est_price": 12.1,
+      "leg": 1,
+      "order_ref": "twin-20261127-NAD-1",
+      "qty": 30,
+      "side": "sell",
+      "symbol": "NAD",
+      "target": -30
+     },
+     {
+      "current": 6,
+      "est_notional": 30.34,
+      "est_price": 30.34,
+      "leg": 1,
+      "order_ref": "twin-20261127-TYX-1",
+      "qty": 1,
+      "side": "sell",
+      "symbol": "TYX",
+      "target": 5
+     }
+    ],
+    "plan_sha": "<MASKED>",
+    "positions_n": 1,
+    "prices_by_source": {
+     "IWM": {
+      "events": 229.0
+     },
+     "MHD": {
+      "c4": 11.0
+     },
+     "NAD": {
+      "c4": 12.1,
+      "cef": 12.1
+     },
+     "PDI": {
+      "cef": 19.9,
+      "events": 19.9
+     },
+     "TYX": {
+      "events": 30.34
+     }
+    },
+    "quarantine": {},
+    "quarantine_holds": {},
+    "refusals": [],
+    "refuse_from": "2026-11-27T12:45:00-05:00",
+    "rejected": [],
+    "residues": {},
+    "sent": 5,
+    "session_date": "2026-11-27",
+    "slots": "<MASKED>",
+    "slugs": [
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "c4",
+      "targets": {
+       "MHD": 30,
+       "NAD": 20
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "cef",
+      "targets": {
+       "NAD": -50,
+       "PDI": 100
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/pead_small_long",
+      "targets": {
+       "IWM": -5
+      },
+      "why": ""
+     },
+     {
+      "action": "decided",
+      "dropped": [],
+      "slug": "events/specdiv_wait",
+      "targets": {
+       "IWM": -10,
+       "PDI": 5,
+       "TYX": 5
+      },
+      "why": ""
+     }
+    ],
+    "staging": false,
+    "stock_distributions": {},
+    "stopped": null,
+    "targets": {
+     "IWM": -15,
+     "MHD": 30,
+     "NAD": -30,
+     "PDI": 105,
+     "TYX": 5
+    },
+    "wrote_started": true
+   },
+   "2026-11-27/verify.json": {
+    "alpaca": {
+     "c4": {
+      "unmeasured": "no <TMP>/quantt_state/c4/2026-11-27/reconcile.json"
+     },
+     "cef": {
+      "unmeasured": "no <TMP>/quantt_state/cef/2026-11-27/reconcile.json"
+     },
+     "events": {
+      "unmeasured": "no <TMP>/quantt_state/events/2026-11-27/verify.json"
+     }
+    },
+    "bookings": [
+     {
+      "kind": "fill",
+      "price": 11.02,
+      "shares": 30,
+      "slug": "c4",
+      "symbol": "MHD"
+     },
+     {
+      "kind": "fill",
+      "price": 11.99,
+      "shares": -50,
+      "slug": "cef",
+      "symbol": "NAD"
+     },
+     {
+      "kind": "fill",
+      "price": 11.99,
+      "shares": 20,
+      "slug": "c4",
+      "symbol": "NAD"
+     },
+     {
+      "kind": "fill",
+      "price": 20.01,
+      "shares": 100,
+      "slug": "cef",
+      "symbol": "PDI"
+     },
+     {
+      "kind": "fill",
+      "price": 20.01,
+      "shares": 5,
+      "slug": "events/specdiv_wait",
+      "symbol": "PDI"
+     },
+     {
+      "kind": "fill",
+      "price": 229.9,
+      "shares": -10,
+      "slug": "events/specdiv_wait",
+      "symbol": "IWM"
+     },
+     {
+      "kind": "fill",
+      "price": 229.9,
+      "shares": -5,
+      "slug": "events/pead_small_long",
+      "symbol": "IWM"
+     },
+     {
+      "kind": "fill",
+      "price": 30.0,
+      "shares": -1,
+      "slug": "events/specdiv_wait",
+      "symbol": "TYX"
+     }
+    ],
+    "commission_reports_missing": 0,
+    "commissions": 1.75,
+    "fails": [],
+    "fills_by_symbol": {
+     "IWM": {
+      "avg_price": 229.9,
+      "shares": -15
+     },
+     "MHD": {
+      "avg_price": 11.02,
+      "shares": 30
+     },
+     "NAD": {
+      "avg_price": 11.99,
+      "shares": -30
+     },
+     "PDI": {
+      "avg_price": 20.01,
+      "shares": 105
+     },
+     "TYX": {
+      "avg_price": 30.0,
+      "shares": -1
+     }
+    },
+    "ibkr_read": "fresh",
+    "ledger_applied": true,
+    "net_liquidation": {
+     "base_currency": "USD",
+     "net_liquidation": 1000000.0,
+     "net_liquidation_usd": 1000000.0,
+     "residual_usd": null,
+     "usd_per_base": 1.0,
+     "why": "baseline recorded this session; the residual starts next session"
+    },
+    "notes": [],
+    "official_close_gaps": {},
+    "official_closes": {
+     "IWM": 230.0,
+     "MHD": 11.0,
+     "NAD": 12.0,
+     "PDI": 20.0,
+     "TYX": 30.0
+    },
+    "ok": true,
+    "positions_after": {
+     "IWM": -15,
+     "MHD": 30,
+     "NAD": -30,
+     "PDI": 105,
+     "TYX": 5
+    },
+    "quarantine": {
+     "corporate_actions": [],
+     "corporate_actions_error": null,
+     "held": [],
+     "kept": [],
+     "new": {},
+     "position_conflicts": {},
+     "released": {},
+     "unexplained": []
+    },
+    "read_at": "2026-11-27T17:45:05-05:00",
+    "reason": "sent 5 MOC order(s), 5 symbol(s) filled, 8 booking(s); ledger booked to 2026-11-27; reconciled with IBKR on every symbol; cef 2/2 full, fill vs close 5.5bp, 20 share(s) crossed inside the account; c4 2/2 full, fill vs close 18.2bp, 20 share(s) crossed inside the account; events 3/3 full, fill vs close 4.3bp, 0 share(s) crossed inside the account",
+    "residues": {
+     "held": {},
+     "marked": false,
+     "note": "corporate-action residues (quantt/twin/residues.py, recorded in ops/twin/residues.json): held at IBKR, outside the ledger and every slug's P&L, not marked",
+     "stock_distributions": {}
+    },
+    "scores": {
+     "c4": {
+      "bp": 18.181818181817793,
+      "crossed_shares": 20.0,
+      "full": 2,
+      "orders": 2,
+      "refused_shorts": [],
+      "residual_shares": 0,
+      "residual_usd": 0.0,
+      "scored_usd": 330.0,
+      "unscored": []
+     },
+     "cef": {
+      "bp": 5.508474576271822,
+      "crossed_shares": 20.0,
+      "full": 2,
+      "orders": 2,
+      "refused_shorts": [],
+      "residual_shares": 0,
+      "residual_usd": 0.0,
+      "scored_usd": 2360.0,
+      "unscored": []
+     },
+     "events": {
+      "bp": 4.3296089385472705,
+      "crossed_shares": 0.0,
+      "full": 3,
+      "orders": 3,
+      "refused_shorts": [],
+      "residual_shares": 0,
+      "residual_usd": 0.0,
+      "scored_usd": 3580.0,
+      "unscored": []
+     }
+    },
+    "session_date": "2026-11-27",
+    "slug_day_change": {
+     "c4": null,
+     "cef": null,
+     "events/pead_small_long": null,
+     "events/specdiv_wait": null
+    },
+    "slug_pnl": {
+     "c4": -0.39999999999997726,
+     "cef": -1.5000000000002274,
+     "events/pead_small_long": -0.5,
+     "events/specdiv_wait": 178.94999999999982
+    },
+    "slug_pnl_unmeasured": {},
+    "started": true
+   },
+   "AUTO_ARMED": "",
+   "EPOCH.json": {
+    "base_currency": "USD",
+    "legacy_symbols": 0,
+    "net_liquidation": 1000000.0,
+    "written_utc": "2026-11-27T17:30:05+00:00"
+   },
+   "compare.csv": "date,book,twin_traded,alpaca_traded,twin_orders,twin_full,twin_bp,twin_scored_usd,twin_crossed_shares,twin_unscored,alpaca_orders,alpaca_full,alpaca_bp,alpaca_scored_usd,alpaca_unscored,residual_shares,residual_usd,refused_shorts,reconciled,double_send,verdict,basis\n2026-11-27,cef,True,,2,2,5.51,2360.00,20,0,,,,,,0,0.00,0,True,False,PASS,\"paper fills vs the primary exchange's official close (condition M), notional-weighted, + = worse; crossed shares excluded from twin_bp; both brokers simulate, neither runs the auction\"\n2026-11-27,c4,True,,2,2,18.18,330.00,20,0,,,,,,0,0.00,0,True,False,PASS,\"paper fills vs the primary exchange's official close (condition M), notional-weighted, + = worse; crossed shares excluded from twin_bp; both brokers simulate, neither runs the auction\"\n2026-11-27,events,True,,3,3,4.33,3580.00,0,0,,,,,,0,0.00,0,True,False,PASS,\"paper fills vs the primary exchange's official close (condition M), notional-weighted, + = worse; crossed shares excluded from twin_bp; both brokers simulate, neither runs the auction\"\n",
+   "ledger.json": {
+    "session": "2026-11-27",
+    "sleeves": {
+     "c4": {
+      "cash": -570.4,
+      "shares": {
+       "MHD": 30,
+       "NAD": 20
+      },
+      "stale_sessions": 0
+     },
+     "cef": {
+      "cash": -1401.5000000000002,
+      "shares": {
+       "NAD": -50,
+       "PDI": 100
+      },
+      "stale_sessions": 0
+     },
+     "events/pead_small_long": {
+      "cash": 1149.5,
+      "shares": {
+       "IWM": -5
+      },
+      "stale_sessions": 0
+     },
+     "events/specdiv_wait": {
+      "cash": 2228.95,
+      "shares": {
+       "IWM": -10,
+       "PDI": 5,
+       "TYX": 5
+      },
+      "stale_sessions": 0
+     }
+    },
+    "version": 1
+   },
+   "nlv_baseline.json": {
+    "commissions": 1.75,
+    "ledger_pnl": 176.5499999999996,
+    "net_liquidation": 1000000.0,
+    "net_liquidation_usd": 1000000.0,
+    "session_date": "2026-11-27"
+   },
+   "probe/20261127T173005Z.json": {
+    "at": "2026-11-27T17:30:05+00:00",
+    "base_currency": "USD",
+    "buying_power": 4000000.0,
+    "executions_today": 0,
+    "fx": {
+     "bar_date": null,
+     "base_per_usd": 1.0,
+     "currency": "USD",
+     "direction_check": "not needed",
+     "row_evidence": null,
+     "source": "the base is USD",
+     "tag": "ExchangeRate",
+     "why": null
+    },
+    "gross_shares": 6,
+    "ibgw_memory_peak_bytes": 1,
+    "logged_in": true,
+    "mem_available_kb": 2,
+    "net_liquidation": 1000000.0,
+    "noise": 0,
+    "open_orders": 0,
+    "open_orders_rows": [],
+    "positions": 1,
+    "positions_by_symbol": {
+     "TYX": 6
+    },
+    "stock_distributions": {},
+    "why": "probe connected"
+   },
+   "status.json": {
+    "firewall": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "detail": "UNMEASURED: no <TMP>/quantt_state/ibgw-status/firewall.json (the probe unit's check did not run)",
+     "in_force": null
+    },
+    "gateway": {
+     "at": "2026-11-27T22:45:05+00:00",
+     "logged_in": true,
+     "why": "verify connected"
+    },
+    "last_send": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "exit": "SENT",
+     "mode": "send",
+     "orders": 5,
+     "refusals": [],
+     "rejected": [],
+     "sent": 5,
+     "session_date": "2026-11-27"
+    },
+    "last_session_send": {
+     "at": "2026-11-27T17:30:05+00:00",
+     "exit": "SENT",
+     "mode": "send",
+     "orders": 5,
+     "refusals": [],
+     "rejected": [],
+     "sent": 5,
+     "session_date": "2026-11-27"
+    },
+    "last_verify": {
+     "at": "2026-11-27T22:45:05+00:00",
+     "ok": true,
+     "reason": "sent 5 MOC order(s), 5 symbol(s) filled, 8 booking(s); ledger booked to 2026-11-27; reconciled with IBKR on every symbol; cef 2/2 full, fill vs close 5.5bp, 20 share(s) crossed inside the account; c4 2/2 full, fill vs close 18.2bp, 20 share(s) crossed inside the account; events 3/3 full, fill vs clo",
+     "session_date": "2026-11-27"
+    },
+    "quarantine": {
+     "at": "2026-11-27T22:45:05+00:00",
+     "session_date": "2026-11-27",
+     "symbols": {}
+    },
+    "tally": {
+     "at": "2026-11-27T22:45:05+00:00",
+     "c4": {
+      "alpaca_bp": null,
+      "alpaca_full": 0,
+      "alpaca_orders": 0,
+      "both_traded": 0,
+      "double_sends": 0,
+      "only_alpaca": 0,
+      "only_alpaca_against": 0,
+      "only_alpaca_by_choice": 0,
+      "only_twin": 1,
+      "paired_diff_bp": null,
+      "paired_diff_se_bp": null,
+      "paired_sessions": 0,
+      "reconciled": 1,
+      "refused_shorts": 0,
+      "residual_usd": 0.0,
+      "sessions": 1,
+      "twin_bp": null,
+      "twin_crossed_shares": 20,
+      "twin_full": 0,
+      "twin_orders": 0,
+      "twin_sessions_booked": 1
+     },
+     "cef": {
+      "alpaca_bp": null,
+      "alpaca_full": 0,
+      "alpaca_orders": 0,
+      "both_traded": 0,
+      "double_sends": 0,
+      "only_alpaca": 0,
+      "only_alpaca_against": 0,
+      "only_alpaca_by_choice": 0,
+      "only_twin": 1,
+      "paired_diff_bp": null,
+      "paired_diff_se_bp": null,
+      "paired_sessions": 0,
+      "reconciled": 1,
+      "refused_shorts": 0,
+      "residual_usd": 0.0,
+      "sessions": 1,
+      "twin_bp": null,
+      "twin_crossed_shares": 20,
+      "twin_full": 0,
+      "twin_orders": 0,
+      "twin_sessions_booked": 1
+     },
+     "events": {
+      "alpaca_bp": null,
+      "alpaca_full": 0,
+      "alpaca_orders": 0,
+      "both_traded": 0,
+      "double_sends": 0,
+      "only_alpaca": 0,
+      "only_alpaca_against": 0,
+      "only_alpaca_by_choice": 0,
+      "only_twin": 1,
+      "paired_diff_bp": null,
+      "paired_diff_se_bp": null,
+      "paired_sessions": 0,
+      "reconciled": 1,
+      "refused_shorts": 0,
+      "residual_usd": 0.0,
+      "sessions": 1,
+      "twin_bp": null,
+      "twin_crossed_shares": 0,
+      "twin_full": 0,
+      "twin_orders": 0,
+      "twin_sessions_booked": 1
+     }
+    },
+    "updated_utc": "2026-11-27T22:45:05+00:00",
+    "version": 1
+   },
+   "verify.log": "2026-11-27 PASS twin sent 5 MOC order(s), 5 symbol(s) filled, 8 booking(s); ledger booked to 2026-11-27; reconciled with IBKR on every symbol; cef 2/2 full, fill vs close 5.5bp, 20 share(s) crossed inside the account; c4 2/2 full, fill vs close 18.2bp, 20 share(s) crossed inside the account; events 3/3 full, fill vs close 4.3bp, 0 share(s) crossed inside the account\n"
+  },
+  "placed": [
+   [
+    "BUY",
+    "DAY",
+    "MHD",
+    "MOC",
+    "twin-20261127-MHD-1",
+    30
+   ],
+   [
+    "BUY",
+    "DAY",
+    "MOC",
+    "PDI",
+    "twin-20261127-PDI-1",
+    105
+   ],
+   [
+    "DAY",
+    "IWM",
+    "MOC",
+    "SELL",
+    "twin-20261127-IWM-1",
+    15
+   ],
+   [
+    "DAY",
+    "MOC",
+    "NAD",
+    "SELL",
+    "twin-20261127-NAD-1",
+    30
+   ],
+   [
+    "DAY",
+    "MOC",
+    "SELL",
+    "TYX",
+    "twin-20261127-TYX-1",
+    1
+   ]
+  ],
+  "printed": [
+   "    c4                                decided     2 name(s)",
+   "    cef                               decided     2 name(s)",
+   "    events/pead_small_long            decided     1 name(s)",
+   "    events/specdiv_wait               decided     3 name(s)",
+   "  buying power: need $6,331.44; IBKR 4000000.0 USD (USD 4000000.0); factor needed 1.0",
+   "  c4     decided  ff23a33d48c0ec8e",
+   "  cef    decided  8d5c031ac667f1f9",
+   "  corporate actions c4: report CLEAR",
+   "  corporate actions cef: report CLEAR",
+   "  events decided  f3feb122271ba6b9",
+   "  every gate passed",
+   "  sent 5 of 5; rejected 0",
+   "2026-11-27 PASS twin sent 5 MOC order(s), 5 symbol(s) filled, 8 booking(s); ledger booked to 2026-11-27; reconciled with IBKR on every symbol; cef 2/2 full, fill vs close 5.5bp, 20 share(s) crossed inside the account; c4 2/2 full, fill vs close 18.2bp, 20 share(s) crossed inside the account; events 3/3 full, fill vs close 4.3bp, 0 share(s) crossed inside the account",
+   "5 MOC order(s), est. $6,248 traded",
+   "EPOCH recorded: 0 position(s) seeded under 'legacy' (flattened by the first session); net liquidation 1,000,000.00 USD",
+   "IWM     sell        15         0       -15    229.00       3,435",
+   "MHD     buy         30         0        30     11.00         330",
+   "NAD     sell        30         0       -30     12.10         363",
+   "PDI     buy        105         0       105     19.90       2,090",
+   "PROBE ExchangeRate rows: none; USD rate used: 1 (the base is USD)",
+   "PROBE gateway logged in; base USD; net liquidation 1,000,000.00; buying power 4,000,000.00; 1 position(s); 0 open order(s); 0 execution(s) today; <NOISE> from this machine's",
+   "TYX     sell         1         6         5     30.34          30",
+   "exit 0 SENT",
+   "plan_sha <SHA>",
+   "symbol  side       qty   current    target    est px       est $",
+   "twin send 2026-11-27 (as-of 2026-11-25), clock 2026-11-27 12:30:05 ET, close 13:00"
+  ]
+ }
+}

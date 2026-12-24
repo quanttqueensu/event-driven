@@ -1841,6 +1841,41 @@ with `DRY_RUN=1`, starts the Gateway, and checks the Gateway and VNC listeners. 
 12:20-13:00, 15:20-16:00 and 17:30-18:00 on weekdays, and inside the Gateway's own restart, 02:55-03:15,
 on any day.
 
+**Moving the installed twin to a new tag (2026-12-24).** For a release that changes only what the twin reads
+or runs from its clone: a line in `ops/twin/*.json`, or code under `quantt/twin/`. It is how
+release-20261223-2 went in. It leaves the units, the Gateway and `AUTO_ARMED` as they are, and **the send as it
+was, on or off**: at `DRY_RUN=0` an armed twin sends from the new code at its next slot; at `DRY_RUN=1` it
+still sends nothing, and the move does not arm it. Read `DRY_RUN` as systemd has it loaded, before and after
+(step 2): the two must be the same. An agent in the team lead's session runs it, after the release check. **Not from 12:20 to 13:00, 15:20 to 16:00 or 17:30 to 18:00 on a weekday,
+nor from 02:55 to 03:15 on any day (the Gateway is down and the probe needs it), and never while a twin job
+runs: here nothing refuses it for you.**
+1. On the laptop, once the pull request is merged and its checks have passed: cut the tag and push it, as in
+   §1's "git tag -a" lines (`git tag -a release-YYYYMMDD-N -m "<one line>" origin/main`, then
+   `git push origin release-YYYYMMDD-N`).
+2. On the VM. Run the lines one at a time and read each answer before the next:
+   ```bash
+   TW=/home/quantt/prod/quantt-twin; PY=/home/quantt/venv-twin/bin/python; T=release-YYYYMMDD-N
+   sudo -u quantt git -C $TW describe --tags            # the tag it is on now: write it down, it is the way back
+   systemctl show -p Environment quantt-twin-send.service | grep -o 'DRY_RUN=[01]'   # write it down: 0 is on, 1 is off
+   sudo -u quantt git -C $TW status --porcelain         # must print nothing
+   sudo -u quantt git -C $TW fetch -q --tags origin
+   sudo -u quantt git -C $TW diff --name-only HEAD $T   # what will change
+   systemctl list-units --type=service --state=activating,running --no-legend 'quantt-twin-*'   # must print nothing
+   sudo -u quantt git -C $TW checkout -q --detach $T
+   sudo -u quantt git -C $TW describe --tags            # must print the new tag
+   sudo -u quantt env HOME=/home/quantt sh -c "cd $TW && $PY -B -m quantt.twin check-books-clone --clone /home/quantt/prod/quantt-alpaca"
+   sudo sh $TW/quantt/deploy/vm/run_twin.sh --tree $TW --python $PY probe
+   sudo sh $TW/quantt/deploy/vm/run_twin.sh --tree $TW --python $PY send --dry
+   systemctl show -p Environment quantt-twin-send.service | grep -o 'DRY_RUN=[01]'   # the same as before
+   ```
+   If the list of changes names `requirements.txt`, stop before the checkout: the venv has to be rebuilt.
+   What it changes in the units, the Gateway or the watchdog (`quantt/deploy/`) is on disk after the move but
+   not in force: that takes the release install above, which writes `DRY_RUN=1`, and then the twin has to be
+   armed again, on `order-approver`'s recorded GO for the order list (§8.6), as "To go back" below says:
+   `DRY_RUN=0` and `daemon-reload`, and no `approve`.
+3. If a check fails, go back: `sudo -u quantt git -C $TW checkout -q --detach <the tag written down>`, and
+   probe again.
+
 **The Gateway listens on every interface (`*:4002`; staging, 2026-11-26).** IBC 3.24.2 has no key
 for the API's "allow connections from localhost only", and `jts.ini`'s `TrustedIPs=127.0.0.1`
 decides only whom the Gateway accepts once a connection is open. Azure's network security group
@@ -2016,13 +2051,233 @@ when a person must look).
 **A distribution paid in shares (`stock_distributions` in `ops/twin/residues.json`, 2026-12-23).**
 IBKR adds the shares to the holding, usually with a fraction, and the ledger does not have them:
 every send, verify and probe then refuses with "is not a whole number of shares", for every book.
-Work out the extra from the fund's own notice (shares held at the record date, times the amount
-paid in shares, over the reinvestment price), check that it is exactly IBKR's figure less the
-ledger's, and record it under the name, as a decimal in a string, in a release. The twin then takes
-it off IBKR's figure, compares the whole shares left with the ledger as before, sends no order in
-that name, and trades and values everything else (`quantt/twin/residues.py`). An extra that changes
-or vanishes refuses again. Selling the extra, or releasing the name to trade, is the team lead's
-ruling; delete the entry only once IBKR no longer holds it.
+A person records the extra, in a release; a release that has the `--held` check below also lists every
+such name at once. The twin then takes it off IBKR's figure, compares the
+whole shares left with the ledger as before, sends no order in that name, and trades and values
+everything else (`quantt/twin/residues.py`). An extra that changes or vanishes refuses again.
+Selling the extra, or releasing the name to trade, is the team lead's ruling; delete the entry only
+once IBKR no longer holds it.
+
+*The commands, in order.* `TW=/home/quantt/prod/quantt-twin` and `PY=/home/quantt/venv-twin/bin/python`,
+on the VM.
+1. *Read every name at once.* `sudo sh $TW/quantt/deploy/vm/run_twin.sh --tree $TW --python $PY probe`
+   (read-only; the 09:00 probe's own output is in `/var/log/quantt-twin/`). It compares every position with
+   the ledger as the send will, and prints one `PROBE OFF THE LEDGER` line for EVERY name whose figure is not
+   the ledger's, in fractions or whole shares: IBKR's figure, the ledger's count, the difference, and the
+   payment announced for it, if one is listed, with the shares held at its ex-date. `PROBE CANNOT COMPARE`
+   means that the ledger is not current, and says why: run or repair that first. With `hold_one_name` on, the
+   names held apart are the `PROBE HELD BACK` lines, with the same figures, one for each. Do steps 2 and 3 for all of them, then one
+   release for all.
+2. *What to record is IBKR's own figure less the ledger's, the "difference" of that line,* negative on a
+   short. A notice seldom gives the price the shares were issued at, so the extra worked out from it will
+   not equal IBKR's figure, and is not what is recorded. It is the check that the difference IS the payment:
+   the shares held at the close before the ex-date (not the shares held now: a sale since then does not
+   change it), times the dollars a share, over the difference, is the price the shares were issued at, and it
+   has to be within 10% of the close on the day the fund priced them. Made-up figures: 100 held, $1.20 a
+   share, a difference of 10.1010 shares: 100 x 1.20 / 10.1010 = $11.88, and the pricing day's close was
+   $12.00, so it is 1% under and passes. A difference of 11.1010 would be $10.81, 9.9% under: on a payment of
+   ten shares or more, one share too many can pass, so if the fund has published its issue price, use that in
+   place of the close. For a payment that is not listed, the shares
+   held then are the name's count under `positions_after` in the `verify.json` of the last booked session
+   before the ex-date.
+3. In a checkout, on a branch, once for each name:
+   `python3 -m ops.record_stock_distribution --symbol XYZ --ibkr 50.1010 --ledger 40 --shares 10.1010
+   --held 100 --amount 1.20 --price 12.00 --since 2026-12-23 --slug events/cef_exdate_after
+   --action "<the notice: amount, dates, source>" --ruling "<who, when>"`. It writes the entry only if
+   IBKR's figure less the extra is exactly the ledger's count and the price it implies is within 10% of
+   `--price` (a payment in whole shares, with cash for the fraction, may be up to one share short). If it
+   refuses the price, record nothing: a difference of the wrong size is a second fill or another payment until
+   someone has explained it.
+   **Copy its `RECORDED` line into the private record** (`desk/DECISIONS.md`, the entry for that ruling), as its
+   last line says. IBKR's figure, the ledger's count and the issue price are only printed, because this
+   repository is public. They are the evidence for the entry, and are lost when the window closes.
+   **Record the extra, never the position.** 50.1010 in place of 10.1010, typed by hand, passes the
+   probe, and every send then refuses for every book at `[ledger]`. The command refuses it.
+4. Merge, tag, and move the twin's clone to the tag: §9.3, "Moving the installed twin to a new tag". **It has to
+   be finished before 15:20, or before 12:20 on a day the market closes at 13:00.** After that the day's
+   send is missed.
+5. That section ends with the probe and the dry send. The probe must print no `OFF THE LEDGER` and no `CANNOT
+   COMPARE` line. The dry send runs every other check too, sends nothing, and must show no `REFUSED [ledger]`
+   and no `REFUSED [ibkr_read]`.
+
+*The probe's comparison (2026-12-24), switch on or off.* The same comparison, by the same function, as the
+send's: residues and recorded extras taken off, quarantined names and names held apart left out. Any name that
+differs makes the probe exit 1, and the health board's twin line `positions` a FAIL that names it, at 09:00
+and not at the send. Nothing reads the probe's result to decide a send: the send has its own check. From the
+moment a day's orders go until its verify books them the ledger is meant to differ, so the probe compares
+nothing and says so (the board shows PENDING); a session nobody booked, orders still working, or a ledger that
+cannot be read is `CANNOT COMPARE` (UNMEASURED). A fill that reaches IBKR after the verify has booked the day IS
+a difference.
+
+**It cannot be recorded in advance.** An entry for shares IBKR does not show yet refuses every book
+("IBKR lists it on 0 rows, not one", or "which leaves ... not whole shares"). Wait for IBKR's figure, and
+record that figure's extra, not the one expected.
+
+**A name held at a fraction of a share (`hold_one_name` in `ops/twin/ibkr_twin.json`,
+`quantt/twin/hold_one.py`; OFF, and turning it on needs the team lead's ruling).** With the switch
+off, a fraction nobody has recorded refuses every book, as the paragraph above says. With it on, the
+twin holds apart every name whose difference is a payment a fund has announced (next paragraph), and at
+most one name at a fraction that nothing explains, and trades the rest until a person records them.
+Each is marked wherever it is shown. ANNOUNCED: a fund said this payment would come, and the size fits;
+record it. UNEXPLAINED: nothing says what it is; **look at it that day**, because it may be a broker error or
+a second fill. Both are a FAIL until a person records them, and the unexplained one is listed first.
+The switch is read from the twin's own clone, so turning
+it on or off is a release; `false` or no key is off, and anything but `true` or `false` stops every
+phase before it connects (the installer refuses such a file, and the health board's `settings` line
+is then a FAIL).
+
+*Announced payments (`ops/twin/announced_distributions.json`, `quantt/twin/announced.py`).* One entry for
+each distribution that may be paid in shares: symbol, amount, ex-date, pay date, the day the fund prices the
+shares (`pricing_date`), the price they are judged at and the day of that close (`price`, `price_date`), how
+far from it they may be (`margin`), the terms, the source and the day it was read. A difference between IBKR
+and the ledger is explained by an entry when its pay date has come, the ledger held the name at the close
+before the ex-date (a sale since then does not matter), and the difference has that holding's sign and is
+about holding x amount / price in size. If any one of those does not match, it is unexplained, and the line
+says which payment it is not. Any number of explained names is held apart at once, in fractions or, for a
+fund that pays cash for the fraction, in whole shares.
+- *Adding one:* from the fund's own notice, with its address in `source`. A file with an entry that has no
+  source, an amount that could add more than 35% to a holding (a decimal point in the wrong place), or a key
+  given twice refuses every read while the switch is on, and the installer refuses it first. It goes out in a
+  release like any other file. List it before its pay date: two unlisted payments on one day stop every book.
+- *When the pricing date passes,* put that day's close in `price` and that day in `price_date`, in a release
+  before the pay date. From the next morning until that is done the health board's `announced` line is a WATCH
+  that names the entry. **Dated step: the BlackRock entries have the close of 2026-12-23; those shares are
+  priced on 2026-12-30 and paid on 2027-01-13.**
+- *A notice that gives no pricing date gets no entry.* Its margin would have to be so wide that something
+  else could pass as the payment.
+- *It never says what to record.* The sizes are expectations. What is recorded is IBKR's own figure.
+- *A short* may be charged more shares short, or cash. How IBKR books it is not known [U]. With an entry,
+  more shares short is explained like a long's extra. Cash changes no position, so nothing is held and the
+  name trades.
+- *A payment that is not listed,* on a long or a short: a fraction under 35% of the holding is the one
+  unexplained name, and only the books it could put out by more than the limit below are held. A fraction of
+  35% or more refuses every book. So does a difference of whole shares, which looks like any other mismatch.
+  A payment of about a third of the holding is close to that limit: a little lower issue price puts it over.
+
+*How long a name stays held, and how it is cleared.* Until a person records it: every morning's board and
+every verify FAIL until then. An announced payment stops explaining anything 45 days after its pay date;
+from then the name is the one unexplained name, and a second one refuses every book. After it is recorded,
+the FAIL ends and the held book trades, but the name itself still gets no order, from any sleeve, until the
+team lead rules on the extra (sell it, or release the name) and the entry is taken out.
+
+*Where it shows.* The 09:00, 12:00 and 15:15 probes print `PROBE HELD BACK UNEXPLAINED <name>` or
+`PROBE HELD BACK ANNOUNCED <name>`. The morning health board has a twin line `held_name`, FAIL every
+morning a name is held, with each name's mark, the date it began and the books held with it ("books judged at the send" until a send has run: the probe does not
+judge them). The send's record and `verify.json` have it under `hold_one_name` (IBKR's figure, the
+ledger's, the gap, the earlier holding that explains it, and what the gap could do to each book's
+equity). The verify FAILs every day a name is held and still books every other name, so the FAIL is
+expected: read its reason for a second cause.
+
+*What trades.* No order goes in a held name, both legs of a change of side included. A book that holds any
+trades its other names only when ALL the names held apart in it, announced and unexplained added together,
+could put its equity out by at most 0.25% (`EQUITY_ERROR_MAX`). Above that the whole book stands at its
+holdings and has no P&L until enough of them are recorded; its next measured day covers the held days, so its
+record has fewer rows and no blank one. The reason names each name and its part of the total. **When several
+funds pay on one day, a book can pass the limit on the total though no name does alone: a book may be held
+from 2027-01-13, when four funds pay, until the payments are recorded. Recorded and installed before 15:20, it
+trades the same day.**
+- A name no sleeve holds any more is in no book's equity: it adds nothing to any total and holds no book.
+- A name whose holdings cancel out, across the account or between two sleeves of one book, holds every book
+  that has it: no book's part of the difference can be worked out.
+- An equity that cannot be read, or a close that is absent or whose price request fails, holds the books with
+  that name. A price request that fails for any OTHER name stops the whole send, exit 20, as it does with
+  nothing held.
+
+*What a hold leaves out.* **A scheduled exit in the held name does not happen, and the orders around it
+do.** The ex-date sleeves cover their IWM hedge on the exit day as if the fund had been sold, so the
+events book keeps the fund without its hedge until the name is released. Nothing makes up the exit
+afterwards but the sleeve's own next plan.
+
+*What a person does, in this order.*
+1. Read the name, IBKR's figure and the ledger's from the probe's line. Find the fund's notice of a
+   distribution paid in shares with an ex-date or pay date since the ledger last agreed. With no such
+   notice, or with an implied price more than 10% away, stop and tell the team lead: the fraction is
+   unexplained, and the switch may be hiding a broker error or a second fill.
+2. **Before anything is recorded, compare that name's executions with its orders**, on every day since IBKR
+   and the ledger last agreed (`<day>/ibkr_raw.json`, or a Flex statement, §9.9). The recorder's 10% on the
+   price does not do it for you: on STK's payment it can take up to 9 shares of a second fill for payment.
+   Then record it with the commands above. The next probe then prints no `HELD BACK` line, and the next send
+   trades any book that was held. The name itself still gets no order while it is recorded, and
+   recording it does not put the extra's value into the ledger or into any book's equity.
+   How IBKR settles a distribution in shares against a short position has not been seen [U]: read
+   IBKR's own entry for it before recording one.
+3. If the day before was left unbooked because two names disagreed, the next verify books it from the
+   saved read once enough of them are recorded. Do not edit the saved read.
+
+*What still refuses the whole account.*
+- Two names at a fraction that nothing explains, held or sold (the refusal lists every name IBKR shows apart,
+  with its mark); or one, beside a name in quarantine with no
+  corporate action to explain it (beside a quarantined name a corporate action does explain, it does not
+  refuse).
+- Any other name off the ledger, by one share or more, that no announced payment explains.
+- Two IBKR rows under the name. An unexplained figure on the other side from the ledger's, or 35% or more of
+  the count away from it. Fewer shares than the ledger's, or a fraction in a name the ledger no longer holds,
+  unless a ledger booked in the last 30 sessions held the name on the side of the difference and the
+  difference is under 35% of that holding.
+- `REFUSED [no_set_in_auction] ... cannot be told from a distribution`: the last session ordered the held
+  name, and its verify did not account for those orders in full, or the difference is not the size of the
+  payment due in it, or the difference is whole shares that a second fill of that order would also make.
+  Compare that day's executions in the name (`<day>/ibkr_raw.json`, or a Flex statement, §9.9) with IBKR's
+  figure before recording anything. The probe applies the same check and fails with the same words, so it is
+  known by 09:00.
+
+**Known limit: a pay date that brings no payment.** Once a listed payment's pay date has come, a difference of a
+few whole shares inside its range is held apart as that payment, even if no payment arrived. Only an order of
+the last session that could have made it refuses every book; with no such order, nothing does. It can happen in
+a name with an entry and a holding at the ex-date, for 45 days or until a person records the difference. The
+board fails on every day of it. Accepted after the review of 2026-12-24.
+
+**Known limit: a second fill that hides inside an unexplained difference.** The limit on a book's equity is
+judged on the difference that shows. For a name that nothing announced explains, a payment and a second fill
+the other way partly cancel: the difference that shows can be a share or less, and the book then trades, though
+the account is short or long by the whole of the second fill. It takes a fill of nearly the size of the
+payment, in the last order of that name, and a payment that nobody listed. A second fill the same way as the
+payment makes the difference larger, and the book is held or every book is refused. In every one of these cases
+the board fails and marks the name UNEXPLAINED, which is why it is to be looked at the same day: compare the
+name's executions with its orders before recording anything.
+
+**Known limit: a payment in whole shares in a name the books trade most days.** A whole-share difference looks
+the same as the last session's order in that name filled a second time. When that order was on the same side
+and at least as large as the payment, every book is refused until a person has recorded it. For a name with an
+order in most sessions, expect that on the morning the shares arrive: read the 09:00 probe on the pay date and
+record it before 15:20. The check is not to be loosened for this: a second fill of a whole order is the one
+error the ledger comparison exists to stop.
+
+`flex-check`, `ops/rebuild_twin_read.py` and the epoch refuse any unrecorded fraction, switch on or off.
+
+*What it cannot see.* A second fill in the held name alone, which IBKR shows only after that evening's figure
+had agreed to the share. In a name nothing was announced for, it can be any size that leaves the difference
+under 35%. In an announced name it must leave the total inside the payment's range, so it can be at most the
+width of that range: twice the margin times the shares expected (30% of them at a margin of 0.15), or up to
+one share more when the payment is in whole shares, and where it falls depends on the price the fund issued
+at, which is not known until then. A payment expected to be a few shares can hide one or two; a large one can
+hide more. No order goes in the name while it is held, so
+nothing is added to it. The price check when it is recorded (step 2 of the commands) refuses one share too
+many on a payment of under nine shares; for a larger one, use the issue price once the fund has published it: a
+difference of a whole share is a second fill until shown otherwise.
+
+*If the twin ordered the name that same day*, and the payment landed between the send and the verify, the
+name goes to the quarantine with its executions held back (the paragraph on quarantine above). **Every book
+that holds it then stops, for STK both C4 and events, until a person settles the entry:** recording the extra
+is not enough. **If no sleeve held the name
+before that day** (a sleeve bought it from nothing, and a payment on shares sold earlier arrived the same
+evening), nobody would answer for it in quarantine, so the day is left UNBOOKED instead: the verify FAILS with
+"no sleeve held it before today", and every later send refuses. Record the extra with the commands above, move
+the clone, and run `sudo sh $TW/quantt/deploy/vm/run_twin.sh --tree $TW --python $PY verify` before the
+send: it books that day whole from its saved read. The 07:00 verify does the same by itself if the clone was
+moved before it. **Switch off: the day stays unbooked; record the extra and run verify again.**
+
+*Proposed ruling, for the team lead to make or change (NOT made; the switch stays false until it is).*
+"When IBKR shows more or fewer shares of a name than our ledger, and nobody has recorded why, the twin may
+leave that name alone and trade the others in two cases. First, when the difference is the size of a
+distribution the fund has announced, on shares we held at the ex-date: any number of names. Second, for one
+name at a fraction of a share that we cannot explain: one name only, and only if the difference is under 35%
+of what we hold or held in the last 30 sessions. In both cases no order goes in the name. A book does not
+trade if all such names together could make its equity wrong by more than 0.25%, judged on the difference we
+can see: a second fill the other way can hide part of it, and the book may then trade. The board and the verify fail
+every day until a person records each name, and a person looks at an unexplained one the same day. Anything
+else we cannot explain stops every book, as today. We accept that a scheduled exit in a held name waits while
+its hedge trades, and that a small second fill in a held name could go unseen until a person looks."
 
 ### 9.8 The IBKR market-data feed for the shadow books (B10)
 
