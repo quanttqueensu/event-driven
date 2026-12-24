@@ -7345,7 +7345,7 @@ that adds it does not exist when it is written.
 - era: ALPACA
 - date: 2026-12-24
 - figures:
-  - `uit_termination`: full size 73,000 to 119,000 USD (11,232 / 0.0944, one family's risk unit over the backtest volatility without lenders), capital 18,250 to 59,500 USD, half, ahead of the ladder by ruling [S: private research, `desk_audit_2026-12-24`]
+  - `uit_termination`: full size 73,000 to 119,000 USD (11,232 / 0.0944, one family's risk unit over the backtest volatility without lenders), capital 18,250 to 59,500 USD, half, ahead of the ladder by ruling (private research, `desk_audit_2026-12-24`) [S]
   - the stored calendar holds no listed lender: 0 of 6,876 rows, 307 funds, against the 65 names in `shadow/universes/uit_funds_v1.csv` [V]; that list has not been checked against the SEC's register [U]
   - `enabled` false for `cef_exdate_after_cap` and `cef_exdate_before_after_cap`, 57,250 USD; two event sleeves stay on with 65,750 USD [V]
   - closing orders: 190 names were held on the twin's ledger of 2026-12-22 by the six sleeves that go back to simulation, against 105 for E-2026-12-24-70 alone; the count on the day will differ [V]
