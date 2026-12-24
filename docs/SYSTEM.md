@@ -1306,6 +1306,17 @@ the daily page refused the blank (`EVIDENCE_LOG` E-2026-12-23-01).
 | How to record the Event Book's 2026-12-18 change | **"Two-day change."** The change runs from the ledger's value at the 2026-12-16 close to the 2026-12-18 close (+$504.20), labelled as covering 2026-12-17 and 2026-12-18; 2026-12-17 keeps no row and nothing is guessed. A hand edit of the cell would not hold (the collector rebuilds every IBKR row from the twin's records each data day), so the collector writes it: across any session the twin leaves unvalued for a missing close, never a quarantined slug (`quantt/collect/collect.py` `_twin_change`, EOD_SPAN in data.log) |
 | When it ships, and the arming through tonight's installs | **"Tonight if it passes"** the release check, after the watchdog; **"Yes, keep all armed"**: the twin send, core, C4 and events back to armed after the installs, as before them |
 
+### Team lead, 2026-12-23 — TY's distribution paid in shares
+
+Tri-Continental paid its 2026 capital gain in shares on 2026-12-22, so IBKR listed TY at 7.3443
+against the ledger's 6, and the twin refuses any fraction for the whole account (`EVIDENCE_LOG`
+E-2026-12-23-08).
+
+| question | ruling |
+|---|---|
+| Whether to build, check and install a fix on the VM before the 15:30 send, letting the armed twin send the day's orders as scheduled | **"Yes"**, to holding back only TY so the other names can trade: the extra 1.3443 is recorded in `ops/twin/residues.json` and taken off IBKR's figure, no order goes in TY while it is recorded, and the events book is not held (`quantt/twin/residues.py`) |
+| What to do with the 1.3443 shares, and when TY may trade again | Not ruled yet |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |
@@ -1375,3 +1386,4 @@ the daily page refused the blank (`EVIDENCE_LOG` E-2026-12-23-01).
 | 2026-12-03 | §5 records the team lead's ruling that the public site shows IBKR's record only, the Event Book's strategies rebuilt from the twin, and a screen for shorts into a pending reorganization to build for after the freeze. | team lead, in the session |
 | 2026-12-21 | §5 records the team lead's ruling of 2026-12-21: a watchdog restarts the IB Gateway when its API port stays closed, installed the same night; the three send slots stay out. | team lead, in the session |
 | 2026-12-23 | §5 records the team lead's rulings of 2026-12-23: a session with no ledger value gives the next row a change across it (two-day change, logged), shipped tonight if the release check passes, with every book kept armed through the installs. | team lead, in the session |
+| 2026-12-23 | §5 records the team lead's go to hold TY's distribution paid in shares apart and install it before the 15:30 send, with TY held and every other name trading. | team lead, in the session |

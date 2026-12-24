@@ -572,9 +572,9 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
         try:
             # Raw rows, so that two rows under a QUARANTINED name (quantt/twin/quarantine.py) can be
             # set aside by name; two rows under any other name still refuse, as positions() did.
-            from quantt.broker.ibkr import position_rows
+            # A distribution IBKR paid in shares comes off its name's row first (residues.positions_apart).
             q_held = quarantine.load(state)
-            pos, conflicts = position_rows(client.raw_positions())
+            pos, conflicts, extra = residues.positions_apart(client.raw_positions())
             bad = sorted(set(conflicts) - set(q_held))
             if bad:
                 raise UnexpectedReply(f"two position rows for {bad[0]}")
@@ -582,6 +582,10 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
         except quarantine.QuarantineError as e:
             record["refusals"].append({"gate": "quarantine", "detail": str(e)})
             print(f"  REFUSED [quarantine] {e}", file=out)
+            return _finish(deps, state, day, record, EXIT_REFUSED, scheduled=not dry)
+        except residues.ResidueError as e:
+            record["refusals"].append({"gate": "residues", "detail": str(e)})
+            print(f"  REFUSED [residues] {e}", file=out)
             return _finish(deps, state, day, record, EXIT_REFUSED, scheduled=not dry)
         except IBKRError as e:
             # Review finding 13: a failed read still leaves a send record saying why.
@@ -614,6 +618,7 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
             print(f"  REFUSED [residues] {e}", file=out)
             return _finish(deps, state, day, record, EXIT_REFUSED, scheduled=not dry)
         record["residues"] = resid
+        record["stock_distributions"] = extra
         # QUARANTINE (quantt/twin/quarantine.py; team lead 2026-12-03): a quarantined name is out of
         # IBKR's positions and the ledger's for the check below, and no order is sent in it. Every
         # other name is compared as strictly as before.
@@ -679,7 +684,8 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
                 priced_by.setdefault(s, {})["alpaca_daily_bar"] = p
         plans, small = combine.apply_events_minimum(plans, shares, prices, events_min_usd(bclone))
         record["events_below_minimum"] = small
-        plans = quarantine.hold_targets(plans, led, Q)
+        # A name with a recorded stock distribution is held too, its book is not (residues.py).
+        plans = quarantine.hold_targets(plans, led, Q | set(extra))
         # A quarantined name's combined target is the ledger's holding, and IBKR's figure for it is
         # not used: for the order arithmetic only, it stands at that target, so no order is made.
         q_tgt = combine.combined(plans)
@@ -876,7 +882,8 @@ def probe(deps) -> int:
     buying power, and COUNTS of positions, open orders and today's executions. Read-only by
     construction: a read client (`IBKRClient` mode "read": no place, no cancel). The
     printed lines are aggregates; the full reading goes to `<state>/probe/<stamp>.json`."""
-    from quantt.broker.ibkr import GatewayBusy, IBKRError, NotConnected, RequestTimedOut, WrongAccount
+    from quantt.broker.ibkr import (GatewayBusy, IBKRError, NotConnected, RequestTimedOut, UnexpectedReply,
+                                    WrongAccount)
     state = setup(deps)
     client = deps.ibkr("read")
     at = deps.utcnow().isoformat()
@@ -892,7 +899,9 @@ def probe(deps) -> int:
         return 2
     try:
         s = client.account_summary()
-        pos = client.positions()
+        pos, conflicts, extra = residues.positions_apart(client.raw_positions())
+        if conflicts:
+            raise UnexpectedReply(f"two position rows for {sorted(conflicts)[0]}")
         oo = client.open_orders()
         ex = client.executions_today(since=midnight_et(deps.utcnow().astimezone(gt.ET).date()))
         st = client.server_time()
@@ -902,7 +911,7 @@ def probe(deps) -> int:
         status.update(state, "gateway", {"logged_in": False, "why": f"unresponsive: {e}"}, at)
         print(f"PROBE gateway UNRESPONSIVE: {e}", file=deps.out)
         return 1
-    except IBKRError as e:
+    except (IBKRError, residues.ResidueError) as e:
         print(f"PROBE FAIL: {type(e).__name__}: {e}", file=deps.out)
         return 1
     finally:
@@ -917,8 +926,8 @@ def probe(deps) -> int:
            **deps.memory()}
     d = state / "probe"
     d.mkdir(exist_ok=True)
-    rec.write_json_atomic(d / f"{_stamp(deps)}.json", {**agg, "positions_by_symbol": pos, "open_orders_rows": oo,
-                                                       "at": at})
+    rec.write_json_atomic(d / f"{_stamp(deps)}.json", {**agg, "positions_by_symbol": pos,
+                                                       "stock_distributions": extra, "open_orders_rows": oo, "at": at})
     status.update(state, "gateway", agg, at)
     print(f"PROBE gateway logged in; base {s['base_currency']}; net liquidation {s['net_liquidation']:,.2f}; "
           f"buying power {s['buying_power']:,.2f}; {len(pos)} position(s); {len(oo)} open order(s); "

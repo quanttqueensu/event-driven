@@ -7024,3 +7024,18 @@ that adds it does not exist when it is written.
 - source: `dashboard/build.py` @ `03e4149`; `quantt/deploy/install_events_vm.sh` @ `03e4149`; `quantt/deploy/install_prod.py` @ `03e4149`
 - supports: §5
 - status: current (branch `eod-span-change`, local)
+
+### E-2026-12-23-08 · Incident: IBKR paid TY's capital gain in shares, so TY stood at 7.3443 against the ledger's 6 and the twin's reader refused the whole account; the extra is recorded and held apart
+- kind: incident
+- era: ALPACA
+- date: 2026-12-23
+- figures:
+  - the twin's probes of 2026-12-23 09:00 and 12:00 ET: "PROBE FAIL: UnexpectedReply: position TY = 7.3443 is not a whole number of shares"; the probe of 2026-12-22 15:15 read TY 6; the ledger of 2026-12-22 holds TY 6 (`events/cef_exdate_after`) [V]
+  - the send reads the account through the same function (`quantt/broker/ibkr.py` `position_rows`), so the 15:30 send would have refused for every book, that day and every day after (read from the code; a test reproduces it) [V]
+  - cause: Tri-Continental's capital-gain distribution of $2.3050 a share, record and ex-date 2026-12-14, paid 2026-12-22, in shares unless the holder elects cash (a search summary of the fund's 8-K, exhibit 99.1, d50726dex991.htm; EDGAR refused the fetch) [S]; the twin held 17 TY from 2026-12-08 until its sale at the close of 2026-12-14; 17 x 2.3050 / 29.15 (TY's official close of 2026-12-14) = 1.3443, exactly 7.3443 - 6 [V]
+  - fix: `ops/twin/residues.json` `stock_distributions` records 1.3443 under TY; `residues.positions_apart` takes it off IBKR's row before the strict reader, for the send, the verify, the probe and the Flex read; what is left must be whole shares and the ledger's; the send holds every slug at its holding in TY and does not hold the events book; any other fraction, or a changed extra, refuses as before [V]
+  - tests: 14 in `quantt/twin/tests/test_residues.py` fail on f8e73f5 and pass with the fix [V]
+  - not covered: `flex-check`, `ops/rebuild_twin_read.py` and the one-time epoch keep the strict reader and refuse while the extra is held; the extra's value (1.3443 shares) and TY's cash dividend ($0.3117 a share [S]) are in no slug's P&L, which is price-only (read from the code) [V]
+- source: `quantt/twin/run.py` @ `f8e73f5e`; `quantt/broker/ibkr.py` @ `f8e73f5e` (the base); the fix on branch `twin-stock-distribution`; the VM's probe log, ledger and verify records, read 2026-12-23
+- supports: §5
+- status: current

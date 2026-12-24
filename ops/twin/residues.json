@@ -8,5 +8,15 @@
       "corporate_action": "Alpaca e08d3698-b06e-4538-a069-0947dbce194c: reorganization of Permian Basin Royalty Trust (CUSIP 714236106), effective 2026-12-01, processed 2026-12-02: per unit, one share of PBT Land and Minerals (69317D104, still PBT) and one escrow unit (714ESC027; IBKR PBT.ESC, conId 951657469, no resolvable contract)",
       "ruling": "team lead 2026-12-02, 'Fix tonight, trade if ready'"
     }
+  },
+  "_note_stock_distributions": "Distributions IBKR paid in shares on top of a holding the ledger keeps (quantt/twin/residues.py). `shares` is the exact extra, a decimal in a string. The twin takes it off IBKR's figure, compares the whole shares left with the ledger, and sends no order in the name. Delete an entry, in a release, only once IBKR no longer holds the extra.",
+  "stock_distributions": {
+    "TY": {
+      "shares": "1.3443",
+      "since": "2026-12-23",
+      "slug": "events/cef_exdate_after and events/cef_exdate_before_after",
+      "corporate_action": "Tri-Continental Corporation's 2026 capital-gain distribution, $2.3050 a share, paid in shares unless the holder elects cash; record and ex-date 2026-12-14, paid 2026-12-22 (the fund's 8-K, exhibit 99.1, d50726dex991.htm [S]). The twin held 17 at the record date; 17 x 2.3050 / 29.15 (TY's official close of 2026-12-14) = 1.3443, IBKR's figure over the ledger's 6 [V]",
+      "ruling": "team lead 2026-12-23: hold back only TY, so the other names can trade"
+    }
   }
 }
