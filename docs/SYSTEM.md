@@ -229,7 +229,7 @@ session of 2026-12-02 (§5, 2026-11-30 and 2026-12-01; `EVIDENCE_LOG` E-2026-12-
 
 - **The books decide on the VM and, from the session of 2026-12-02, trade on IBKR
   paper through the IBKR twin** (`docs/RUNBOOK.md` §8.16). Three paper books run:
-  the core (`cef`), C4 (`c4`) and the eight-sleeve events book (`events`). Each
+  the core (`cef`), C4 (`c4`) and the events book of several sleeves (`events`). Each
   decides from a prod clone of this repository at a release tag. The first armed
   session was 2026-09-29, on Alpaca paper from the laptop under launchd; on
   2026-10-08 prod moved to an Azure VM under systemd (§5, `docs/RUNBOOK.md` §8).
@@ -256,7 +256,8 @@ session of 2026-12-02 (§5, 2026-11-30 and 2026-12-01; `EVIDENCE_LOG` E-2026-12-
   one in their frozen specs; the events book's is `capital_usd` in
   `ops/sleeves/events_sleeves.json`, 170,500 USD at the team lead's ruling of
   2026-11-30, then the sum of its eight sleeves' own capital (§5); from the release for
-  2026-12-28 the sleeves use 154,000 of it, the unit-trust sleeve having been cut. The book's
+  2026-12-28 the sleeves use 154,000 of it, the unit-trust sleeve having been cut.
+  Once the four sleeves of the 2026-12-24 ruling go back to simulation (§5), they use 81,750. The book's
   Alpaca send stands down by itself every session (exit 7, `AT_IBKR`). The twin sends
   a book's set only while that book's own send unit is armed (`DRY_RUN=0` with
   `AUTO_ARMED`) and no halt names it, so arming, disarming and halting a book work
@@ -1318,6 +1319,15 @@ E-2026-12-23-08).
 | Whether to build, check and install a fix on the VM before the 15:30 send, letting the armed twin send the day's orders as scheduled | **"Yes"**, to holding back only TY so the other names can trade: the extra 1.3443 is recorded in `ops/twin/residues.json` and taken off IBKR's figure, no order goes in TY while it is recorded, and the events book is not held (`quantt/twin/residues.py`) |
 | What to do with the 1.3443 shares, and when TY may trade again | Not ruled yet |
 
+### Team lead, 2026-12-24 — four event sleeves back to simulation
+
+Asked on a decision card, after the desk audit of 2026-12-24 (one run, not independently reviewed)
+found small orders costly against what these sleeves are expected to earn (`EVIDENCE_LOG` E-2026-12-24-70).
+
+| question | ruling |
+|---|---|
+| Whether large special dividends (`specdiv_wait`), earnings drift (`pead_small_long`) and the two unit ex-date sleeves (`units_exdate_after`, `units_exdate_before_after`) go back to simulation; the other choices were to keep earnings drift, or to keep all eight | **"Move all four."** `enabled` is false in `ops/sleeves/events_sleeves.json`, which closes their positions on the first session after the install; their shadow books keep running. It goes through a normal release, with the closing orders shown to the team lead before anything is sent. The book's stated capital stays at $170,500 |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |
@@ -1388,3 +1398,4 @@ E-2026-12-23-08).
 | 2026-12-21 | §5 records the team lead's ruling of 2026-12-21: a watchdog restarts the IB Gateway when its API port stays closed, installed the same night; the three send slots stay out. | team lead, in the session |
 | 2026-12-23 | §5 records the team lead's rulings of 2026-12-23: a session with no ledger value gives the next row a change across it (two-day change, logged), shipped tonight if the release check passes, with every book kept armed through the installs. | team lead, in the session |
 | 2026-12-23 | §5 records the team lead's go to hold TY's distribution paid in shares apart and install it before the 15:30 send, with TY held and every other name trading. | team lead, in the session |
+| 2026-12-24 | §5 records the team lead's ruling of 2026-12-24: four event sleeves go back to simulation ("Move all four"); §4 follows. | team lead, on a decision card |

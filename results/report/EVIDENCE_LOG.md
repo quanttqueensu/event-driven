@@ -7269,3 +7269,17 @@ that adds it does not exist when it is written.
 - source: `quantt/deploy/ibc_config.py` @ `c7f25023`; `quantt/deploy/vm/ibgw_watchdog.sh` @ `c7f25023`; `quantt/broker/ibkr.py` @ `c7f25023` (each before the change)
 - supports: §5
 - status: current (in the release for 2026-12-28; the second review said GO on the fixes, and the full suite passed; the commits named here other than `c7f25023` were local drafts)
+
+### E-2026-12-24-70 · Ruling: four event sleeves go back to simulation ("Move all four"): specdiv_wait, pead_small_long, units_exdate_after and units_exdate_before_after; not installed
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - `enabled` false for the four; their capital is 26,250 + 24,000 + 13,000 + 9,000 = 72,250 USD, and the four sleeves left on have 81,750 USD [V]
+  - the reason put to the team lead: the desk audit of 2026-12-24 puts these sleeves' expected profit below their commission; its confidence is medium and it is not independently reviewed; the live record is 16 sessions [S]
+  - `broker.capital_usd` stays at 170,500 USD, because the collector builds every row of the record on it [V]
+  - the closing orders are not known here: they come from the twin's preview on the VM and are shown to the team lead before a send [U]
+  - known gap: the public site counts strategies from the ledger's slugs, so it would go on saying eight (`dashboard/site.py` `event_strategies`) [V]
+- source: the team lead's answer on a decision card, 2026-12-24 14:31 ET; `ops/sleeves/events_sleeves.json` @ `28c49b3b` (before the change)
+- supports: §5
+- status: current; not installed at the time of writing
