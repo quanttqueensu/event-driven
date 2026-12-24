@@ -689,7 +689,7 @@ def portfolio_section(snap: dict, pf: dict) -> str:
     # Return and P&L are shown apart and the return is named time-weighted: on 2026-11-24 the portfolio
     # read +0.06% beside -$472, both right, because its losses fell when three books were trading and
     # its gains when one was. A reader shown "+0.06% (-$472)" would read an error.
-    kpis = [fig(usd(pf["aum"][1]), "AUM"),
+    kpis = [fig(usd(pf["aum"][1]), "Paper capital"),
             fig(pct(p["cum_return"], True), "Return, time-weighted"),
             fig(usd(p["pnl"], True), "Total P&amp;L"),
             fig(_ratio_s(p["sharpe"]) if p["sharpe"] is not None else "n/a", f"Sharpe ratio ({p['n']} {'session' if p['n'] == 1 else 'sessions'})"),

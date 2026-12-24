@@ -61,7 +61,7 @@ event-driven.quantt.ca  =  Cloudflare Worker `quantt-event-driven`, deployed fro
   Book's strategies from the twin's records too (`export.sleeves`).
 - **Every P&L and capital figure is the book's record**, the Positioning section's latest
   session included: the newest row of `eod_equity.csv` (or of the evening's reading joined to
-  it), the series the headline uses, so the capital column sums to the AUM (team lead,
+  it), the series the headline uses, so the capital column sums to "Paper capital" (team lead,
   2026-11-29, "Record's newest row"). The newest `reconcile.json` or `verify.json` gives only
   positions and exposure, marked "as of <date>" when it is older than the record, as on a day
   a book did not trade. A book with no record row shows as not measured, never as a snapshot.

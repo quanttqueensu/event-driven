@@ -115,7 +115,7 @@ def test_the_portfolio_shows_the_regular_figures_and_needs_twenty_sessions_for_r
     assert re.findall(r'<tr class="grp"><td>([^<]+)</td>', table) == ["Return", "Risk"]
     assert "needs 20 sessions, has 4" in h                       # the fixture's portfolio has 4 sessions
     kpis = h.split('class="figures kpis"', 1)[1].split("</div></div></div>", 1)[0]
-    assert kpis.count('class="fig"') == 5                         # AUM first (team lead, 2026-11-24)
+    assert kpis.count('class="fig"') == 5                         # paper capital first
     for gone in ("Drawdown from the peak", "Correlation of daily returns", "Contribution to",
                  "Value at risk", "Skewness", "Profit factor", "Calmar"):
         assert gone not in h, gone
@@ -327,14 +327,15 @@ def _kpis(h):
 
 
 def test_aum_is_the_first_headline_figure_and_sums_the_books_at_the_newest_session(snap):
-    """Team lead, 2026-11-24: "it should show our capital at the top (or AUM)", then "AUM". The fixture's
+    """Team lead, 2026-11-24: "it should show our capital at the top (or AUM)", then "AUM"; the
+    label is "Paper capital" since 2026-12-24 (team lead: "Yes, change it"). The fixture's
     newest portfolio session is 20 Nov (23 Nov is left out: the core books have no row for it), when the
     Fixed Income Book held $100,050 and the Equity Cross-Asset Book $100,300; the Event Book starts later."""
     pf = B.portfolio(snap)
     assert pf["aum"] == ("2026-11-20", 100050.0 + 100300.0)
     k = _kpis(page(snap))
-    assert k.index('<div class="l">AUM</div>') < k.index("Return, time-weighted")
-    assert '<div class="n ">$200,350</div><div class="l">AUM</div>' in k
+    assert k.index('<div class="l">Paper capital</div>') < k.index("Return, time-weighted")
+    assert '<div class="n ">$200,350</div><div class="l">Paper capital</div>' in k
 
 
 def _evening_of_the_23rd(snap):
@@ -433,7 +434,7 @@ def _figures(h):
     """(headline AUM, headline total P&L, key-figures P&L row, positioning portfolio capital or None,
     latest-session bars {label: text}) as printed."""
     k = _kpis(h)
-    aum = re.search(r'<div class="n [^"]*">([^<]+)</div><div class="l">AUM</div>', k).group(1)
+    aum = re.search(r'<div class="n [^"]*">([^<]+)</div><div class="l">Paper capital</div>', k).group(1)
     tot = re.search(r'<div class="n [^"]*">([^<]+)</div><div class="l">Total P&amp;L</div>', k).group(1)
     kf = h.split("Key figures", 1)[1].split("</table>", 1)[0]
     row = re.findall(r'<td class="r"><span class="[^"]*">([^<]+)</span></td>',
