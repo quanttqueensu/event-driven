@@ -43,6 +43,7 @@ SETTINGS = ("ops/specs/cef_discount.frozen.json", "ops/specs/c4_families.frozen.
             "ops/sleeves/events_sleeves.json", "ops/twin/ibkr_twin.json")
 MODULES = ("shadow/signals/specdiv.py", "shadow/signals/uit_termination.py", "shadow/signals/cef_exdate.py",
            "shadow/signals/pead.py", "quantt/twin/config.py", "quantt/twin/quarantine.py",
+           "quantt/twin/hold_one.py", "quantt/twin/announced.py",
            "quantt/session/gate.py", "quantt/sleeves/promote.py", "quantt/sleeves/run.py",
            "quantt/broker/ibkr.py")
 TEXT = "text:"
@@ -69,6 +70,11 @@ def settings_keys(node, prefix: str = "") -> set[str]:
     return {prefix} if _is_number(node) else set()
 
 
+def _is_decimal(n) -> bool:
+    """`Decimal("0.35")`: the number is inside a string, so the constants alone miss it."""
+    return isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "Decimal"
+
+
 def module_names(source: str) -> set[str]:
     """Top-level CAPITALS assigned from an expression with a number written in it. A subscript is
     skipped (`parents[1]` is a path, not a setting)."""
@@ -82,7 +88,7 @@ def module_names(source: str) -> set[str]:
             continue
         inner = list(ast.walk(value))
         if any(isinstance(x, ast.Subscript) for x in inner) or \
-                not any(isinstance(x, ast.Constant) and _is_number(x.value) for x in inner):
+                not any(_is_decimal(x) or (isinstance(x, ast.Constant) and _is_number(x.value)) for x in inner):
             continue
         for t in targets:
             for x in ast.walk(t):

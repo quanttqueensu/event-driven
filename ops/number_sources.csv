@@ -114,6 +114,12 @@ quantt/twin/config.py,PROBE_ET,plumbing,,quantt/twin/config.py,
 quantt/twin/config.py,EARLY_CLOSES_1300,fact,,quantt/twin/config.py,exchange calendar
 quantt/twin/config.py,EARLY_CLOSE_YEARS,fact,,quantt/twin/config.py,exchange calendar
 quantt/twin/quarantine.py,UNEXPLAINED_MAX,ruling,,docs/SYSTEM.md,one name (2026-12-03)
+quantt/twin/hold_one.py,GAP_MAX,evidence,,quantt/twin/hold_one.py,set above the two known distributions and below the smallest split; reasoning beside the constant
+quantt/twin/hold_one.py,PAST_SESSIONS,unsupported,,,how far back a payment may be explained; no derivation found
+quantt/twin/hold_one.py,EQUITY_ERROR_MAX,fact,,quantt/twin/hold_one.py,moves a target of under 400 shares by less than one share (arithmetic in the docstring)
+quantt/twin/announced.py,MARGIN_MAX,evidence,,quantt/twin/hold_one.py,equal to GAP_MAX by construction
+quantt/twin/announced.py,MAX_AGE_DAYS,unsupported,,,age at which an announced payment stops counting; no derivation found
+quantt/twin/announced.py,NUMBER_MAX,plumbing,,quantt/twin/announced.py,refuses a typing error
 quantt/session/gate.py,CLS_CUTOFF_ET,fact,,results/ops/ALPACA_API_FACTS_2026-09-28.md,five minutes before the broker rejects
 quantt/session/gate.py,EARLY_CLOSE_MARGIN,unsupported,,,no broker page documents the early-close cut-off
 quantt/session/gate.py,EVENING_WINDOW_END,fact,,quantt/session/gate.py,only the documented stretches are open

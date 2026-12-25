@@ -44,5 +44,5 @@ def test_settings_keys_skip_notes_flags_and_the_old_evidence_block():
 
 
 def test_module_names_reads_tuples_and_arithmetic_and_skips_paths():
-    src = "A, B = 1, 2\nC: float = -0.5\nD = 2 + 1\nE = 'x'\nF = P.parents[1]\nlow = 3\ndef f():\n    G = 1\n"
-    assert number_sources.module_names(src) == {"A", "B", "C", "D"}
+    src = "A, B = 1, 2\nC: float = -0.5\nD = 2 + 1\nE = 'x'\nF = P.parents[1]\nlow = 3\ndef f():\n    G = 1\nH = Decimal('0.35')\n"
+    assert number_sources.module_names(src) == {"A", "B", "C", "D", "H"}
