@@ -1,0 +1,56 @@
+"""scripts/ops/discount_jump_check.py: made-up panels; what it must catch, name and never pass over."""
+import subprocess
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from scripts.ops import discount_jump_check as dj
+
+DAYS = pd.bdate_range("2026-12-15", periods=8)
+
+
+def panels(root, book, close=None, nav=None, drop_nav=()):
+    d = root / book
+    d.mkdir()
+    rows = [(t, tk) for t in DAYS for tk in ("AAA", "BBB")]
+    px = pd.DataFrame(rows, columns=["date", "ticker"]).assign(close=9.5)
+    nv = pd.DataFrame(rows, columns=["date", "ticker"]).assign(nav=10.0)
+    for (i, tk), v in (close or {}).items():
+        px.loc[(px["date"] == DAYS[i]) & (px["ticker"] == tk), "close"] = v
+    for (i, tk), v in (nav or {}).items():
+        nv.loc[(nv["date"] == DAYS[i]) & (nv["ticker"] == tk), "nav"] = v
+    for i, tk in drop_nav:
+        nv = nv[~((nv["date"] == DAYS[i]) & (nv["ticker"] == tk))]
+    px.to_parquet(d / "cef_prices.parquet")
+    nv.to_parquet(d / "cef_nav.parquet")
+
+
+@pytest.mark.parametrize("c4, code, words", [
+    ({}, 0, "no jump"),
+    ({"close": {(7, "AAA"): 28.5}}, 1, "JUMP AAA 2026-12-24: discount moved +190.0"),      # a tripled close on the newest day
+    ({"nav": {(7, "BBB"): 5.0}}, 1, "JUMP BBB 2026-12-24"),                                # a one-day NAV error
+    ({"close": {(4, "AAA"): 28.5}}, 1, "JUMP AAA 2026-12-21"),                             # earlier in the window
+    ({"close": {(7, "AAA"): 12.0}}, 0, "largest move 25.0"),                               # the largest genuine move
+    ({"drop_nav": [(7, "AAA")]}, 2, "NOT CHECKED on 2026-12-24 (no close or no NAV): AAA"),
+    ({"close": {(7, "AAA"): float("nan")}}, 2, "NOT CHECKED"),
+])
+def test_what_it_says(tmp_path, capsys, c4, code, words):
+    panels(tmp_path, "cef_c4", **c4)
+    panels(tmp_path, "cef")
+    assert dj.main(tmp_path) == code
+    assert words in capsys.readouterr().out
+
+
+def test_a_missing_panel_is_not_measured_and_never_hides_a_jump(tmp_path, capsys):
+    panels(tmp_path, "cef", close={(7, "AAA"): 28.5})
+    assert dj.main(tmp_path) == 1 and "NOT MEASURED: cef_c4" in capsys.readouterr().out
+    assert dj.main(tmp_path / "none") == 2
+
+
+def test_it_runs_from_standard_input_without_the_repository(tmp_path):
+    src = Path(dj.__file__).read_text()
+    r = subprocess.run([sys.executable, "-B", "-I", "-"], input=src, capture_output=True, text=True, cwd=tmp_path)
+    assert r.returncode == 2 and "NOT MEASURED" in r.stdout and not r.stderr
+    assert "to_parquet" not in src and "open(" not in src
