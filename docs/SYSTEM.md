@@ -1362,6 +1362,15 @@ unit-trust sleeve leaves the quarter size of 2026-11-19.
 |---|---|
 | Which portfolio to prepare for the next paper release; the other choices were to raise unit trusts and keep the ex-date pair, or to keep the sizes of the release for 2026-12-28 | **"Raise unit trusts, simulate ex-dates."** `uit_termination` goes to $59,500, half of a full size of $119,000 that assumes it never holds a listed lender (business development company); `shadow/signals/uit_termination.py` bars them by name. `cef_exdate_after_cap` and `cef_exdate_before_after_cap` are `enabled` false and their shadow books keep running. Core and C4 stay at $100,000 each. Half is ahead of the ladder of 2026-11-18, by this ruling. It installs only after the team lead has seen the final release and its orders |
 
+### Team lead, 2026-12-24 — unit trusts buy only the big trust sales
+
+Asked on a decision card that evening (`EVIDENCE_LOG` E-2026-12-24-90), after a study of crash
+protection for the unit-trust sleeve. The study is private.
+
+| question | ruling |
+|---|---|
+| Whether to change the unit trusts before their larger size trades; the other choices were a volatility brake with the big-sales rule, the brake alone, and no change | **"Big sales only."** `uit_termination_big_sale` takes the place of `uit_termination` at the same $59,500: a fund is bought only when the trusts' estimated sale is 5% or more of its volume over nine sessions. No brake is built. The card said what is kept: a typical repeat of 12 to 18 March 2020 loses this sleeve about $8,400, and an unlucky one about $22,000 (modelled). `uit_termination` keeps running in simulation. The order list is shown before anything trades |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |
@@ -1436,3 +1445,4 @@ unit-trust sleeve leaves the quarter size of 2026-11-19.
 | 2026-12-24 | §5 records the team lead's ruling of 2026-12-24 to turn the hold rule (`hold_one_name`) on for the paper account once its order-safety review passes. | team lead, in the session |
 | 2026-12-24 | §5 records the team lead's ruling of 2026-12-24: four event sleeves go back to simulation ("Move all four"); §4 follows. | team lead, on a decision card |
 | 2026-12-24 | §5 records the team lead's second ruling of 2026-12-24 on the event sleeves: unit trusts to $59,500 without listed lenders, the ex-date pair back to simulation; §4 follows. | team lead, on a decision card |
+| 2026-12-24 | §5 records the ruling that unit trusts buy only the big trust sales, at the same $59,500. | team lead, on a decision card |

@@ -121,6 +121,7 @@ from pathlib import Path
 import pandas as pd
 
 from ops.schedule.nyse_calendar import is_trading_day, next_trading_day, previous_trading_day
+from shadow.engine import Unmeasured
 
 UNIVERSES = Path(__file__).resolve().parents[1] / "universes"
 CALENDAR = UNIVERSES / "uit_terminations_v1.csv"
@@ -135,6 +136,7 @@ CAP = 0.10                # per fund; the remainder is cash (docstring: WHY 10%)
 MIN_NOTICE_DAYS = 30      # a prospectus, and a notice used for size, must be older than this at T
 SALE_FROM, SALE_TO = 18, 10                                                # dollar volume over T-18..T-10
 MIN_SALE_SHARE = 0.05
+MAX_NOTICES_AGE_DAYS = 75  # uit_notices_v1.csv is rebuilt monthly; older than this, `big_sale` refuses
 _SYMBOL = re.compile(r"[A-Z]{1,5}(?:[./][A-Z])?")
 
 
@@ -258,7 +260,9 @@ def trust_size(cik: str, k: int, t: dt.date, notices: list[dict]) -> float | Non
 
 
 def _targets(asof: dt.date, px: pd.DataFrame, calendar: list[dict], notices: list[dict] | None,
-             kinds: dict) -> pd.Series:
+             kinds: dict | None) -> pd.Series:
+    # `kinds` None: a caller whose funds nobody has classified yet says so by name; it bars no lender.
+    # Never a default, so the two books of this file cannot lose the bar by leaving it out.
     if not is_trading_day(asof):
         raise ValueError(f"{asof} is not a trading day; the engine decides on sessions only")
     px = px.copy()
@@ -267,7 +271,7 @@ def _targets(asof: dt.date, px: pd.DataFrame, calendar: list[dict], notices: lis
     by_sym = {s: g for s, g in px.groupby("symbol")}
     raw: dict = {}
     for (sym, t), rows in sorted(events(calendar, window(asof)).items()):
-        if is_lender(sym, kinds, rows[0]["who"]):
+        if kinds is not None and is_lender(sym, kinds, rows[0]["who"]):
             continue                                        # never held: NO LISTED LENDERS above
         g = by_sym.get(sym)
         if g is None or g["date"].iloc[-1] != asof:
@@ -301,7 +305,25 @@ def all_events(asof: dt.date, panels: dict) -> pd.Series:
     return _targets(asof, panels[PX], read_calendar(_csv(CALENDAR)), None, read_kinds(_csv(FUNDS)))
 
 
+def check_notices_age(asof: dt.date, rows: list[dict]) -> None:
+    """Refuse when the notices file was built more than MAX_NOTICES_AGE_DAYS before `asof`.
+
+    WHY. A trust with no notice has no size and its funds are left out, so a file nobody rebuilds
+    empties this book quietly: on the build of 2026-11-18 every trust ending in January 2027 has a
+    size, 80% of the rows of February and none from September 2028. Quiet is the fault: this book
+    trades on paper since the ruling of 2026-12-24. A refusal is a missing decision, which
+    buys nothing new; the paper sleeve holds two sessions and is then flat, about its planned exit.
+    `Unmeasured`, so the engine records the evening in unmeasured.csv instead of an error line only."""
+    built = max((_date(r, "built", f"notice {r.get('accession', '?')}") for r in rows), default=None)
+    if built is None:
+        raise CalendarError(f"{NOTICES.name} holds no notice")
+    if (asof - built).days > MAX_NOTICES_AGE_DAYS:
+        raise Unmeasured(f"{NOTICES.name} was built {built}, over {MAX_NOTICES_AGE_DAYS} days before {asof}: "
+                         "trusts without a newer notice have no size; rebuild it (shadow/universes/README.md)")
+
+
 def big_sale(asof: dt.date, panels: dict) -> pd.Series:
     """The second line: events whose estimated sale is 5% or more of nine sessions' volume."""
+    check_notices_age(asof, _csv(NOTICES))
     return _targets(asof, panels[PX], read_calendar(_csv(CALENDAR)), read_notices(_csv(NOTICES)),
                     read_kinds(_csv(FUNDS)))

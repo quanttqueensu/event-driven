@@ -319,6 +319,8 @@ def test_a_capped_strategy_and_the_one_it_replaces_count_once(snap):
     slug = next(r["slug"] for r in rows if r["slug"] != "_book")
     rows.append({**next(r for r in rows if r["slug"] == slug), "slug": f"{slug}_cap"})
     assert SITE.event_strategies(snap) == before
+    rows.append({**rows[-1], "slug": f"{slug}_big_sale"})             # the unit trusts' switch, 2026-12-24
+    assert SITE.event_strategies(snap) == before
     rows.append({**rows[-1], "slug": "a_new_strategy"})
     assert SITE.event_strategies(snap) == before + 1
 

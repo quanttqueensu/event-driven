@@ -203,6 +203,24 @@ def test_big_sale_needs_five_per_cent_of_nine_sessions_volume_from_notices_filed
     assert _w(d, notices=[_notice(early, 9_000_000, cik="222")]).empty            # another registrant's notice
 
 
+def test_big_sale_refuses_a_notices_file_nobody_has_rebuilt_and_the_primary_line_does_not_ask():
+    # a stale file gives newer trusts no size, so the book would empty quietly instead of saying why
+    built = max(dt.date.fromisoformat(r["built"]) for r in _stored("uit_notices_v1.csv"))
+    rows = [{"built": "2026-01-01", "accession": "old"}, {"built": built.isoformat(), "accession": "new"}]
+    sig.check_notices_age(built + dt.timedelta(days=75), rows)                    # the newest row counts
+    for bad, match, kind in ((rows, "rebuild", sig.Unmeasured), ([], "no notice", sig.CalendarError),
+                             ([{"built": "", "accession": "x"}], "not a date", sig.CalendarError)):
+        with pytest.raises(kind, match=match):
+            sig.check_notices_age(built + dt.timedelta(days=76), bad)
+    late = built + dt.timedelta(days=76)
+    while not sig.is_trading_day(late):
+        late += dt.timedelta(days=1)
+    px = {"px": pd.DataFrame({"date": [late], "symbol": ["AAA"], "close": [10.0], "volume": [1.0]})}
+    with pytest.raises(sig.Unmeasured, match="rebuild"):
+        sig.big_sale(late, px)                                                    # wired, not only the helper
+    sig.all_events(late, px)
+
+
 def test_a_notice_filed_within_30_days_of_T_is_not_used():
     d = DAYS[I - 1]
     assert _w(d, notices=[_notice(T - dt.timedelta(days=30), 9_000_000)]).empty

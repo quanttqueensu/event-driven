@@ -7355,3 +7355,18 @@ that adds it does not exist when it is written.
 - source: the team lead's answer on a decision card, 2026-12-24 15:07 ET; the study is private; `ops/sleeves/events_sleeves.json` @ `e13fb301` (before the change)
 - supports: §5
 - status: current; not installed at the time of writing
+
+### E-2026-12-24-90 · Ruling: the unit-trust sleeve buys only the big trust sales, at the same $59,500; not installed
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - `uit_termination` `enabled` false and `uit_termination_big_sale` added `enabled` true, both at full size 119,000 and capital 59,500 USD; two event sleeves stay on with 65,750 USD [V]
+  - `backtest_vol_annual` 0.0872, this rule's gross daily volatility annualised, 2013-06-25 to 2025-12-23, without listed lenders (private research) [S]
+  - the shadow book `uit_termination_big_sale` had 24 clean on-time sessions in a row to 2026-12-23, 12 of them with a position (another session's replay of its state; not re-read here) [S]
+  - the notices file was built 2026-11-18; the signal refuses it from 2027-02-02, over 75 days old, and it is due a monthly rebuild now [V]
+  - independent order-safety review on 2026-12-24: GO WITH FIXES, on invented prices; only the difference trades when both slugs are decided, and the two evenings when that fails are now a condition of the go in the file's note [V]
+  - on that build every calendar row ending in January 2027 has a trust size and 80% of February's do [V]
+- source: the team lead's answer on a decision card, 2026-12-24 20:30 ET; the study is private; `ops/sleeves/events_sleeves.json` @ `34ce11d3` (before the change)
+- supports: §5
+- status: current; not installed at the time of writing

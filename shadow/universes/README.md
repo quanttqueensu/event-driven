@@ -34,7 +34,8 @@ it, and a trust with a term over 30 months filed before 2023-07-01 would be miss
 **When it must be rebuilt.** The shadow runner cannot rebuild it: the VM has no EDGAR contact
 header, by design. Re-run both commands on the laptop and commit the three files (a) every
 month, because the big-sale book needs each new 24F-2NT notice, which a registrant files after
-its fiscal year ends, and a notice counts only once it is 30 days old; (b) by 2027-10 at the
+its fiscal year ends, and a notice counts only once it is 30 days old: once the
+notices file is over 75 days old that book refuses to decide, and it is the paper sleeve since 2026-12-24; (b) by 2027-10 at the
 latest for the dates themselves: the shortest term in this build is 15 months and its newest
 prospectus was filed on 2026-11-13, so the first termination a later filing could add is in early
 2028; and (c) at once if `python3 -m shadow.fetch.uit_px` raises "rebuild it".
