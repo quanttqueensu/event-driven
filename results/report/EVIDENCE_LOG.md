@@ -7343,3 +7343,24 @@ that adds it does not exist when it is written.
 - source: `docs/RUNBOOK.md` @ `7b599de2`; `ops/record_stock_distribution.py` @ `7b599de2` (both before the change); the reviewer's and the release session's reports, 2026-12-24
 - supports: §5
 - status: current; not installed, and used only on a day on which such a payment stops a book
+
+### E-2026-12-25-20 · Release: the hold rule is on for the paper account (release-20261228-2, PR 164): both reviews GO, on the twin's clone since the morning of 2026-12-25, the send left off
+- kind: release
+- era: ALPACA
+- date: 2026-12-25
+- figures:
+  - the team lead's condition (E-2026-12-24-20) was met before the merge: the order-safety review said GO on 7b599de2 with `hold_one_name` on, about 18:50 ET on 2026-12-24, and the operations review said GO on the same commit, with six text points and none that blocks [S]
+  - what the order-safety review ran: its named cases and 500 simulated runs gave the results of the version it had passed before (37c159cd), except that a lost `STARTED` file now holds the book instead of reading as no order; in 600 other runs one kind of error passed, the known one in the next line [S]
+  - what the rule can still miss: a second fill of a name's last order that IBKR shows only days later, on the same day as a payment in shares, up to the full size of that order; and if both `STARTED` and `verify.json` of a day are lost, that day's order reads as zero [S]
+  - the complete test suite passed on 7b599de2 in two parts, and so did GitHub's `checks`; the separate Cloudflare build check failed, as on the earlier pull requests 153, 154, 155, 160 and 163 [V]
+  - merged at 18:57 ET on 2026-12-24 as 2bd69eeb, whose tree is 7b599de2's; the tag is on 2bd69eeb [V]
+  - only the twin's clone moved, from release-20261228-1, and it is clean; the books' and the site's clones stay on release-20261228-1; no unit changed and the installer was not run [S]
+  - the twin's send unit reads `DRY_RUN=1` before and after the move; nothing is armed by this release [S]
+  - read back on the machine: the books' clone check passes with the switch on and six announced distributions; the last order of the two names asked for is read from the session of 2026-12-24, with no unreadable day; the probe ended with exit 0, every position it compares was at the ledger's count at 09:10 ET, and the health board says that nothing is held back and the switch is on [S]
+  - the dry send for the session of 2026-12-28 listed no order, because the core and C4 books still waited for late fund values and the events book decides that morning: it says nothing yet about that day's list [S]
+  - the first night of the new Gateway login, open in E-2026-12-24-52: closed 03:03:00, started 03:08:12, logged in 03:08:24 ET; the login check said OK at 03:23, 04:23 and 08:43 [S]
+  - in this commit, text only, the operations review's points: `docs/RUNBOOK.md` 9 (who runs the steps and who gives the go), 9.3 (a dry send on a day with no trading, Sunday 18:00 to 18:30, the installer in the list of changes, `DRY_RUN=1`) and 9.7 (what to do when a past day cannot be read); `docs/SYSTEM.md` §5 and RUNBOOK 9.7 now name four cases that still stop every book, where they and E-2026-12-24-20 named three: the fourth is a second name that nothing explains. The code already did this [V]
+  - not shown yet: the rule on a real difference at IBKR, and a session sent with it on [U]
+- source: `ops/twin/ibkr_twin.json` @ `7b599de2`; `quantt/twin/hold_one.py` @ `7b599de2`; the reviewers' verdicts of 2026-12-24 (a private file) and the release session's read-backs of 2026-12-25
+- supports: §5
+- status: current; it is the entry on the review and the install that E-2026-12-24-20 announced
