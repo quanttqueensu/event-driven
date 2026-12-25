@@ -7245,7 +7245,7 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current
 
-### E-2026-12-24-20 · Build: the twin's send asks an unanswered read again, one bad book no longer refuses the others, and PR #151's three slots are brought onto main; the health board reports MISSED jobs; a private operator page; the public site states its P&L basis
+### E-2026-12-24-22 · Build: the twin's send asks an unanswered read again, one bad book no longer refuses the others, and PR #151's three slots are brought onto main; the health board reports MISSED jobs; a private operator page; the public site states its P&L basis
 - kind: release
 - era: ALPACA
 - date: 2026-12-24
@@ -7259,6 +7259,7 @@ that adds it does not exist when it is written.
   - two more independent reviews, of cc3d85d9: GO for both the order path and the install. One ran 2,996 randomised days on the test fakes, 697 of which sent: no order placed twice, none after STARTED. They found that a waiting send did not see DRY_RUN=1 set in its unit, that a held book on a quiet day read PASS "nothing to send", and that the board and the operator page could read a held order as sent; each fixed with a test, and not reviewed again yet [V]
   - ruling (team lead, 2026-12-24 14:37 ET, decision card): "VS Code's release only" for Monday 2026-12-28. PR #160 is that release; this branch waits for the next one and is to be rebuilt on it [V]
   - rebuilt on main after PR #160 (release-20261228-1): the largest-first order, the nightly login and this branch's retry pass the twin's tests together; the public site counts the event strategies that are switched on in the settings, not the slugs in the ledger [V]
+  - rebuilt again on main after PR #164 (`hold_one_name` on): with that switch off, the send's and the verify's records differ from commit 9c2f176d's only by the verify's new empty `held_books`; the twin's tests pass on the merged code [V]
   - nothing is installed: the VM's code, units and arming are unchanged [V]
 - source: `quantt/twin/run.py` @ `9c2f176` (the base); the change on branch `claude/project-thread-aabniq`
 - supports: §5
@@ -7315,3 +7316,17 @@ that adds it does not exist when it is written.
 - source: `quantt/deploy/ibc_config.py` @ `c7f25023`; `quantt/deploy/vm/ibgw_watchdog.sh` @ `c7f25023`; `quantt/broker/ibkr.py` @ `c7f25023` (each before the change)
 - supports: §5
 - status: current (in the release for 2026-12-28; the second review said GO on the fixes, and the full suite passed; the commits named here other than `c7f25023` were local drafts)
+
+### E-2026-12-24-20 · Ruling: the hold rule goes on for the paper account once its order-safety review passes
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - the team lead's words: "set hold_one_name to true on the paper account once its order-safety review passes. Record it in docs/SYSTEM.md §5 and aim to have it installed before the 29 December session." [V]
+  - the condition was open when the ruling was made: the rule had passed an order-safety review with the switch off only, and one test set for turning it on had failed (an order filled twice and a payment in shares that nearly cancel would have let a book trade); a stricter measure built to answer it is in the commit under this one, and was not yet reviewed when this was written [S]
+  - the change: `hold_one_name` from false to true in `ops/twin/ibkr_twin.json`, and the texts and tests that stated its value; no limit of the rule is changed [V]
+  - what stays as it was with the switch on: whole shares that no announced payment explains, a difference of 35% or more of the holding, or a second difference in a name already recorded in `ops/twin/residues.json`, still stops every book [V]
+  - it is not installed by this entry, and it arms nothing [V]
+- source: the team lead, in the session, 2026-12-24; `ops/twin/ibkr_twin.json` @ `57471f53` and `quantt/twin/hold_one.py` @ `57471f53` (each before the change)
+- supports: §5
+- status: current; the review's verdict and the install get their own entry

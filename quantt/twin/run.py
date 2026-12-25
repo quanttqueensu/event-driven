@@ -58,7 +58,7 @@ from quantt.session import records as rec
 from quantt.session.run import (EXIT_DRY, EXIT_FAIL, EXIT_IDLE, EXIT_NAMES, EXIT_NOTHING, EXIT_REFUSED,
                                 EXIT_SENT, asof_for)
 from quantt.sleeves import ledger
-from quantt.twin import books, combine, config, guard, quarantine, residues, status
+from quantt.twin import announced, books, combine, config, guard, hold_one, quarantine, residues, status
 from quantt.twin.books import LEGACY, TwinRefused
 
 # The send's exit: a run refused only by these is DRY (10), any other refusal REFUSED (11). Unchanged.
@@ -201,9 +201,15 @@ def check_books_clone(clone: Path) -> dict:
     refuse, so no book trades at all. Both installers run this before they switch a clone
     (quantt/deploy/install_twin_vm.sh check_layout; quantt/deploy/install_vm.py
     `_refuse_if_twin_refuses_book_files`, which runs the same two readers from the installed twin's
-    tree, so it works with twin releases older than this function)."""
+    tree, so it works with twin releases older than this function).
+
+    The twin's OWN settings (ops/twin/ibkr_twin.json, this tree's) are read with them (review of
+    2026-12-24): a file its loader refuses fails every phase at its start, so the installer refuses it
+    here, and the health board shows it as a line of its own. So is its file of announced distributions
+    (quantt/twin/announced.py): one bad entry refuses every read once the switch is on."""
     clone = Path(clone)
-    return {"events_min_order_usd": events_min_usd(clone),
+    return {"twin_settings": dataclasses.asdict(config.load()), "announced_distributions": len(announced.load()),
+            "events_min_order_usd": events_min_usd(clone),
             "ca_mode": {n: books.ca_mode(n, clone) for n in ("cef", "c4")}}
 
 
@@ -220,6 +226,113 @@ def read_ledger(state: Path) -> tuple:
     if not p.exists():
         raise TwinRefused(f"{ep} exists and {p} does not: the ledger was removed after the epoch")
     return check_ledger(json.loads(p.read_text()), str(p)), json.loads(ep.read_text())
+
+
+def held_unaccounted(state: Path, F: dt.date, held_one: dict) -> list:
+    """Why a name held apart refuses every book, one sentence each: the last session's orders in it could
+    stand under its figure (`guard.unaccounted`). The send and the probe ask the same thing, so a probe
+    cannot pass hours before a send that refuses."""
+    if not held_one:
+        return []
+    return [f"{s} is held back at {held_one[s]['ibkr']} and {why}: a second or late fill cannot be told from a distribution"
+            for s, why in guard.unaccounted(
+                state, F, {s: h["ledger"] for s, h in held_one.items() if not h["quarantined"]},
+                {s: h["announced_other"] for s, h in held_one.items() if "announced_other" in h},
+                hold_one.whole_payments(held_one)).items()]
+
+
+COMPARED = "probe_ledger"         # status.json: how the last probe's comparison ended, for the health board
+NAMES_MAX = 20                    # names written there; the probe's own output has every one, with its figures
+CANNOT_READ = (TwinRefused, ledger.LedgerError, quarantine.QuarantineError, residues.ResidueError, OSError, ValueError,
+               KeyError, TypeError, AttributeError)
+
+
+def not_current(state: Path, today: dt.date, led: dict, working: int, executions: int) -> tuple:
+    """(why the ledger is not meant to equal IBKR's positions now, whether tonight's verify ends that);
+    (None, False) when it is. The ledger is booked once a day, by the verify: from the moment a set goes until
+    then, IBKR has fills the ledger does not, and every name traded would read as a difference."""
+    left = unbooked(state, today + dt.timedelta(days=1))
+    earlier = [d for d in left if d < today.isoformat()]
+    if earlier:
+        return f"the session(s) of {', '.join(earlier)} sent orders and the verify has not booked them", False
+    if left:
+        return f"today's orders went, and the verify has not booked {today} yet", True
+    if working:
+        return f"{working} order(s) are working at IBKR", False
+    if executions and led["session"] != today.isoformat():
+        return f"IBKR has {executions} execution(s) today, and the ledger is booked to {led['session']}", False
+    return None, False
+
+
+def compare_with_ledger(state: Path, today: dt.date, rows: list, pos: dict | None, apart: dict, working: int = 0,
+                        executions: int = 0) -> dict:
+    """Every position against the ledger, as the next send will compare them: {"lines": {name: one line},
+    "recorded": those of them residues.json has an entry for, "why": why they could not be compared, or None,
+    "tonight": `not_current`'s second answer}.
+
+    WHY IN THE PROBE (2026-12-24). A name off by WHOLE shares passes the strict reader, so the 09:00 probe
+    passed and the send refused every book at 15:30, with no time left to record it. THE VERDICT IS THE
+    SEND'S OWN: the same residues, the same names left out (quarantined, or held apart in `apart`), the same
+    `ledger.check_against_broker`. The lines only say which names and by how much.
+
+    `pos` is None when the reader refused `rows`: then the lines are every name off the ledger, so a person
+    has them all at once. With no current ledger only the names at a fraction are listed, which need none.
+
+    IT READS AND REPORTS. The send does not read what it leaves behind, and keeps its own check."""
+    from quantt.broker.ibkr import IBKRError
+    out: dict = {"lines": {}, "recorded": [], "why": None, "tonight": False}
+    q_held, totals, refused = {}, None, None
+    try:
+        q_held, led = quarantine.load(state), read_ledger(state)[0]
+        out["why"], out["tonight"] = not_current(state, today, led, working, executions)
+        if out["why"] is None:
+            totals = ledger.totals(led)
+            if pos is not None:
+                Q = set(q_held) | set(apart)
+                try:
+                    rest, _ = residues.split(pos, residues.load())
+                    ledger.check_against_broker(quarantine.without(led, Q), {s: q for s, q in rest.items() if s not in Q})
+                    return out
+                except (residues.ResidueError, ledger.LedgerError) as e:
+                    refused = str(e)
+    except CANNOT_READ as e:
+        out["why"] = f"{type(e).__name__}: {e}"
+    if pos is not None and refused is None:
+        return out
+    try:
+        off = residues.off_the_ledger(rows, totals)
+        for s, (line, gap) in off.items():
+            # A quarantined name is off the send's comparison; at a fraction it still stops the strict reader.
+            if s in apart or (s in q_held and (pos is not None or (gap is not None and gap == gap.to_integral_value()))):
+                continue
+            out["lines"][s] = line + (f"; in quarantine since {q_held[s]['since']}" if s in q_held else "")
+        # A second entry is the mistake to prevent: the recorder refuses it, and typed by hand it hides the first.
+        out["recorded"] = sorted(set(out["lines"]) & (set(residues.load()) | set(residues.load_stock_distributions())))
+        for s in out["recorded"]:
+            out["lines"][s] += (f"; {s} ALREADY HAS A RECORD in {residues.RESIDUES_FILE.name}: once this is explained, "
+                                "correct that entry and add no new one")
+        due = announced.due(state, today)()
+        for s in out["lines"]:
+            for p in due.get(s, []):
+                other = off[s][1] is not None and not announced.matches(off[s][1], p)
+                out["lines"][s] += f"; announced{', but not of this size' if other else ''}: {announced.in_words(p)}"
+    except (*CANNOT_READ, IBKRError) as e:
+        out["why"] = (f"{out['why']}; " if out["why"] else "") + f"the names cannot be listed ({type(e).__name__}: {e})"
+    if refused and not out["lines"]:
+        out["lines"]["the account"] = refused
+    return out
+
+
+def say_compared(deps, state: Path, got: dict, at: str) -> None:
+    """The comparison in the probe's output, and its names for the morning health board (status.json: names and
+    a reason, no figure)."""
+    for line in got["lines"].values():
+        print(f"PROBE OFF THE LEDGER {line}", file=deps.out)
+    if got["why"]:
+        print(f"PROBE CANNOT COMPARE with the ledger: {got['why']}", file=deps.out)
+    names = sorted(got["lines"])
+    status.update(state, COMPARED, {"names": names[:NAMES_MAX], "names_n": len(names), "recorded": got["recorded"][:NAMES_MAX],
+                                    "why": got["why"] and got["why"][:300], "tonight": got["tonight"]}, at)
 
 
 def unbooked(state: Path, before: dt.date) -> list:
@@ -704,8 +817,11 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
             # Raw rows, so that two rows under a QUARANTINED name (quantt/twin/quarantine.py) can be
             # set aside by name; two rows under any other name still refuse, as positions() did.
             # A distribution IBKR paid in shares comes off its name's row first (residues.positions_apart).
+            # With `hold_one_name` on, one fraction nobody recorded is set aside too (hold_one.py).
             q_held = quarantine.load(state)
-            pos, conflicts, extra = residues.positions_apart(client.raw_positions())
+            pos, conflicts, extra, held_one = hold_one.read_rows(
+                client.raw_positions(), hold_one.Rule(deps.cfg.hold_one_name, lambda: led, lambda: q_held,
+                                                      hold_one.past_counts(state, F), announced.due(state, F)))
             bad = sorted(set(conflicts) - set(q_held))
             if bad:
                 raise UnexpectedReply(f"two position rows for {bad[0]}")
@@ -752,8 +868,9 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
         record["stock_distributions"] = extra
         # QUARANTINE (quantt/twin/quarantine.py; team lead 2026-12-03): a quarantined name is out of
         # IBKR's positions and the ledger's for the check below, and no order is sent in it. Every
-        # other name is compared as strictly as before.
-        Q = set(q_held)
+        # other name is compared as strictly as before. So is the one name held back at a fraction of
+        # a share (hold_one.py; `held_one` is empty while its switch is off).
+        Q = set(q_held) | set(held_one)
         pos = {s: q for s, q in pos.items() if s not in Q}
         record["quarantine"] = {s: {"since": e["since"], "why": e.get("why")} for s, e in sorted(q_held.items())}
         if epoch_simulated:
@@ -766,6 +883,9 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
             ledger.check_against_broker(quarantine.without(led, Q), pos)
         except ledger.LedgerError as e:
             record["refusals"].append({"gate": "ledger", "detail": str(e)})
+        # Rule 2's fifth source (quantt/twin/guard.py): the name held back is off the check above, so a
+        # late or second fill of the last set could stand under its fraction. {} while nothing is held.
+        record["refusals"] += [{"gate": "no_set_in_auction", "detail": x} for x in held_unaccounted(state, F, held_one)]
 
         # the corporate-action gate, each book in its own mode, on the twin's holdings
         shares = ledger.shares_of(led)
@@ -801,9 +921,43 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
                 reads[name] = books.hold(name, f"{why}; its equity is not measured while the name is held, "
                                          "so nothing it sized on that equity is sent (quantt/twin/quarantine.py)")
         record["quarantine_holds"] = q_books
+        # The names held apart (quantt/twin/hold_one.py): a book whose equity they could TOGETHER put out
+        # by more than the bound is held; any other book trades.
+        apart = {s: h for s, h in held_one.items() if not h["quarantined"]}
+        if apart:
+            odd = [s for s, h in apart.items() if "announced" not in h]
+            for sym, last in hold_one.last_orders(state, F, odd).items():
+                apart[sym]["last_order"] = last
+        planned = _prices(reads)[0] if apart else {}
+        for sym, h in apart.items():
+            h["close"] = planned.get(sym)
+            # A name no slug holds, and no book traded last, charges no book: nothing to price.
+            if h["close"] is None and (h["ledger"] or (h.get("last_order") or {}).get("books")):
+                # A request that fails is no close: the books with the name are held, by `book_errors`, and
+                # the send does not end for the others over a price only this judgement wanted.
+                from quantt.broker.alpaca import AlpacaError
+                from quantt.sleeves.prices import PriceError
+                try:
+                    h["close"] = deps.market.daily_closes([sym], asof, deps.utcnow()).get(sym)
+                except (PriceError, AlpacaError, OSError) as e:      # requests' own errors are OSErrors
+                    h["close_error"] = f"{type(e).__name__}: {e}"[:200]
+                    print(f"  the price request for {sym} failed: {h['close_error']}", file=out)
+        errors = hold_one.book_errors(apart, led["sleeves"], {s: h["close"] for s, h in apart.items()},
+                                      {n: r.equity for n, r in reads.items()}) if apart else {}
+        for sym, h in apart.items():
+            h["books"] = errors[sym]
+        for name, why in hold_one.books_out(apart).items():
+            if reads[name].status == "decided":
+                reads[name] = books.hold(name, f"it holds a name IBKR shows at a figure nobody has recorded, and {why}; "
+                                         f"the bound is {hold_one.EQUITY_ERROR_MAX:.2%} over every such name "
+                                         "(quantt/twin/hold_one.py)")
+        if deps.cfg.hold_one_name:               # no key while the switch is off: the record is as it was
+            record[hold_one.SECTION] = {"switch": "on", "held": held_one}
+        hold_one.note(state, deps.cfg.hold_one_name, held_one, F.isoformat(), mode,
+                      lambda: deps.utcnow().isoformat())
 
         # 6. the orders
-        plans = combine.slug_plans(reads, shares)
+        plans = quarantine.hold_targets(combine.slug_plans(reads, shares), led, set(held_one))
         prices, priced_by = _prices(reads)
         tgt_all = combine.combined(plans)
         need_px = sorted(s for s in set(tgt_all) | set(pos)
@@ -902,6 +1056,8 @@ def _print_plan(out, F, now, reads, plans, orders, sha, record) -> None:
     for p in plans:
         print(f"    {p.slug:<34}{p.action:<9}{len(p.targets):>4} name(s){'  ' + p.why if p.why else ''}", file=out)
     print(combine.order_table(orders), file=out)
+    for sym, h in hold_one.in_order((record.get(hold_one.SECTION) or {}).get("held") or {}):
+        print(f"  HELD BACK {hold_one.in_words(sym, h, h.get('books') or {})}", file=out)
     print(f"plan_sha {sha}", file=out)
     b = record.get("buying_power") or {}
     print(f"  buying power: need ${b.get('need_usd', 0):,.2f}; IBKR {b.get('buying_power')} "
@@ -1030,7 +1186,14 @@ def probe(deps) -> int:
     """Read the account: whether the Gateway is logged in, the account's base currency, NLV and
     buying power, and COUNTS of positions, open orders and today's executions. Read-only by
     construction: a read client (`IBKRClient` mode "read": no place, no cancel). The
-    printed lines are aggregates; the full reading goes to `<state>/probe/<stamp>.json`."""
+    printed lines are aggregates; the full reading goes to `<state>/probe/<stamp>.json`. With
+    `hold_one_name` on (quantt/twin/hold_one.py) a name the send would hold back is named, so the
+    09:00 probe tells a person hours before the send; one the send would refuse on fails here too,
+    the last session's orders in it included (`held_unaccounted`). Switch on or off, it then compares
+    every position with the ledger as the send will (`compare_with_ledger`): exit 1 and a line for each
+    name that differs. NOTHING READS THE PROBE'S RESULT TO DECIDE A SEND (checked 2026-12-24): its exit
+    code marks its own systemd unit, status.json goes to orient, the daily page and the health board, and
+    `<state>/probe/` has no reader; the send and its timers use none of them."""
     from quantt.broker.ibkr import (GatewayBusy, IBKRError, NotConnected, RequestTimedOut, UnexpectedReply,
                                     WrongAccount)
     state = setup(deps)
@@ -1046,11 +1209,19 @@ def probe(deps) -> int:
         _gateway_down(deps, state, e)
         print(f"PROBE gateway LOGGED OUT or unreachable: {e}", file=deps.out)
         return 2
+    listed, pos, held_one, today = None, None, {}, deps.utcnow().astimezone(gt.ET).date()
     try:
         s = client.account_summary()
-        pos, conflicts, extra = residues.positions_apart(client.raw_positions())
+        on = deps.cfg.hold_one_name
+        listed = client.raw_positions()
+        read, conflicts, extra, apart = hold_one.read_rows(listed, hold_one.Rule(
+            on, lambda: read_ledger(state)[0], lambda: quarantine.load(state),
+            hold_one.past_counts(state, today), announced.due(state, today)))
+        if not set(conflicts) - set(quarantine.load(state) if conflicts else {}):      # as the send reads it
+            pos, held_one = read, apart
         if conflicts:
             raise UnexpectedReply(f"two position rows for {sorted(conflicts)[0]}")
+        stopped = held_unaccounted(state, today, held_one)
         oo = client.open_orders()
         ex = client.executions_today(since=midnight_et(deps.utcnow().astimezone(gt.ET).date()))
         st = client.server_time()
@@ -1060,8 +1231,11 @@ def probe(deps) -> int:
         status.update(state, "gateway", {"logged_in": False, "why": f"unresponsive: {e}"}, at)
         print(f"PROBE gateway UNRESPONSIVE: {e}", file=deps.out)
         return 1
-    except (IBKRError, residues.ResidueError) as e:
+    except (IBKRError, residues.ResidueError, quarantine.QuarantineError, TwinRefused, ledger.LedgerError,
+            guard.GuardUnknown, json.JSONDecodeError) as e:             # the last: a ledger cut short on disk
         print(f"PROBE FAIL: {type(e).__name__}: {e}", file=deps.out)
+        if listed is not None:
+            say_compared(deps, state, compare_with_ledger(state, today, listed, pos, held_one), at)
         return 1
     finally:
         client.disconnect()
@@ -1076,8 +1250,15 @@ def probe(deps) -> int:
     d = state / "probe"
     d.mkdir(exist_ok=True)
     rec.write_json_atomic(d / f"{_stamp(deps)}.json", {**agg, "positions_by_symbol": pos,
-                                                       "stock_distributions": extra, "open_orders_rows": oo, "at": at})
+                                                       "stock_distributions": extra, "open_orders_rows": oo, "at": at,
+                                                       **({hold_one.SECTION: held_one} if on else {})})
     status.update(state, "gateway", agg, at)
+    hold_one.note(state, on, held_one, dt.datetime.fromisoformat(at).astimezone(gt.ET).date().isoformat(), "probe",
+                  lambda: at)
+    for sym, h in hold_one.in_order(held_one):
+        print(f"PROBE HELD BACK {hold_one.in_words(sym, h, None)}", file=deps.out)
+    for why in stopped:
+        print(f"PROBE FAIL: the send would refuse every book: {why}", file=deps.out)
     print(f"PROBE gateway logged in; base {s['base_currency']}; net liquidation {s['net_liquidation']:,.2f}; "
           f"buying power {s['buying_power']:,.2f}; {len(pos)} position(s); {len(oo)} open order(s); "
           f"{len(ex)} execution(s) today; server clock {skew:+.1f}s from this machine's", file=deps.out)
@@ -1086,7 +1267,13 @@ def probe(deps) -> int:
     rows = (s.get("fx") or {}).get("rows") or []
     print("PROBE ExchangeRate rows: " + ("; ".join(f"{r['source']} {r['currency']} {r['value']}" for r in rows)
                                          or "none") + "; " + rate_used_text(s), file=deps.out)
-    return 0
+    # Last, with the Gateway released and the reading already recorded: this can hold up nothing.
+    got = compare_with_ledger(state, today, listed, pos, held_one, len(oo), len(ex))
+    say_compared(deps, state, got, at)
+    if got["lines"]:
+        print(f"PROBE FAIL: {len(got['lines'])} name(s) are not at the ledger's count, and the send would refuse every "
+              "book until they are explained (docs/RUNBOOK.md 9.7)", file=deps.out)
+    return 1 if stopped or got["lines"] else 0
 
 
 FIREWALL_STALE = dt.timedelta(minutes=15)

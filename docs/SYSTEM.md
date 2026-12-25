@@ -1337,6 +1337,20 @@ By decision card, in the cloud project.
 | Make this repository private? | **"Keep it public"** |
 | Build a status page that works without the laptop? (18:46 ET) | **"Yes, build the page"**: public, with no positions, amounts or account details (`ops/public_status.py`, `docs/RUNBOOK.md` §8.13). It approves the page only, not releases that install themselves |
 
+### Team lead, 2026-12-24 — the hold rule on the paper account
+
+The rule is `hold_one_name` in `ops/twin/ibkr_twin.json` (`quantt/twin/hold_one.py`): when IBKR shows a name at
+a figure the ledger does not have, and the difference is inside the rule's limits, the twin sends no order in that
+name and trades the rest, where it refused every book before. A book whose equity the
+names held in it could put out by more than 0.25% sends nothing, and the others trade. It does not cover every
+difference. Three still stop every book: whole shares that no announced payment explains; 35% or more of the
+holding; and a second difference in a name that already has a record in `ops/twin/residues.json`. It was built
+with the switch off.
+
+| question | ruling |
+|---|---|
+| Whether to turn the hold rule on | **"set hold_one_name to true on the paper account once its order-safety review passes. Record it in docs/SYSTEM.md §5 and aim to have it installed before the 29 December session."** It covers the paper account only. It is not a go to arm: the installer writes `DRY_RUN=1` and the twin is then armed on `order-approver`'s recorded GO (the section above), while moving only the twin's clone to a new tag leaves it as it was, armed or not (`docs/RUNBOOK.md` §9.3). What the rule holds, its limits, and the way back: `docs/RUNBOOK.md` §9.7 |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |
@@ -1409,3 +1423,4 @@ By decision card, in the cloud project.
 | 2026-12-23 | §5 records the team lead's go to hold TY's distribution paid in shares apart and install it before the 15:30 send, with TY held and every other name trading. | team lead, in the session |
 | 2026-12-24 | §5 records the team lead's ruling on the paper books: `order-approver` gives the go before a paper book is armed; real money is unchanged. | team lead, in the session |
 | 2026-12-24 | §5 records the team lead's rulings that the public site says "Paper capital" where it said "AUM", and that this repository stays public. | team lead, decision cards |
+| 2026-12-24 | §5 records the team lead's ruling of 2026-12-24 to turn the hold rule (`hold_one_name`) on for the paper account once its order-safety review passes. | team lead, in the session |

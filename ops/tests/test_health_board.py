@@ -88,8 +88,18 @@ def eod(*dates):
                      + [f"{d},{100000 + i},{'' if i == 0 else '1.00'},2026-12-03T00:00:00+00:00" for i, d in enumerate(dates)])
 
 
+SETTINGS = json.dumps({"bp_fit_fraction": 0.98, "nlv_report_only": True, "hold_one_name": False})
+
+
+def announced_file(**kw):
+    return json.dumps({"announced": [{"symbol": "AAA", "amount": 1.0, "ex_date": "2026-11-20", "pay_date": "2026-12-20",
+                                      "pricing_date": "2026-12-02", "price": 10.0, "price_date": "2026-11-20", "margin": 0.15,
+                                      "terms": "shares unless cash is elected", "source": "a test", "read": "2026-11-20", **kw}]})
+
+
 def reply(units=(), plans=None, eods=None, twin_verify=None, events_send=None, flags=None, status=None,
-          started=True, now=None, timers=None, boot=None, extra=(), unbooked=""):
+          started=True, now=None, timers=None, boot=None, extra=(), unbooked="",
+          settings=SETTINGS, announced='{"announced": []}'):
     now = now or t(D1, 9)
     lines, blocks = healthy(now, units, timers)
     parts = [section("units", "\n".join(lines)), section("timers", "\n\n".join(blocks)),
@@ -112,6 +122,8 @@ def reply(units=(), plans=None, eods=None, twin_verify=None, events_send=None, f
     parts.append(section("twin_status", status or json.dumps(
         {"gateway": {"logged_in": True, "at": now.isoformat()},
          "last_verify": {"session_date": D0.isoformat(), "ok": True, "reason": "sent"}})))
+    parts.append(section("twin_settings", settings) if settings else f"{M}twin_settings /x")
+    parts.append(section("twin_announced", announced) if announced else f"{M}twin_announced /x")
     return "\n".join([*parts, *extra, dp.DONE])
 
 
@@ -554,3 +566,77 @@ def test_the_flags_script_reports_what_is_there_and_nothing_when_it_cannot_look(
 def test_an_old_login_stamp_is_unmeasured():
     st = json.dumps({"gateway": {"logged_in": True, "at": "2026-11-02T14:00:00+00:00"}, "last_verify": {}})
     assert board(t(D1, 9), status=st)["twin"]["gateway"]["verdict"] == hb.UNMEASURED
+
+
+def test_the_probes_comparison_with_the_ledger_is_a_line_of_its_own():
+    """quantt/twin/run.py compare_with_ledger (2026-12-24): a name off by whole shares, hours before the send."""
+    def line(now, when, **c):
+        c = {"names": [], "names_n": 0, "why": None, "tonight": False, "at": when.astimezone(dt.timezone.utc).isoformat(), **c}
+        return board(now, status=json.dumps({**json.loads(_q_status({})), "probe_ledger": c}))["twin"]["positions"]
+    nine, half = t(D1, 9), t(D1, 9, 30)
+    got = line(half, nine, names=["AAA", "BBB"], names_n=2)
+    assert got["verdict"] == hb.FAIL and "NOT at the ledger's count at 12-03 09:00: AAA, BBB; the send would refuse" in got["text"]
+    assert "AAA and 30 more" in line(half, nine, names=["AAA"], names_n=31)["text"]
+    assert "could not compare the rest: today's" in line(half, nine, names=["AAA"], names_n=1, why="today's orders went")["text"]
+    assert line(half, nine)["verdict"] == hb.PASS
+    # A ledger that is not booked yet is not a difference: PENDING until that evening's verify, or UNMEASURED.
+    assert line(t(D0, 16), t(D0, 15, 15), why="today's orders went", tonight=True)["verdict"] == hb.PENDING
+    got = line(half, nine, why="the session(s) of 2026-12-02 sent orders and the verify has not booked them")
+    assert got["verdict"] == hb.UNMEASURED and "not compared with the ledger at 12-03 09:00: the session(s)" in got["text"]
+    # An answer from before the last 09:00 probe is none, but a difference stands until a probe clears it.
+    old = t(D0, 15, 15)
+    assert line(t(D1, 8), old)["verdict"] == hb.PASS and line(t(D1, 9, 10), old)["verdict"] == hb.UNMEASURED
+    assert line(t(D1, 9, 10), old, why="x", tonight=True)["verdict"] == hb.UNMEASURED
+    assert line(t(D1, 9, 10), old, names=["AAA"], names_n=1)["verdict"] == hb.FAIL
+    assert "positions" not in board(half, status=_q_status({}))["twin"]           # a twin release before it
+
+
+def test_the_name_held_at_a_fraction_of_a_share_is_a_fail_every_morning_it_stands():
+    """quantt/twin/hold_one.py: a stop-gap until a person records it, so it is never a PASS or a WATCH."""
+    def line(section):
+        s = json.loads(_q_status({}))
+        return board(t(D1, 9), status=json.dumps({**s, "hold_one_name": section}))["twin"]["held_name"]
+    on = {"switch": "on", "by": "probe", "session_date": D1.isoformat()}
+    got = line({**on, "symbols": {"STK": {"since": "2026-12-02", "books_held": ["c4"]}}})
+    assert got["verdict"] == hb.FAIL
+    for word in ("STK", "since 2026-12-02", "not traded", "books held: c4", "9.7", f"probe of {D1}", "switch on"):
+        assert word in got["text"]
+    assert "no book held" in line({**on, "symbols": {"TY": {"since": "2026-12-02", "books_held": []}}})["text"]
+    both = line({**on, "symbols": {"AAA": {"since": "2026-12-02", "mark": "ANNOUNCED", "books_held": []},
+                                   "TY": {"since": "2026-12-03", "mark": "UNEXPLAINED", "books_held": []}}})
+    assert both["verdict"] == hb.FAIL and both["text"].index("TY UNEXPLAINED, look at it TODAY") < both["text"].index("AAA ANNOUNCED: ")
+    assert line({**on, "symbols": {"AAA": {"since": "2026-12-02", "mark": "ANNOUNCED", "books_held": []}}})["verdict"] == hb.FAIL
+    assert "UNEXPLAINED" in line({**on, "symbols": {"AAA": {"since": "2026-12-02", "books_held": []}}})["text"]    # no mark
+    asked = line({**on, "symbols": {"STK": {"since": "2026-12-02", "books_held": None}}})["text"]
+    assert "books judged at the send" in asked and "no book held" not in asked       # the probe judges none
+    assert line({**on, "symbols": {}})["verdict"] == hb.PASS
+    assert "held_name" not in board(t(D1, 9), status=_q_status({}))["twin"]       # the switch never on
+
+
+@pytest.mark.parametrize("text, verdict, word", [
+    (SETTINGS, "PASS", "hold_one_name off"),
+    (json.dumps({"bp_fit_fraction": 0.98, "nlv_report_only": True}), "PASS", "hold_one_name off"),
+    (json.dumps({"bp_fit_fraction": 0.98, "nlv_report_only": True, "hold_one_name": True}), "PASS", "hold_one_name on"),
+    (json.dumps({"bp_fit_fraction": 0.98, "nlv_report_only": True, "hold_one_name": "true"}), "FAIL", "nothing is sent"),
+    ('{"bp_fit_fraction": 0.98,', "FAIL", "cannot be read"),
+    (None, "UNMEASURED", "")])
+def test_the_twins_settings_have_a_line_of_their_own(text, verdict, word):
+    """A file the twin's loader refuses fails every phase at its start; without this line the board showed
+    only failed units."""
+    got = board(t(D1, 9), settings=text)["twin"]["settings"]
+    assert got["verdict"] == getattr(hb, verdict) and word in got["text"]
+    assert "emit twin_settings /home/quantt/prod/quantt-twin/ops/twin/ibkr_twin.json" in hb.remote_script(D0, D1)
+
+
+@pytest.mark.parametrize("kw, verdict, word", [
+    ({"pricing_date": "2026-12-03"}, "PASS", "1 announced payment"),            # priced today: no close yet
+    ({"pricing_date": "2026-12-02"}, "WATCH", "AAA (priced 2026-12-02, `price` is from 2026-11-20, pays 2026-12-20)"),
+    ({"pricing_date": "2026-12-02", "price_date": "2026-12-02"}, "PASS", "1 announced payment"),
+    ({"source": ""}, "FAIL", "has no source"),
+    (None, "UNMEASURED", "")])
+def test_an_announced_payment_with_a_price_from_before_its_pricing_date_is_a_watch(kw, verdict, word):
+    """Left with the older close, a real payment can fall outside its range and stop every book."""
+    assert D1.isoformat() == "2026-12-03"
+    got = board(t(D1, 9), announced=None if kw is None else announced_file(**kw))["twin"]["announced"]
+    assert got["verdict"] == getattr(hb, verdict) and word in got["text"]
+    assert "emit twin_announced /home/quantt/prod/quantt-twin/ops/twin/announced_distributions.json" in hb.remote_script(D0, D1)

@@ -93,6 +93,7 @@ class BookRead:
     closes: dict = dataclasses.field(default_factory=dict)
     notes: dict = dataclasses.field(default_factory=dict)
     book_targets: dict = dataclasses.field(default_factory=dict)
+    equity: float | None = None  # what the plan was sized on (quantt/twin/hold_one.py); not in record()
 
     def record(self) -> dict:
         return {"book": self.book, "status": self.status, "why": self.why, "plan_sha": self.plan_sha,
@@ -140,6 +141,23 @@ def _closes(plan: dict, where: str) -> dict:
         if isinstance(p, bool) or not isinstance(p, (int, float)) or not math.isfinite(p) or p <= 0:
             raise TwinRefused(f"{where}: close for {sym} is {p!r}")
     return {s: float(p) for s, p in out.items()}
+
+
+def _equity(plan: dict) -> float | None:
+    """The equity the plan says it was sized on, or None when it states no finite number above zero:
+    the one reader (quantt/twin/hold_one.py) holds the book on None."""
+    v = plan.get("equity")
+    ok = not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v) and v > 0
+    return float(v) if ok else None
+
+
+def saved_equity(name: str, state: Path, F: dt.date) -> float | None:
+    """The equity in the book's saved plan for F, decided or refused; None when no plan states one."""
+    path = Path(state) / F.isoformat() / "plan.json"
+    if not path.exists():
+        return None
+    raw, _why = _load(path, name)
+    return None if raw is None else _equity(raw)
 
 
 def hold(book: str, why: str) -> BookRead:
@@ -233,7 +251,7 @@ def read_session_book(name: str, state: Path, F: dt.date, asof: dt.date) -> Book
         return hold(name, "the plan's orders and targets disagree: " + "; ".join(bad[:8]))
     return BookRead(book=name, status="decided", why="", plan_sha=plan["plan_sha"], asof=plan["asof"],
                     slugs=(SlugPlan(name, "decided", "", t),), closes=closes,
-                    notes=dict(plan.get("notes") or {}), book_targets=t)
+                    notes=dict(plan.get("notes") or {}), book_targets=t, equity=_equity(plan))
 
 
 def read_events_book(state: Path, F: dt.date, asof: dt.date) -> BookRead:
@@ -262,7 +280,8 @@ def read_events_book(state: Path, F: dt.date, asof: dt.date) -> BookRead:
         return hold("events", f"the plan cannot be split between its strategies ({type(e).__name__}: {e})")
     return BookRead(book="events", status="decided", why="", plan_sha=plan["plan_sha"],
                     record_sha=plan["record_sha"], asof=plan["asof"], slugs=tuple(slugs),
-                    closes=closes, notes=dict(plan.get("notes") or {}), book_targets=book_t)
+                    closes=closes, notes=dict(plan.get("notes") or {}), book_targets=book_t,
+                    equity=_equity(plan))
 
 
 def _split_events(plan: dict, path: str) -> tuple:
