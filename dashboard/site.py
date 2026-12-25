@@ -13,7 +13,8 @@ words, the team and the library are files in this repository
 (dashboard/content/, dashboard/public/static/), so they change only with a site release. The public
 address's Cloudflare Worker only relays and caches what the VM serves (dashboard/worker/index.js), so
 a page and its styles always come from the same release. The research ledger count is read from
-results/IDEA_LEDGER.md of the same release.
+results/IDEA_LEDGER.md of the same release, and the event book's strategy count from its settings file,
+ops/sleeves/events_sleeves.json, of the same release.
 
 PUBLISHING IS ATOMIC. Pages are written into a new directory beside the served one, then a
 symlink `current` is swapped to it with one rename, so a reader never sees half a site. The
@@ -266,40 +267,44 @@ def person_card(m: dict) -> str:
 
 # The pod in a line per book and four working rules, for the team page (team lead, 2026-11-24: "a brief
 # overview of the multi strategy pod ... organized better", after the team's photographs). The event
-# book's line starts with its strategy count, read from its record (event_strategies).
+# book's line starts with its strategy count, read from this release's settings (event_strategies).
 POD_BOOKS = {
     "cef": "Leveraged credit closed-end funds. Long the widest discounts, short the richest, dollar-neutral.",
     "c4": "Equity, preferred and multi-asset closed-end funds, on discount and relative-value signals.",
     "events": "strategies around scheduled corporate events, from fund distributions to trust terminations.",
 }
-def event_strategies(snap: dict):
-    """How many strategies the event book runs, from its sleeve reading; None when that could not be read.
-    WHY (release-check review of b76a7f4): "Eight strategies" was written into the text twice, and would
-    have gone on saying eight after a sleeve was added or dropped.
+def event_strategies(repo: Path) -> int:
+    """How many strategies the event book trades: the sleeves that are `enabled` in the settings file of the
+    release the site runs from. Raises, naming the file, when it does not say which are on.
 
-    A strategy and its `_cap` version count once (release check, 2026-12-24): the capped rule replaces a
-    sleeve by a new slug, and the ledger keeps the old slug's rows for good, so counting slugs would say
-    ten while eight run."""
-    ev = next((b for b in snap["books"] if b["name"] == "events"), None)
-    if ev is None or "value" not in ev["sleeves"]:
-        return None
-    return len({r["slug"].removesuffix("_cap") for r in ev["sleeves"]["value"]["rows"] if r["slug"] != "_book"})
+    WHY NOT THE RECORD (review of the release for 2026-12-29): the ledger keeps a closed sleeve's rows for good,
+    so the count of the record's slugs went on saying eight when four traded. The performance page still
+    shows a closed sleeve's P&L, because the record keeps it.
+
+    A strategy and its `_cap` or `_big_sale` version count once (release check, 2026-12-24): each of those
+    rules replaces a sleeve by a new slug."""
+    path = repo / "ops" / "sleeves" / "events_sleeves.json"
+    doc = json.loads(path.read_text())
+    sleeves = doc.get("sleeves") if isinstance(doc, dict) else None
+    if not isinstance(sleeves, list) or not all(isinstance(s, dict) and isinstance(s.get("slug"), str)
+                                                and isinstance(s.get("enabled"), bool) for s in sleeves):
+        raise ValueError(f"{path}: `sleeves` must list each sleeve's slug and `enabled`, true or false")
+    return len({s["slug"].removesuffix("_cap").removesuffix("_big_sale") for s in sleeves if s["enabled"]})
 
 
-def pod_line(snap: dict, b: dict) -> str:
+def pod_line(n_events: int, b: dict) -> str:
     text = POD_BOOKS.get(b["name"], "")
     if b["name"] != "events":
         return text
-    n = event_strategies(snap)
-    return f"{n} {text}" if n is not None else text[:1].upper() + text[1:]
+    return f"{n_events} {text if n_events != 1 else text.replace('strategies', 'strategy', 1)}"
 
 
-def pod_overview(snap: dict) -> str:
+def pod_overview(snap: dict, n_events: int) -> str:
     """The pod under the team: one line and a card per book (team lead, 2026-11-24: the four working rules
     taken out)."""
     cards = "".join(
         f'<div class="pod-card"><h3><span class="dot" style="background:{BOOK_COLOURS.get(b["name"], "#111418")}">'
-        f'</span>{escape(b["title"])}</h3><p>{escape(pod_line(snap, b))}</p></div>'
+        f'</span>{escape(b["title"])}</h3><p>{escape(pod_line(n_events, b))}</p></div>'
         for b in snap["books"])
     return ('<section class="section soft"><div class="wrap"><div class="eyebrow">The pod</div>'
             '<h2>Event-Driven Trading and Special Situations</h2>'
@@ -311,12 +316,12 @@ def pod_overview(snap: dict) -> str:
             '<a class="link-arrow" href="/performance/">Live performance</a></div></section>')
 
 
-def team(t: dict, snap: dict) -> str:
+def team(t: dict, snap: dict, n_events: int) -> str:
     cards = [person_card(m) for m in t["members"]]
     # Team lead, 2026-11-24: "spell out what QUANTT means".
     head = page_head("Team", "The Team", f"Four students in QUANTT, the {L.QUANTT_NAME}.", photo="team")
     body = (head + f'<section class="section"><div class="wrap"><div class="people">{"".join(cards)}</div></div></section>'
-            + pod_overview(snap) + contact_band())
+            + pod_overview(snap, n_events) + contact_band())
     return page("team", "Team", body, "The Event Driven Trading team at QUANTT, Queen's University.")
 
 
@@ -340,8 +345,8 @@ def not_found() -> str:
 # ---------------------------------------------------------------------- build --
 
 def pages(snap: dict, *, content: Path = CONTENT, repo: Path = REPO) -> dict:
-    """{relative path: html}. Raises on a missing content file: a page is never built from a default."""
-    team_page = team(json.loads((content / "team.json").read_text()), snap)
+    """{relative path: html}. Raises on a missing content or settings file: a page is never built from a default."""
+    team_page = team(json.loads((content / "team.json").read_text()), snap, event_strategies(repo))
     return {
         "index.html": team_page,                     # the home page (team lead, 2026-11-24)
         "performance/index.html": perf.render(snap),

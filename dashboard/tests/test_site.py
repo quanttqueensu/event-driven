@@ -300,27 +300,52 @@ def test_the_team_page_shows_the_people_then_the_pod_and_its_books(snap, tmp_pat
         assert title in pod, title
 
 
-def test_the_event_books_strategy_count_comes_from_its_record(snap, tmp_path, content):
-    """Release-check review of b76a7f4: "Eight strategies" was written into the text."""
-    n = SITE.event_strategies(snap)
-    home = (build(snap, tmp_path / "site", content) / "index.html").read_text()
-    assert f"{n} strategies around scheduled corporate events" in home and "Eight strategies" not in home
-    ev = next(b for b in snap["books"] if b["name"] == "events")
-    ev["sleeves"] = {"UNMEASURED": "sleeve_scores.csv: unreadable"}
-    home = (build(snap, tmp_path / "site2", content) / "index.html").read_text()
-    assert "Strategies around scheduled corporate events" in home
+def release(root, **sleeves):
+    """A release folder whose settings file lists `sleeves` as {slug: enabled}."""
+    p = root / "ops" / "sleeves" / "events_sleeves.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"book": "events", "sleeves": [{"slug": s, "enabled": on} for s, on in sleeves.items()]}))
+    return root
 
 
-def test_a_capped_strategy_and_the_one_it_replaces_count_once(snap):
-    """Release check, 2026-12-24: after the switch the record holds both slugs, and the page said ten."""
-    before = SITE.event_strategies(snap)
+def test_the_event_books_strategy_count_is_the_sleeves_its_release_has_on(snap, tmp_path, content):
+    """Review of the release for 2026-12-29: the ledger keeps a closed sleeve's rows for good, so a count of the
+    record's slugs went on saying eight when four traded. Fails on bc4999c4, which counts the record."""
     ev = next(b for b in snap["books"] if b["name"] == "events")
     rows = ev["sleeves"]["value"]["rows"]
-    slug = next(r["slug"] for r in rows if r["slug"] != "_book")
-    rows.append({**next(r for r in rows if r["slug"] == slug), "slug": f"{slug}_cap"})
-    assert SITE.event_strategies(snap) == before
-    rows.append({**rows[-1], "slug": "a_new_strategy"})
-    assert SITE.event_strategies(snap) == before + 1
+    rows += [{**rows[-1], "slug": f"closed_{k}"} for k in range(5)]                 # closed, and still in the record
+    repo = release(tmp_path / "release", a=True, b=False, b_cap=True, c=False, c_big_sale=True, d=False)
+
+    def says(name):
+        t = SITE.publish(snap, tmp_path / name, dt.datetime(2026, 12, 28, 23, 20, tzinfo=dt.timezone.utc), content=content, repo=repo)
+        pages = [(t / p).read_text() for p in ("index.html", "team/index.html")]
+        return [re.search(r"<p>([^<]*around scheduled corporate events)", h).group(1) for h in pages]
+    assert says("s1") == ["3 strategies around scheduled corporate events"] * 2
+    assert "Closed 4" in (tmp_path / "s1" / "current" / "performance" / "index.html").read_text()     # the record keeps them
+    ev["sleeves"] = {"UNMEASURED": "the twin's record: unreadable"}                 # the count does not need the record
+    release(repo, a=True, b=False)
+    assert says("s2") == ["1 strategy around scheduled corporate events"] * 2
+
+
+def test_a_strategy_and_the_version_that_replaces_it_count_once(tmp_path):
+    """Release check, 2026-12-24: the capped rule and the big-sale rule replace a sleeve by a new slug."""
+    assert SITE.event_strategies(release(tmp_path, a=True, a_cap=True, b=True, b_big_sale=True, c=True)) == 3
+
+
+def test_the_count_of_this_release_is_the_runners_own_reading_of_the_file():
+    from quantt.sleeves import config
+    on = [s.slug for s in config.load(SITE.REPO / "ops" / "sleeves" / "events_sleeves.json").sleeves if s.enabled]
+    assert SITE.event_strategies(SITE.REPO) == len(on) > 0
+
+
+@pytest.mark.parametrize("text", ['{"book": "events"}', '{"sleeves": [{"slug": "a"}]}', '{"sleeves": [{"slug": "a", "enabled": "no"}]}',
+                                  '{"sleeves": [{"enabled": true}]}', '[]'])
+def test_a_settings_file_that_does_not_say_what_is_on_publishes_nothing(snap, tmp_path, content, text):
+    repo = release(tmp_path / "release", a=True)
+    (repo / "ops" / "sleeves" / "events_sleeves.json").write_text(text)
+    with pytest.raises(ValueError, match="events_sleeves.json"):
+        SITE.publish(snap, tmp_path / "site", content=content, repo=repo)
+    assert not (tmp_path / "site" / "current").exists()
 
 
 def test_the_research_page_is_under_construction(snap, tmp_path, content):
