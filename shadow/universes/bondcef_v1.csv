@@ -1,0 +1,354 @@
+symbol,group,reason,cik,name,security_name,exchange,n_dist,built
+ACP,taxable_bond,"monthly, no equity word",1503290,abrdn Income Credit Strategies Fund,abrdn Income Credit Strategies Fund Common Shares,NYSE,12,2026-12-05
+ACV,other,"equity, real-asset or option word in the name",1636289,Virtus Diversified Income & Convertible Fund,Virtus Diversified Income & Convertible Fund Common Shares of Beneficial Interest,NYSE,13,2026-12-05
+ADX,other,"equity, real-asset or option word in the name",2230,"ADAMS DIVERSIFIED EQUITY FUND, INC.",Adams Diversified Equity Fund Inc.,NYSE,4,2026-12-05
+AEF,other,"equity, real-asset or option word in the name",846676,"abrdn Emerging Markets ex-China Fund, Inc.","abrdn Emerging Markets ex-China Fund, Inc. Common Stock",NYSE,4,2026-12-05
+AFB,muni,name,1162027,ALLIANCEBERNSTEIN NATIONAL MUNICIPAL INCOME FUND,AllianceBernstein National Municipal Income Fund Inc,NYSE,12,2026-12-05
+AGD,other,"equity, real-asset or option word in the name",1362481,abrdn Global Dynamic Dividend Fund,abrdn Global Dynamic Dividend Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+AIO,other,"equity, real-asset or option word in the name",1778114,Virtus Artificial Intelligence & Technology Opportunities Fund,Virtus Artificial Intelligence & Technology Opportunities Fund Common Shares of Beneficial Interest,NYSE,13,2026-12-05
+AOD,other,"equity, real-asset or option word in the name",1379400,abrdn Total Dynamic Dividend Fund,abrdn Total Dynamic Dividend Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+ARDC,other,"equity, real-asset or option word in the name",1515324,"Ares Dynamic Credit Allocation Fund, Inc.","Ares Dynamic Credit Allocation Fund, Inc. Common Shares",NYSE,12,2026-12-05
+ASA,other,"equity, real-asset or option word in the name",1230869,ASA Gold & Precious Metals Ltd,ASA  Gold and Precious Metals Limited,NYSE,2,2026-12-05
+ASG,other,"equity, real-asset or option word in the name",786035,LIBERTY ALL STAR GROWTH FUND INC.,"Liberty All-Star Growth Fund, Inc.",NYSE,4,2026-12-05
+ASGI,other,"equity, real-asset or option word in the name",1793855,abrdn Global Infrastructure Income Fund,abrdn Global Infrastructure Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+AVK,other,"equity, real-asset or option word in the name",1219120,ADVENT CONVERTIBLE & INCOME FUND,Advent Convertible and Income Fund,NYSE,12,2026-12-05
+AWF,taxable_bond,"monthly, no equity word",906013,ALLIANCEBERNSTEIN GLOBAL HIGH INCOME FUND INC,Alliancebernstein Global High Income Fund,NYSE,13,2026-12-05
+AWP,taxable_bond,"monthly, no equity word",1390195,abrdn Global Premier Properties Fund,abrdn Global Premier Properties Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+BANX,taxable_bond,"monthly, no equity word",1578987,ArrowMark Financial Corp.,ArrowMark Financial Corp. - Closed End Fund,Nasdaq,13,2026-12-05
+BBN,taxable_bond,"monthly, no equity word",1493683,BlackRock Taxable Municipal Bond Trust,BlackRock Taxable Municipal Bond Trust Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+BCAT,other,"equity, real-asset or option word in the name",1809541,BlackRock Capital Allocation Term Trust,BlackRock Capital Allocation Term Trust Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+BCV,other,4 distributions in 365 days: not monthly,9521,BANCROFT FUND LTD,"Bancroft Fund, Ltd.",NYSE,4,2026-12-05
+BCX,other,"equity, real-asset or option word in the name",1506289,BlackRock Resources & Commodities Strategy Trust,BlackRock Resources Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+BDJ,other,"equity, real-asset or option word in the name",1332283,BlackRock Enhanced Equity Dividend Trust,Blackrock Enhanced Equity Dividend Trust,NYSE,13,2026-12-05
+BGB,taxable_bond,"monthly, no equity word",1546429,Blackstone Strategic Credit 2027 Term Fund,Blackstone Strategic Credit 2027 Term Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+BGH,taxable_bond,"monthly, no equity word",1521404,BARINGS GLOBAL SHORT DURATION HIGH YIELD FUND,Barings Global Short Duration High Yield Fund Common Shares of Beneficial Interests,NYSE,12,2026-12-05
+BGR,other,"equity, real-asset or option word in the name",1306550,BlackRock Energy & Resources Trust,BlackRock Energy and Resources Trust,NYSE,12,2026-12-05
+BGT,taxable_bond,"monthly, no equity word",1287480,BLACKROCK FLOATING RATE INCOME TRUST,BlackRock Floating Rate Income Trust,NYSE,12,2026-12-05
+BGX,taxable_bond,"monthly, no equity word",1504234,Blackstone Long-Short Credit Income Fund,Blackstone Long Short Credit Income Fund Common Shares,NYSE,12,2026-12-05
+BGY,other,"equity, real-asset or option word in the name",1393299,BlackRock Enhanced International Dividend Trust,Blackrock Enhanced International Dividend Trust,NYSE,12,2026-12-05
+BHK,taxable_bond,"monthly, no equity word",1160864,BLACKROCK CORE BOND TRUST,Blackrock Core Bond Trust,NYSE,12,2026-12-05
+BHV,muni,name,1169034,BLACKROCK VIRGINIA MUNICIPAL BOND TRUST,BlackRock Virginia Municipal Bond Trust,NYSE,12,2026-12-05
+BIT,taxable_bond,"monthly, no equity word",1562818,BlackRock Multi-Sector Income Trust,BlackRock Multi-Sector Income Trust Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+BKT,taxable_bond,"monthly, no equity word",832327,"BLACKROCK INCOME TRUST, INC.",BlackRock Income Trust Inc. (The),NYSE,12,2026-12-05
+BLW,taxable_bond,"monthly, no equity word",1233681,BLACKROCK Ltd DURATION INCOME TRUST,Blackrock Limited Duration Income Trust,NYSE,12,2026-12-05
+BME,other,"equity, real-asset or option word in the name",1314966,BlackRock Health Sciences Trust,Blackrock Health Sciences Trust,NYSE,13,2026-12-05
+BMEZ,other,"equity, real-asset or option word in the name",1785971,BlackRock Health Sciences Term Trust,BlackRock Health Sciences Term Trust Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+BMN,muni,name,1832871,BlackRock 2037 Municipal Target Term Trust,BlackRock 2037 Municipal Target Term Trust Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+BOE,other,"equity, real-asset or option word in the name",1320375,BlackRock Enhanced Global Dividend Trust,Blackrock Enhanced Global Dividend Trust Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+BOT,other,no distribution on the feed,2081119,"RoboStrategy, Inc.","RoboStrategy, Inc. - Common Stock",Nasdaq,,2026-12-05
+BPRE,other,"equity, real-asset or option word in the name",1551047,Bluerock Private Real Estate Fund,Bluerock Private Real Estate Fund Common Shares of Beneficial Interest,NYSE,11,2026-12-05
+BRW,taxable_bond,"monthly, no equity word",826020,Saba Capital Income & Opportunities Fund,Saba Capital Income & Opportunities Fund SBI,NYSE,12,2026-12-05
+BSL,taxable_bond,"monthly, no equity word",1486298,Blackstone Senior Floating Rate 2027 Term Fund,Blackstone Senior Floating Rate 2027 Term Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+BST,other,"equity, real-asset or option word in the name",1616678,BlackRock Science & Technology Trust,BlackRock Science and Technology Trust Common Shares of Beneficial Interest,NYSE,13,2026-12-05
+BSTZ,other,"equity, real-asset or option word in the name",1768666,BlackRock Science & Technology Term Trust,BlackRock Science and Technology Term Trust Common Shares of Beneficial Interest,NYSE,13,2026-12-05
+BTO,other,4 distributions in 365 days: not monthly,925683,JOHN HANCOCK FINANCIAL OPPORTUNITIES FUND,John Hancock Financial Opportunities Fund Common Stock,NYSE,4,2026-12-05
+BTT,muni,name,1528437,BlackRock Municipal 2030 Target Term Trust,BlackRock Municipal 2030 Target Term Trust,NYSE,12,2026-12-05
+BTX,other,"equity, real-asset or option word in the name",1836057,BlackRock Technology & Private Equity Term Trust,BlackRock Technology and Private Equity Term Trust Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+BTZ,other,"equity, real-asset or option word in the name",1379384,BLACKROCK CREDIT ALLOCATION INCOME TRUST,BlackRock Credit Allocation Income Trust,NYSE,12,2026-12-05
+BUI,other,"equity, real-asset or option word in the name",1528988,"BlackRock Utilities, Infrastructure & Power Opportunities Trust","BlackRock Utility, Infrastructure & Power Opportunities Trust",NYSE,13,2026-12-05
+BWG,taxable_bond,"monthly, no equity word",1504545,BrandywineGLOBAL-Global Income Opportunities Fund Inc,BrandywineGLOBAL Global Income Opportunities Fund Inc.,NYSE,12,2026-12-05
+CAF,other,"equity, real-asset or option word in the name",1368493,"Morgan Stanley China A Share Fund, Inc.",Morgan Stanley China A Share Fund Inc. Common Stock,NYSE,1,2026-12-05
+CCD,other,"equity, real-asset or option word in the name",1602584,Calamos Dynamic Convertible & Income Fund,Calamos Dynamic Convertible & Income Fund - Closed End Fund,Nasdaq,12,2026-12-05
+CCIF,taxable_bond,"monthly, no equity word",1517767,Carlyle Credit Income Fund,Carlyle Credit Income Fund Shares of Beneficial Interest,NYSE,12,2026-12-05
+CEE,other,"equity, real-asset or option word in the name",860489,"CENTRAL & EASTERN EUROPE FUND, INC.","The Central and Eastern Europe Fund, Inc. (The) Common Stock",NYSE,1,2026-12-05
+CET,other,2 distributions in 365 days: not monthly,18748,CENTRAL SECURITIES CORP,Central Securities Corporation Common Stock,NYSE,2,2026-12-05
+CEV,muni,name,1074692,Eaton Vance California Municipal Income Trust,Eaton Vance California Municipal Income Trust Shares of Beneficial Interest,NYSE,12,2026-12-05
+CFND,other,no distribution on the feed,2044327,C1 Fund Inc.,C1 Fund Inc. Common Stock,NYSE,,2026-12-05
+CGO,other,"equity, real-asset or option word in the name",1285650,CALAMOS GLOBAL TOTAL RETURN FUND,Calamos Global Total Return Fund - Closed End Fund,Nasdaq,12,2026-12-05
+CHI,other,"equity, real-asset or option word in the name",1171471,CALAMOS CONVERTIBLE OPPORTUNITIES & INCOME FUND,Calamos Convertible Opportunities and Income Fund - Closed End Fund,Nasdaq,12,2026-12-05
+CHW,taxable_bond,"monthly, no equity word",1396277,Calamos Global Dynamic Income Fund,Calamos Global Dynamic Income Fund - Closed End Fund,Nasdaq,12,2026-12-05
+CHY,other,"equity, real-asset or option word in the name",1222719,CALAMOS CONVERTIBLE & HIGH INCOME FUND,Calamos Convertible and High Income Fund - Closed End Fund,Nasdaq,12,2026-12-05
+CII,taxable_bond,"monthly, no equity word",1278895,"BlackRock Enhanced Large Cap Core Fund, Inc.","BlackRock Enhanced Large Cap Core Fund, Inc. Common Stock",NYSE,13,2026-12-05
+CIK,taxable_bond,"monthly, no equity word",810766,"UBS ASSET MANAGEMENT INCOME FUND, INC.","UBS Asset Management Income Fund, Inc. Common Stock",NYSE,12,2026-12-05
+CLM,other,"equity, real-asset or option word in the name",814083,"Cornerstone Strategic Investment Fund, Inc.","Cornerstone Strategic Investment Fund, Inc. Common Shares",NYSE,12,2026-12-05
+CPZ,other,"equity, real-asset or option word in the name",1717457,Calamos Long/Short Equity & Dynamic Income Trust,Calamos Long/Short Equity & Dynamic Income Trust - Closed End Fund,Nasdaq,12,2026-12-05
+CRF,other,"equity, real-asset or option word in the name",33934,CORNERSTONE TOTAL RETURN FUND INC,"Cornerstone Total Return Fund, Inc. (The) Common Stock",NYSE,12,2026-12-05
+CSQ,other,"equity, real-asset or option word in the name",1275214,CALAMOS STRATEGIC TOTAL RETURN FUND,Calamos Strategic Total Return Fund - Closed End Fund,Nasdaq,12,2026-12-05
+DBL,taxable_bond,"monthly, no equity word",1525201,DoubleLine Opportunistic Credit Fund,DoubleLine Opportunistic Credit Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+DFP,taxable_bond,"monthly, no equity word",1559991,Flaherty & Crumrine Dynamic Preferred & Income Fund Inc,Flaherty & Crumrine Dynamic Preferred and Income Fund Inc. Common Stock,NYSE,12,2026-12-05
+DHF,taxable_bond,"monthly, no equity word",1057861,BNY MELLON HIGH YIELD STRATEGIES FUND,BNY Mellon High Yield Strategies Fund Common Stock,NYSE,12,2026-12-05
+DHY,taxable_bond,"monthly, no equity word",1061353,UBS ASSET MANAGEMENT HIGH YIELD CREDIT FUND,UBS Asset Management High Yield Credit Fund Common Stock,NYSE,12,2026-12-05
+DLY,taxable_bond,"monthly, no equity word",1788399,DoubleLine Yield Opportunities Fund,DoubleLine Yield Opportunities Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+DMA,taxable_bond,"monthly, no equity word",1523289,Destra Multi-Alternative Fund,Destra Multi-Alternative Fund Common Stock,NYSE,12,2026-12-05
+DMB,muni,name,1565381,"BNY Mellon Municipal Bond Infrastructure Fund, Inc.","BNY Mellon Municipal Bond Infrastructure Fund, Inc. Common Stock",NYSE,12,2026-12-05
+DMO,taxable_bond,"monthly, no equity word",1478102,Western Asset Mortgage Opportunity Fund Inc.,Western Asset Mortgage Opportunity Fund Inc. Common Stock,NYSE,12,2026-12-05
+DNP,other,"equity, real-asset or option word in the name",806628,DNP SELECT INCOME FUND INC,"DNP Select Income Fund, Inc. Common Stock",NYSE,12,2026-12-05
+DPG,other,"equity, real-asset or option word in the name",1515671,Duff & Phelps Utility & Infrastructure Fund Inc.,Duff & Phelps Utility and Infrastructure Fund Inc.,NYSE,12,2026-12-05
+DSL,taxable_bond,"monthly, no equity word",1566388,DoubleLine Income Solutions Fund,DoubleLine Income Solutions Fund Common Shares of Beneficial Interests,NYSE,12,2026-12-05
+DSM,muni,name,855887,"BNY MELLON STRATEGIC MUNICIPAL BOND FUND, INC.","BNY Mellon Strategic Municipal Bond Fund, Inc. Common Stock",NYSE,12,2026-12-05
+DSU,taxable_bond,"monthly, no equity word",1051003,"BLACKROCK DEBT STRATEGIES FUND, INC.","Blackrock Debt Strategies Fund, Inc. Common Stock",NYSE,12,2026-12-05
+DTF,muni,name,879535,DTF TAX-FREE INCOME 2028 TERM FUND INC,DTF Tax-Free Income 2028 Term Fund Inc. Common Stock,NYSE,12,2026-12-05
+DXR,other,no distribution on the feed,27367,DAXOR CORP,Daxor Corporation - Closed End Fund,Nasdaq,,2026-12-05
+DXYZ,other,"equity, real-asset or option word in the name",1843974,Destiny Tech100 Inc.,Destiny Tech100 Inc. Common Stock,NYSE,,2026-12-05
+EAD,taxable_bond,"monthly, no equity word",1210123,ALLSPRING INCOME OPPORTUNITIES FUND,Allspring Income Opportunities Fund Common Shares,NYSE,12,2026-12-05
+EARN,taxable_bond,"monthly, no equity word",1560672,Ellington Credit Co,Ellington Credit Company Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+ECAT,other,"equity, real-asset or option word in the name",1864843,BlackRock ESG Capital Allocation Term Trust,BlackRock ESG Capital Allocation Term Trust Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+ECC,taxable_bond,"monthly, no equity word",1604174,Eagle Point Credit Co,Eagle Point Credit Company Common Share of Beneficial Interest,NYSE,12,2026-12-05
+ECF,other,"equity, real-asset or option word in the name",793040,ELLSWORTH GROWTH & INCOME FUND LTD,Ellsworth Growth and Income Fund Ltd.,NYSE,4,2026-12-05
+EDD,other,4 distributions in 365 days: not monthly,1388141,"Morgan Stanley Emerging Markets Domestic Debt Fund, Inc.","Morgan Stanley Emerging Markets Domestic Debt Fund, Inc. Common Stock",NYSE,4,2026-12-05
+EDF,taxable_bond,"monthly, no equity word",1501103,Virtus Stone Harbor Emerging Markets Income Fund,Virtus Stone Harbor Emerging Markets Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+EEA,other,"equity, real-asset or option word in the name",791718,"EUROPEAN EQUITY FUND, INC / MD","The European Equity Fund, Inc. Common Stock",NYSE,2,2026-12-05
+EFR,taxable_bond,"monthly, no equity word",1258623,Eaton Vance Senior Floating-Rate Trust,Eaton Vance Senior Floating-Rate Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+EFT,taxable_bond,"monthly, no equity word",1288992,Eaton Vance Floating-Rate Income Trust,Eaton Vance Floating Rate Income Trust Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+EHI,taxable_bond,"monthly, no equity word",1228509,WESTERN ASSET GLOBAL HIGH INCOME FUND INC.,Western Asset Global High Income Fund Inc Common Stock,NYSE,12,2026-12-05
+EIC,taxable_bond,"monthly, no equity word",1754836,Eagle Point Income Co,Eagle Point Income Company Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+EIM,muni,name,1176984,Eaton Vance Municipal Bond Fund,"Eaton Vance Municipal Bond Fund Common Shares of Beneficial Interest, $.01 par value",NYSE,12,2026-12-05
+EMD,taxable_bond,"monthly, no equity word",1227862,WESTERN ASSET EMERGING MARKETS DEBT FUND INC.,Western Asset Emerging Markets Debt Fund Inc Common Stock,NYSE,12,2026-12-05
+EMF,other,4 distributions in 365 days: not monthly,809708,TEMPLETON EMERGING MARKETS FUND,Templeton Emerging Markets Fund Common Stock,NYSE,4,2026-12-05
+EMO,other,"equity, real-asset or option word in the name",1517518,ClearBridge Energy Midstream Opportunity Fund Inc.,ClearBridge Energy Midstream Opportunity Fund Inc. Common Stock,NYSE,12,2026-12-05
+EOD,other,"equity, real-asset or option word in the name",1386067,ALLSPRING GLOBAL DIVIDEND OPPORTUNITY FUND,Allspring Global Dividend Opportunity Fund Common Shares of Beneficial Interest,NYSE,4,2026-12-05
+EOI,other,"equity, real-asset or option word in the name",1300391,Eaton Vance Enhanced Equity Income Fund,Eaton Vance Enhance Equity Income Fund Eaton Vance Enhanced Equity Income Fund Shares of Beneficial Interest,NYSE,12,2026-12-05
+EOS,other,"equity, real-asset or option word in the name",1308335,Eaton Vance Enhanced Equity Income Fund II,Eaton Vance Enhance Equity Income Fund II Common Stock,NYSE,12,2026-12-05
+EOT,muni,name,1454741,Eaton Vance National Municipal Opportunities Trust,Eaton Vance Municipal Income Trust EATON VANCE NATIONAL MUNICIPAL OPPORTUNITIES TRUST,NYSE,12,2026-12-05
+ERC,taxable_bond,"monthly, no equity word",1227073,ALLSPRING MULTI-SECTOR INCOME FUND,Allspring Multi-Sector Income Fund Common Stock,NYSE,12,2026-12-05
+ERH,other,"equity, real-asset or option word in the name",1279014,ALLSPRING UTILITIES & HIGH INCOME FUND,Allspring Utilities and High Income Fund Common Shares,NYSE,12,2026-12-05
+ETB,other,"equity, real-asset or option word in the name",1308927,Eaton Vance Tax-Managed Buy-Write Income Fund,Eaton Vance Tax-Managed Buy-Write Income Fund Eaton Vance Tax-Managed Buy-Write Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+ETG,other,"equity, real-asset or option word in the name",1270523,Eaton Vance Tax-Advantaged Global Dividend Income Fund,Eaton Vance Tax-Advantaged Global Dividend Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+ETJ,other,"equity, real-asset or option word in the name",1395325,Eaton Vance Risk-Managed Diversified Equity Income Fund,Eaton Vance Risk-Managed Diversified Equity Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+ETO,other,"equity, real-asset or option word in the name",1281926,Eaton Vance Tax-Advantaged Global Dividend Opportunities Fund,Eaton Vance Tax-Advantage Global Dividend Opp Common Stock,NYSE,12,2026-12-05
+ETV,other,"equity, real-asset or option word in the name",1322436,Eaton Vance Tax-Managed Buy-Write Opportunities Fund,Eaton Vance Corporation Eaton Vance Tax-Managed Buy-Write Opportunities Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+ETW,other,"equity, real-asset or option word in the name",1322435,Eaton Vance Tax-Managed Global Buy-Write Opportunities Fund,Eaton Vance Corporation Eaton Vance Tax-Managed Global Buy-Write Opportunites Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+ETX,muni,name,1563696,Eaton Vance Municipal Income 2028 Term Trust,Eaton Vance Municipal Income 2028 Term Trust Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+ETY,other,"equity, real-asset or option word in the name",1340736,Eaton Vance Tax-Managed Diversified Equity Income Fund,"Eaton Vance Tax-Managed Diversified Equity Income Fund Common Shares of Beneficial Interest,",NYSE,12,2026-12-05
+EVF,taxable_bond,"monthly, no equity word",1070732,Eaton Vance Senior Income Trust,Eaton Vance Senior Income Trust Common Stock,NYSE,12,2026-12-05
+EVG,taxable_bond,"monthly, no equity word",1287498,Eaton Vance Short Duration Diversified Income Fund,Eaton Vance Short Diversified Income Fund Eaton Vance Short Duration Diversified Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+EVN,muni,name,1074540,Eaton Vance Municipal Income Trust,Eaton Vance Municipal Income Trust Common Stock,NYSE,12,2026-12-05
+EVT,other,"equity, real-asset or option word in the name",1253327,Eaton Vance Tax-Advantaged Dividend Income Fund,Eaton Vance Tax Advantaged Dividend Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+EVV,taxable_bond,"monthly, no equity word",1222922,Eaton Vance Ltd Duration Income Fund,Eaton Vance Limited Duration Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+EXG,other,"equity, real-asset or option word in the name",1379438,Eaton Vance Tax-Managed Global Diversified Equity Income Fund,Eaton Vance Tax-Managed Global Diversified Equity Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+FAX,other,"equity, real-asset or option word in the name",790500,"ABRDN ASIA-PACIFIC INCOME FUND, INC.","abrdn Asia-Pacific Income Fund, Inc. Common Stock",NYSE,12,2026-12-05
+FFA,other,"equity, real-asset or option word in the name",1291334,FIRST TRUST ENHANCED EQUITY INCOME FUND,First Trust Enhanced Equity Income Fund Common Shares of Beneficial Interest,NYSE,4,2026-12-05
+FFC,taxable_bond,"monthly, no equity word",1174164,Flaherty & Crumrine PREFERRED & INCOME SECURITIES FUND INC,Flaherty & Crumrine Preferred and Income Securities Fund Incorporated,NYSE,12,2026-12-05
+FINS,taxable_bond,"monthly, no equity word",1745059,Angel Oak Financial Strategies Income Term Trust,Angel Oak Financial Strategies Income Term Trust Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+FLC,other,"equity, real-asset or option word in the name",1245648,FLAHERTY & CRUMRINE TOTAL RETURN FUND INC,Flaherty & Crumrine Total Return Fund Inc Common Stock,NYSE,12,2026-12-05
+FMN,muni,name,1199004,Federated Hermes Premier Municipal Income Fund,Federated Hermes Premier Municipal Income Fund,NYSE,12,2026-12-05
+FMY,taxable_bond,"monthly, no equity word",1319183,FIRST TRUST MORTGAGE INCOME FUND,First Trust Mortgage Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+FOF,taxable_bond,"monthly, no equity word",1375340,"Cohen & Steers Closed-End Opportunity Fund, Inc.","Cohen & Steers Closed-End Opportunity Fund, Inc. Common Stock",NYSE,12,2026-12-05
+FPF,taxable_bond,"monthly, no equity word",1567569,First Trust Intermediate Duration Preferred & Income Fund,First Trust Intermediate Duration Preferred & Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+FRA,taxable_bond,"monthly, no equity word",1259708,"BLACKROCK FLOATING RATE INCOME STRATEGIES FUND, INC.",Blackrock Floating Rate Income Strategies Fund Inc  Common Stock,NYSE,12,2026-12-05
+FSCO,taxable_bond,"monthly, no equity word",1568194,FS Credit Opportunities Corp.,FS Credit Opportunities Corp. Common Stock,NYSE,12,2026-12-05
+FSSL,other,BDC word in the name,2065812,FS Specialty Lending Fund,FS Specialty Lending Fund Common Shares of Beneficial Interest,NYSE,11,2026-12-05
+FT,taxable_bond,"monthly, no equity word",833040,FRANKLIN UNIVERSAL TRUST,Franklin Universal Trust Common Stock,NYSE,12,2026-12-05
+FTF,taxable_bond,"monthly, no equity word",1233087,FRANKLIN LTD DURATION INCOME TRUST,Franklin Limited Duration Income Trust Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+FTHY,taxable_bond,"monthly, no equity word",1810523,FIRST TRUST HIGH YIELD OPPORTUNITIES 2027 TERM FUND,First Trust High Yield Opportunities 2027 Term Fund Common Stock,NYSE,12,2026-12-05
+FUND,other,"equity, real-asset or option word in the name",825202,SPROTT FOCUS TRUST INC.,"Sprott Focus Trust, Inc. - Closed End Fund",Nasdaq,4,2026-12-05
+GAB,other,"equity, real-asset or option word in the name",794685,GABELLI EQUITY TRUST INC,"Gabelli Equity Trust, Inc. (The) Common Stock",NYSE,4,2026-12-05
+GAM,other,1 distributions in 365 days: not monthly,40417,GENERAL AMERICAN INVESTORS CO INC,"General American Investors, Inc. Common Stock",NYSE,1,2026-12-05
+GBAB,taxable_bond,"monthly, no equity word",1495825,Guggenheim Taxable Municipal Bond & Investment Grade Debt Trust,Guggenheim Taxable Municipal Bond & Investment Grade Debt Trust Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+GCV,other,"equity, real-asset or option word in the name",845611,GABELLI CONVERTIBLE & INCOME SECURITIES FUND INC,"Gabelli Convertible and Income Securities Fund, Inc. (The) Common Stock",NYSE,4,2026-12-05
+GDL,other,4 distributions in 365 days: not monthly,1378701,GDL FUND,"GDL Fund, The Common Shares of Beneficial Interest",NYSE,4,2026-12-05
+GDO,taxable_bond,"monthly, no equity word",1472341,WESTERN ASSET GLOBAL CORPORATE OPPORTUNITY FUND INC.,Western Asset Global Corporate Opportunity Fund Inc. Common Stock,NYSE,12,2026-12-05
+GDV,other,"equity, real-asset or option word in the name",1260729,GABELLI DIVIDEND & INCOME TRUST,Gabelli Dividend & Income Trust Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+GF,other,"equity, real-asset or option word in the name",858706,NEW GERMANY FUND INC,"New Germany Fund, Inc. (The) Common Stock",NYSE,2,2026-12-05
+GGN,other,"equity, real-asset or option word in the name",1313510,"GAMCO Global Gold, Natural Resources & Income Trust","GAMCO Global Gold, Natural Resources & Income Trust",NYSE,12,2026-12-05
+GGT,other,"equity, real-asset or option word in the name",921671,GABELLI MULTIMEDIA TRUST INC.,"Gabelli Multi-Media Trust, Inc. (The) Common Stock",NYSE,12,2026-12-05
+GGZ,other,"equity, real-asset or option word in the name",1585855,Gabelli Global Small & Mid Cap Value Trust,Gabelli Global Small and Mid Cap Value Trust (The) Common Shares of Beneficial Interest,NYSE,4,2026-12-05
+GHY,taxable_bond,"monthly, no equity word",1554697,"PGIM Global High Yield Fund, Inc.","PGIM Global High Yield Fund, Inc.",NYSE,12,2026-12-05
+GLO,taxable_bond,"monthly, no equity word",1350869,Clough Global Opportunities Fund,Clough Global Opportunities Fund Common Stock,NYSE,12,2026-12-05
+GLQ,other,"equity, real-asset or option word in the name",1316463,Clough Global Equity Fund,Clough Global Equity Fund Clough Global Equity Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+GLU,other,"equity, real-asset or option word in the name",1282957,GABELLI GLOBAL UTILITY & INCOME TRUST,Gabelli Global Utility Common Shares of Beneficial Ownership,NYSE,12,2026-12-05
+GLV,other,"equity, real-asset or option word in the name",1288795,Clough Global Dividend & Income Fund,Clough Global Dividend and Income Fund Common Shares of beneficial interest,NYSE,12,2026-12-05
+GNT,other,"equity, real-asset or option word in the name",1438893,"GAMCO Natural Resources, Gold & Income Trust","GAMCO Natural Resources, Gold & Income Trust",NYSE,12,2026-12-05
+GOF,taxable_bond,"monthly, no equity word",1380936,GUGGENHEIM STRATEGIC OPPORTUNITIES FUND,Guggenheim Strategic Opportunities Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+GRF,other,"equity, real-asset or option word in the name",850027,"EAGLE CAPITAL GROWTH FUND, INC.","Eagle Capital Growth Fund, Inc. Common Stock",NYSE,1,2026-12-05
+GRX,other,"equity, real-asset or option word in the name",1391437,Gabelli Healthcare & WellnessRx Trust,The Gabelli Healthcare & Wellness Trust Common Shares of Beneficial Interest,NYSE,4,2026-12-05
+GUG,other,"equity, real-asset or option word in the name",1864208,Guggenheim Active Allocation Fund,Guggenheim Active Allocation Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+GUT,other,"equity, real-asset or option word in the name",1080720,GABELLI UTILITY TRUST,Gabelli Utility Trust (The) Common Stock,NYSE,12,2026-12-05
+HEQ,other,4 distributions in 365 days: not monthly,1496749,John Hancock Diversified Income Fund,John Hancock Diversified Income Fund Common Shares of Beneficial Interest,NYSE,4,2026-12-05
+HERZ,taxable_bond,"monthly, no equity word",880406,"Herzfeld Credit Income Fund, Inc","Herzfeld Credit Income Fund, Inc.  - Closed End Fund",Nasdaq,10,2026-12-05
+HFRO,taxable_bond,"monthly, no equity word",1710680,HIGHLAND OPPORTUNITIES & INCOME FUND,Highland Opportunities and Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+HGLB,other,"equity, real-asset or option word in the name",1622148,HIGHLAND GLOBAL ALLOCATION FUND,Highland Global Allocation Fund Common Stock,NYSE,12,2026-12-05
+HIO,taxable_bond,"monthly, no equity word",910068,WESTERN ASSET HIGH INCOME OPPORTUNITY FUND INC.,"Western Asset High Income Opportunity Fund, Inc. Common Stock",NYSE,12,2026-12-05
+HIX,taxable_bond,"monthly, no equity word",1058239,WESTERN ASSET HIGH INCOME FUND II INC.,Western Asset High Income Fund II Inc. Common Stock,NYSE,12,2026-12-05
+HPF,taxable_bond,"monthly, no equity word",1189740,JOHN HANCOCK PREFERRED INCOME FUND II,John Hancock Pfd Income Fund II Pfd Income Fund II,NYSE,12,2026-12-05
+HPI,taxable_bond,"monthly, no equity word",1176199,JOHN HANCOCK PREFERRED INCOME FUND,John Hancock Preferred Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+HPS,taxable_bond,"monthly, no equity word",1215913,JOHN HANCOCK PREFERRED INCOME FUND III,John Hancock Preferred Income Fund III Preferred Income Fund III,NYSE,12,2026-12-05
+HQH,other,"equity, real-asset or option word in the name",805267,abrdn Healthcare Investors,abrdn Healthcare Investors Shares of Beneficial Interest,NYSE,4,2026-12-05
+HQL,other,"equity, real-asset or option word in the name",884121,abrdn Life Sciences Investors,abrdn Life Sciences Investors Shares of Beneficial Interest,NYSE,4,2026-12-05
+HTD,other,"equity, real-asset or option word in the name",1260041,JOHN HANCOCK TAX-ADVANTAGED DIVIDEND INCOME FUND,John Hancock Tax Advantaged Dividend Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+HYI,taxable_bond,"monthly, no equity word",1497186,Western Asset High Yield Opportunity Fund Inc.,Western Asset High Yield Opportunity Fund Inc. Common Stock,NYSE,12,2026-12-05
+HYT,taxable_bond,"monthly, no equity word",1222401,"BLACKROCK CORPORATE HIGH YIELD FUND, INC.","Blackrock Corporate High Yield Fund, Inc. Common Stock",NYSE,12,2026-12-05
+IAF,other,"equity, real-asset or option word in the name",779336,"ABRDN AUSTRALIA EQUITY FUND, INC.","abrdn Australia Equity Fund, Inc. Common Stock",NYSE,4,2026-12-05
+IDE,other,"equity, real-asset or option word in the name",1417802,"Voya Infrastructure, Industrials & Materials Fund","Voya Infrastructure, Industrials and Materials Fund Common Shares of Beneficial Interest",NYSE,12,2026-12-05
+IFN,other,"equity, real-asset or option word in the name",917100,"ABERDEEN INDIA FUND, INC.","Aberdeen India Fund, Inc. Common Stock",NYSE,4,2026-12-05
+IGA,other,"equity, real-asset or option word in the name",1332943,Voya Global Advantage & Premium Opportunity Fund,Voya Global Advantage and Premium Opportunity Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+IGD,other,"equity, real-asset or option word in the name",1285890,Voya GLOBAL EQUITY DIVIDEND & PREMIUM OPPORTUNITY FUND,Voya Global Equity Dividend and Premium Opportunity Fund,NYSE,12,2026-12-05
+IGI,taxable_bond,"monthly, no equity word",1462586,Western Asset Investment Grade Opportunity Trust Inc.,Western Asset Investment Grade Opportunity Trust Inc. Common Stock,NYSE,12,2026-12-05
+IGR,other,"equity, real-asset or option word in the name",1268884,CBRE GLOBAL REAL ESTATE INCOME FUND,CBRE Global Real Estate Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+IIF,other,"equity, real-asset or option word in the name",916618,"MORGAN STANLEY INDIA INVESTMENT FUND, INC.","Morgan Stanley India Investment Fund, Inc. Common Stock",NYSE,1,2026-12-05
+IIM,muni,name,885601,Invesco Value Municipal Income Trust,Invesco Value Municipal Income Trust Common Stock,NYSE,12,2026-12-05
+IQI,muni,name,885125,Invesco Quality Municipal Income Trust,Invesco Quality Municipal Income Trust Common Stock,NYSE,12,2026-12-05
+ISD,taxable_bond,"monthly, no equity word",1534880,"PGIM High Yield Bond Fund, Inc.","PGIM High Yield Bond Fund, Inc.",NYSE,12,2026-12-05
+IVAI,other,no distribution on the feed,2077345,Ives Ultra AI Opportunities Inc.,Ives Ultra AI Opportunities Inc. Common Stock,NYSE,,2026-12-05
+JCE,other,"equity, real-asset or option word in the name",1385763,Nuveen Core Equity Alpha Fund,Nuveen Core Equity Alpha Fund Common Shares of Beneficial Interest,NYSE,4,2026-12-05
+JFR,taxable_bond,"monthly, no equity word",1276533,NUVEEN FLOATING RATE INCOME FUND,Nuveen Floating Rate Income Fund Common Stock,NYSE,12,2026-12-05
+JGH,taxable_bond,"monthly, no equity word",1615905,Nuveen Global Credit Income Fund,Nuveen Global Credit Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+JHI,other,4 distributions in 365 days: not monthly,759828,JOHN HANCOCK INVESTORS TRUST,John Hancock Investors Trust Common Stock,NYSE,4,2026-12-05
+JHS,other,4 distributions in 365 days: not monthly,759866,JOHN HANCOCK INCOME SECURITIES TRUST,John Hancock Income Securities Trust Common Stock,NYSE,4,2026-12-05
+JLS,taxable_bond,"monthly, no equity word",1472215,Nuveen Mortgage & Income Fund/MA/,Nuveen Mortgage and Income Fund,NYSE,12,2026-12-05
+JMM,taxable_bond,"monthly, no equity word",838131,Nuveen Multi-Market Income Fund,Nuveen Multi-Market Income Fund (MA),NYSE,12,2026-12-05
+JOF,other,"equity, real-asset or option word in the name",859796,JAPAN SMALLER CAPITALIZATION FUND INC,Japan Smaller Capitalization Fund Inc Common Stock,NYSE,12,2026-12-05
+JPC,taxable_bond,"monthly, no equity word",1216583,Nuveen Preferred & Income Opportunities Fund,Nuveen Preferred & Income Opportunities Fund,NYSE,12,2026-12-05
+JQC,taxable_bond,"monthly, no equity word",1227476,Nuveen Credit Strategies Income Fund,Nuveen Credit Strategies Income Fund Shares of Beneficial Interest,NYSE,12,2026-12-05
+JRI,other,"equity, real-asset or option word in the name",1539337,Nuveen Real Asset Income & Growth Fund,Nuveen Real Asset Income and Growth Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+JRS,other,"equity, real-asset or option word in the name",1158289,NUVEEN REAL ESTATE INCOME FUND,Nuveen Real Estate Income Fund Common Shares of Beneficial Interest,NYSE,4,2026-12-05
+KF,other,"equity, real-asset or option word in the name",748691,KOREA FUND INC,"Korea Fund, Inc. (The) New Common Stock",NYSE,1,2026-12-05
+KIO,taxable_bond,"monthly, no equity word",1515940,KKR Income Opportunities Fund,KKR Income Opportunities Fund Common Shares,NYSE,12,2026-12-05
+KYN,other,"equity, real-asset or option word in the name",1293613,"Kayne Anderson Energy Infrastructure Fund, Inc.","Kayne Anderson Energy Infrastructure Fund, Inc.",NYSE,12,2026-12-05
+LDP,taxable_bond,"monthly, no equity word",1548717,"Cohen & Steers Ltd Duration Preferred & Income Fund, Inc.","Cohen & Steers Limited Duration Preferred and Income Fund, Inc.",NYSE,12,2026-12-05
+LEO,muni,name,818972,"BNY MELLON STRATEGIC MUNICIPALS, INC.","BNY Mellon Strategic Municipals, Inc. Common Stock",NYSE,12,2026-12-05
+LGI,other,"equity, real-asset or option word in the name",1278211,LAZARD GLOBAL TOTAL RETURN & INCOME FUND INC,Lazard Global Total Return and Income Fund Common Stock,NYSE,12,2026-12-05
+MCI,other,4 distributions in 365 days: not monthly,275694,BARINGS CORPORATE INVESTORS,Barings Corporate Investors Common Stock,NYSE,4,2026-12-05
+MCN,other,"equity, real-asset or option word in the name",1289868,XAI Madison Equity Premium Income Fund,XAI Madison Equity Premium Income Fund Common Shares,NYSE,12,2026-12-05
+MEGI,other,"equity, real-asset or option word in the name",1855066,NYLIM CBRE Global Infrastructure Megatrends Term Fund,NYLIM CBRE Global Infrastructure Megatrends Term Fund Common Shares,NYSE,12,2026-12-05
+MFM,muni,name,801961,ABERDEEN MUNICIPAL INCOME FUND,Aberdeen Municipal Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+MGF,taxable_bond,"monthly, no equity word",811922,ABERDEEN GOVERNMENT MARKETS INCOME FUND,Aberdeen Government Markets Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+MHD,muni,name,1034665,"BLACKROCK MUNIHOLDINGS FUND, INC.","Blackrock MuniHoldings Fund, Inc. Common Stock",NYSE,12,2026-12-05
+MHF,muni,name,830487,WESTERN ASSET MUNICIPAL HIGH INCOME FUND INC.,"Western Asset Municipal High Income Fund, Inc. Common Stock",NYSE,12,2026-12-05
+MIN,taxable_bond,"monthly, no equity word",826735,ABERDEEN INTERMEDIATE INCOME FUND,Aberdeen Intermediate Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+MIY,muni,name,890393,"BLACKROCK MUNIYIELD MICHIGAN QUALITY FUND, INC.","Blackrock MuniYield Michigan Quality Fund, Inc. Common Stock",NYSE,12,2026-12-05
+MMD,muni,name,1518557,NYLIM MacKay DefinedTerm Muni Opportunities Fund,NYLIM MacKay DefinedTerm Muni Opportunities Fund Common Shares,NYSE,12,2026-12-05
+MMT,taxable_bond,"monthly, no equity word",809173,ABERDEEN MULTI-MARKET INCOME FUND,Aberdeen Multi-Market Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+MMU,muni,name,886043,WESTERN ASSET MANAGED MUNICIPALS FUND INC.,"Western Asset Managed Municipals Fund, Inc. Common Stock",NYSE,12,2026-12-05
+MPA,muni,name,891038,BLACKROCK MUNIYIELD PENNSYLVANIA QUALITY FUND,Blackrock MuniYield Pennsylvania Quality Fund Common Stock,NYSE,12,2026-12-05
+MPV,other,4 distributions in 365 days: not monthly,831655,BARINGS PARTICIPATION INVESTORS,Barings Participation Investors Common Stock,NYSE,4,2026-12-05
+MQY,muni,name,890196,"BLACKROCK MUNIYIELD QUALITY FUND, INC.","Blackrock MuniYield Quality Fund, Inc. Common Stock",NYSE,12,2026-12-05
+MSD,other,4 distributions in 365 days: not monthly,904112,MORGAN STANLEY EMERGING MARKETS DEBT FUND INC,"Morgan Stanley Emerging Markets Debt Fund, Inc. Common Stock",NYSE,4,2026-12-05
+MUA,muni,name,901243,"BLACKROCK MUNIASSETS FUND, INC.","Blackrock MuniAssets Fund, Inc Common Stock",NYSE,12,2026-12-05
+MUC,muni,name,1051004,"BLACKROCK MUNIHOLDINGS CALIFORNIA QUALITY FUND, INC.","Blackrock MuniHoldings California Quality Fund, Inc.  Common Stock",NYSE,12,2026-12-05
+MUJ,muni,name,1053988,"BLACKROCK MUNIHOLDINGS NEW JERSEY QUALITY FUND, INC.","Blackrock MuniHoldings New Jersey Quality Fund, Inc. Common Stock",NYSE,12,2026-12-05
+MXE,other,"equity, real-asset or option word in the name",863900,MEXICO EQUITY & INCOME FUND INC,"Mexico Equity and Income Fund, Inc. (The) Common Stock",NYSE,1,2026-12-05
+MXF,other,"equity, real-asset or option word in the name",65433,MEXICO FUND INC,"Mexico Fund, Inc. (The) Common Stock",NYSE,4,2026-12-05
+MYI,muni,name,883412,"BLACKROCK MUNIYIELD QUALITY FUND III, INC.","Blackrock MuniYield Quality Fund III, Inc Common Stock",NYSE,12,2026-12-05
+MYN,muni,name,882150,"BLACKROCK MUNIYIELD NEW YORK QUALITY FUND, INC.","Blackrock MuniYield New York Quality Fund, Inc.Common Stock",NYSE,12,2026-12-05
+NAC,muni,name,1074952,Nuveen California Quality Municipal Income Fund,Nuveen California Quality Municipal Income Fund,NYSE,12,2026-12-05
+NAD,muni,name,1083839,Nuveen Quality Municipal Income Fund,Nuveen Municipal Income Fund Shares of Beneficial Interest,NYSE,12,2026-12-05
+NAN,muni,name,1074769,NUVEEN NEW YORK QUALITY MUNICIPAL INCOME FUND,Nuveen New York Quality Municipal Income Fund Common Stock,NYSE,12,2026-12-05
+NAZ,muni,name,892992,NUVEEN ARIZONA QUALITY MUNICIPAL INCOME FUND,Nuveen Arizona Quality Municipal Income Fund Common Stock,NYSE,12,2026-12-05
+NBB,taxable_bond,"monthly, no equity word",1478888,Nuveen Taxable Municipal Income Fund,Nuveen Taxable Municipal Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+NBH,muni,name,1178839,NEUBERGER MUNICIPAL FUND INC.,Neuberger Municipal Fund Inc. Common Stock,NYSE,12,2026-12-05
+NBXG,taxable_bond,"monthly, no equity word",1843181,Neuberger Next Generation Connectivity Fund Inc.,Neuberger Next Generation Connectivity Fund Inc. Common Stock,NYSE,12,2026-12-05
+NCA,muni,name,818851,NUVEEN CALIFORNIA MUNICIPAL INCOME FUND,Nuveen California Municipal Income Fund Common Stock,NYSE,12,2026-12-05
+NCV,other,"equity, real-asset or option word in the name",1214935,Virtus Convertible & Income Fund,Virtus Convertible & Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+NCZ,other,"equity, real-asset or option word in the name",1227857,Virtus Convertible & Income Fund II,Virtus Convertible & Income Fund II Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+NDMO,muni,name,1793129,Nuveen Dynamic Municipal Opportunities Fund,Nuveen Dynamic Municipal Opportunities Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+NEA,muni,name,1195737,Nuveen AMT-Free Quality Municipal Income Fund,Nuveen AMT-Free Municipal Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+NFJ,other,"equity, real-asset or option word in the name",1260563,"Virtus Dividend, Interest & Premium Strategy Fund","Virtus Dividend, Interest & Premium Strategy Fund Common Shares of Beneficial Interest",NYSE,4,2026-12-05
+NHS,taxable_bond,"monthly, no equity word",1487610,Neuberger High Yield Strategies Fund Inc.,Neuberger High Yield Strategies Fund Inc. Common Stock,NYSE,12,2026-12-05
+NIE,other,"equity, real-asset or option word in the name",1383441,Virtus Equity & Convertible Income Fund,Virtus Equity & Convertible Income Fund Common Shares of Beneficial Interest,NYSE,5,2026-12-05
+NIM,muni,name,890119,NUVEEN SELECT MATURITIES MUNICIPAL FUND,Nuveen Select Maturities Municipal Fund Common Stock,NYSE,12,2026-12-05
+NKX,muni,name,1195738,NUVEEN CALIFORNIA AMT-FREE QUALITY MUNICIPAL INCOME FUND,Nuveen California AMT-Free Quality Municipal Income Fund,NYSE,12,2026-12-05
+NMAI,taxable_bond,"monthly, no equity word",1861115,Nuveen Multi-Asset Income Fund,Nuveen Multi-Asset Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+NMCO,muni,name,1774342,Nuveen Municipal Credit Opportunities Fund,Nuveen Municipal Credit Opportunities Fund Common Shares,NYSE,12,2026-12-05
+NMI,muni,name,830271,NUVEEN MUNICIPAL INCOME FUND INC,"Nuveen Municipal High Income Fund, Inc. Common Stock",NYSE,12,2026-12-05
+NML,other,"equity, real-asset or option word in the name",1562051,Neuberger Energy Infrastructure & Income Fund Inc.,Neuberger Energy Infrastructure and Income Fund Inc. Common Stock,NYSE,12,2026-12-05
+NMS,muni,name,1607997,Nuveen Minnesota Quality Municipal Income Fund,Nuveen Minnesota Quality Municipal Income Fund ,NYSE,12,2026-12-05
+NMT,muni,name,897419,NUVEEN MASSACHUSETTS QUALITY MUNICIPAL INCOME FUND,Nuveen Massachusetts Quality Municipal Income Fund Common Stock,NYSE,12,2026-12-05
+NMZ,muni,name,1266585,NUVEEN MUNICIPAL HIGH INCOME OPPORTUNITY FUND,"Nuveen Municipal High Income Opportunity Fund Common Stock, $0.01 par value, per share",NYSE,13,2026-12-05
+NNY,muni,name,818850,NUVEEN NEW YORK MUNICIPAL INCOME FUND,Nuveen New York Municipal Income Fund Common Stock,NYSE,12,2026-12-05
+NPCT,taxable_bond,"monthly, no equity word",1835068,Nuveen Credit & Impact Bond Fund,Nuveen Credit and Impact Bond Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+NPFD,taxable_bond,"monthly, no equity word",1865389,Nuveen Variable Rate Preferred & Income Fund,Nuveen Variable Rate Preferred & Income Fund Common Shares,NYSE,12,2026-12-05
+NPV,muni,name,897421,NUVEEN VIRGINIA QUALITY MUNICIPAL INCOME FUND,Nuveen Virginia Quality Municipal Income Fund Common Stock,NYSE,12,2026-12-05
+NRK,muni,name,1195739,NUVEEN NEW YORK AMT-FREE QUALITY MUNICIPAL INCOME FUND,Nuveen New York AMT-Free Quality Municipal Income Fund ,NYSE,12,2026-12-05
+NRO,other,"equity, real-asset or option word in the name",1261166,NEUBERGER REAL ESTATE SECURITIES INCOME FUND INC,Neuberger Real Estate Securities Income Fund Inc. Common Stock,NYSE,12,2026-12-05
+NUV,muni,name,812801,NUVEEN MUNICIPAL VALUE FUND INC,"Nuveen Municipal Value Fund, Inc. Common Stock",NYSE,12,2026-12-05
+NUW,muni,name,1450445,Nuveen AMT-Free Municipal Value Fund,Nuveen AMT-Free Municipal Value Fund,NYSE,12,2026-12-05
+NVG,muni,name,1090116,Nuveen AMT-Free Municipal Credit Income Fund,Nuveen AMT-Free Municipal Credit Income Fund ,NYSE,12,2026-12-05
+NXG,other,"equity, real-asset or option word in the name",1506488,NXG NextGen Infrastructure Income Fund,NXG NextGen Infrastructure Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+NXP,muni,name,883618,NUVEEN SELECT TAX FREE INCOME PORTFOLIO,Nuveen Select Tax Free Income Portfolio Common Stock,NYSE,12,2026-12-05
+NZF,muni,name,1137887,Nuveen Municipal Credit Income Fund,Nuveen Municipal Credit Income Fund ,NYSE,12,2026-12-05
+OCCI,taxable_bond,"monthly, no equity word",1716951,"OFS Credit Company, Inc.","OFS Credit Company, Inc. - Closed End Fund",Nasdaq,12,2026-12-05
+OIA,muni,name,835333,Invesco Municipal Income Opportunities Trust,Invesco Municipal Income Opportunities Trust Common Stock,NYSE,12,2026-12-05
+OPP,taxable_bond,"monthly, no equity word",1678130,"RiverNorth/DoubleLine Strategic Opportunity Fund, Inc.","RiverNorth/DoubleLine Strategic Opportunity Fund, Inc. Common Stock",NYSE,12,2026-12-05
+OXLC,other,BDC word in the name,1495222,Oxford Lane Capital Corp.,Oxford Lane Capital Corp. - Closed End Fund,Nasdaq,12,2026-12-05
+PAI,taxable_bond,"monthly, no equity word",75398,Western Asset Investment Grade Income Fund Inc.,Western Asset Investment Grade Income Fund Inc.,NYSE,12,2026-12-05
+PAXS,taxable_bond,"monthly, no equity word",1886878,PIMCO Access Income Fund,PIMCO Access Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+PCF,taxable_bond,"monthly, no equity word",810943,HIGH INCOME SECURITIES FUND,High Income Securities Fund Common Stock,NYSE,12,2026-12-05
+PCM,taxable_bond,"monthly, no equity word",908187,"PCM FUND, INC.","PCM Fund, Inc. Common Stock",NYSE,12,2026-12-05
+PCN,taxable_bond,"monthly, no equity word",1160990,PIMCO CORPORATE & INCOME STRATEGY FUND,Pimco Corporate & Income Strategy Fund Common Stock,NYSE,12,2026-12-05
+PCQ,muni,name,1140411,PIMCO CALIFORNIA MUNICIPAL INCOME FUND,PIMCO California Municipal Income Fund Common Stock,NYSE,12,2026-12-05
+PDCC,taxable_bond,"monthly, no equity word",1998043,Pearl Diver Credit Co Inc.,Pearl Diver Credit Company Inc. Common Stock,NYSE,12,2026-12-05
+PDI,taxable_bond,"monthly, no equity word",1510599,PIMCO Dynamic Income Fund,PIMCO Dynamic Income Fund Common Stock,NYSE,12,2026-12-05
+PDO,taxable_bond,"monthly, no equity word",1798618,PIMCO Dynamic Income Opportunities Fund,PIMCO Dynamic Income Opportunities Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+PDT,other,"equity, real-asset or option word in the name",855886,JOHN HANCOCK PREMIUM DIVIDEND FUND,John Hancock Premium Dividend Fund,NYSE,12,2026-12-05
+PDX,taxable_bond,"monthly, no equity word",1756908,PIMCO Dynamic Income Strategy Fund,PIMCO Dynamic Income Strategy Fund Common Shares of Beneficial Interest,NYSE,13,2026-12-05
+PEO,other,"equity, real-asset or option word in the name",216851,"ADAMS NATURAL RESOURCES FUND, INC.","Adams Natural Resources Fund, Inc. Common Stock",NYSE,4,2026-12-05
+PFD,taxable_bond,"monthly, no equity word",868578,FLAHERTY & CRUMRINE PREFERRED & INCOME FUND INC,Flaherty & Crumrine Preferred and Income Fund Incorporated,NYSE,12,2026-12-05
+PFL,taxable_bond,"monthly, no equity word",1244183,PIMCO INCOME STRATEGY FUND,PIMCO Income Strategy Fund Shares of Beneficial Interest,NYSE,12,2026-12-05
+PFN,taxable_bond,"monthly, no equity word",1296250,PIMCO Income Strategy Fund II,PIMCO Income Strategy Fund II,NYSE,12,2026-12-05
+PFO,taxable_bond,"monthly, no equity word",882071,Flaherty & Crumrine PREFERRED & INCOME OPPORTUNITY FUND INC,Flaherty & Crumrine Preferred and Income Opportunity Fund Incorporated,NYSE,12,2026-12-05
+PGP,other,"equity, real-asset or option word in the name",1318025,PIMCO Global StocksPLUS & Income Fund,Pimco Global StocksPlus & Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+PGZ,other,"equity, real-asset or option word in the name",1557523,Principal Real Estate Income Fund,Principal Real Estate Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+PHK,taxable_bond,"monthly, no equity word",1219360,PIMCO HIGH INCOME FUND,Pimco High Income Fund,NYSE,12,2026-12-05
+PIM,taxable_bond,"monthly, no equity word",830622,FRANKLIN MASTER INTERMEDIATE INCOME TRUST,Franklin Master Intermediate Income Trust Shares of Beneficial Interest,NYSE,12,2026-12-05
+PML,muni,name,1170299,PIMCO MUNICIPAL INCOME FUND II,Pimco Municipal Income Fund II Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+PMM,muni,name,844790,FRANKLIN MANAGED MUNICIPAL INCOME TRUST,Franklin Managed Municipal Income Trust Shares of Beneficial Interest,NYSE,12,2026-12-05
+PMO,muni,name,900422,FRANKLIN MUNICIPAL OPPORTUNITIES TRUST,Franklin Municipal Opportunities Trust Shares of Beneficial Interest,NYSE,12,2026-12-05
+PNI,muni,name,1170311,PIMCO NEW YORK MUNICIPAL INCOME FUND II,Pimco New York Municipal Income Fund II Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+PPT,taxable_bond,"monthly, no equity word",827773,FRANKLIN PREMIER INCOME TRUST,Franklin Premier Income Trust Shares of Beneficial Interest,NYSE,12,2026-12-05
+PSF,taxable_bond,"monthly, no equity word",1498612,"Cohen & Steers Select Preferred & Income Fund, Inc.","Cohen & Steers Select Preferred and Income Fund, Inc. Common Stock",NYSE,12,2026-12-05
+PSUS,other,no distribution on the feed,2002660,"Pershing Square USA, Ltd.","Pershing Square USA, Ltd. Common Shares",NYSE,,2026-12-05
+PTA,other,"equity, real-asset or option word in the name",1793882,Cohen & Steers Tax-Advantaged Preferred Securities & Income Fund,Cohen & Steers Tax-Advantaged Preferred Securities and Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+PTY,taxable_bond,"monthly, no equity word",1190935,PIMCO CORPORATE & INCOME OPPORTUNITY FUND,Pimco Corporate & Income Opportunity Fund,NYSE,12,2026-12-05
+PWRL,other,2 distributions in 365 days: not monthly,2052053,Powerlaw Corp.,Powerlaw Corp. - Common Stock,Nasdaq,2,2026-12-05
+QQQX,other,4 distributions in 365 days: not monthly,1608741,Nuveen NASDAQ 100 Dynamic Overwrite Fund,Nuveen NASDAQ 100 Dynamic Overwrite Fund - Closed End Fund,Nasdaq,4,2026-12-05
+RA,other,"equity, real-asset or option word in the name",1655099,Brookfield Real Assets Income Fund Inc.,Brookfield Real Assets Income Fund Inc. Common Stock,NYSE,12,2026-12-05
+RCG,other,1 distributions in 365 days: not monthly,919567,"RENN Fund, Inc.","RENN Fund, Inc Common Stock",NYSE,1,2026-12-05
+RCS,taxable_bond,"monthly, no equity word",916183,"PIMCO STRATEGIC INCOME FUND, INC.","PIMCO Strategic Income Fund, Inc.",NYSE,12,2026-12-05
+RFI,other,"equity, real-asset or option word in the name",891290,COHEN & STEERS TOTAL RETURN REALTY FUND INC,"Cohen & Steers Total Return Realty Fund, Inc. Common Stock",NYSE,12,2026-12-05
+RFM,muni,name,1790177,"RiverNorth Flexible Municipal Income Fund, Inc.","RiverNorth Flexible Municipal Income Fund, Inc. Common Stock",NYSE,12,2026-12-05
+RFMZ,muni,name,1817159,"RiverNorth Flexible Municipal Income Fund II, Inc.","RiverNorth Flexible Municipal Income Fund II, Inc. Common Stock",NYSE,12,2026-12-05
+RGT,other,1 distributions in 365 days: not monthly,1514490,"ROYCE GLOBAL TRUST, INC.","Royce Global Trust, Inc. Common Stock",NYSE,1,2026-12-05
+RIV,taxable_bond,"monthly, no equity word",1501072,"RIVERNORTH OPPORTUNITIES FUND, INC.","RiverNorth Opportunities Fund, Inc. Common Stock",NYSE,12,2026-12-05
+RLTY,other,"equity, real-asset or option word in the name",1866874,Cohen & Steers Real Estate Opportunities & Income Fund,Cohen & Steers Real Estate Opportunities and Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+RMI,muni,name,1746967,"RiverNorth Opportunistic Municipal Income Fund, Inc.","RiverNorth Opportunistic Municipal Income Fund, Inc. Common Stock",NYSE,12,2026-12-05
+RMM,muni,name,1771226,"RiverNorth Managed Duration Municipal Income Fund, Inc.","RiverNorth Managed Duration Municipal Income Fund, Inc. Common Stock",NYSE,12,2026-12-05
+RMMZ,muni,name,1870833,"RiverNorth Managed Duration Municipal Income Fund II, Inc.","RiverNorth Managed Duration Municipal Income Fund II, Inc. Common Stock",NYSE,12,2026-12-05
+RMT,other,4 distributions in 365 days: not monthly,912147,"ROYCE MICRO-CAP TRUST, INC.","Royce Micro-Cap Trust, Inc. Common Stock",NYSE,4,2026-12-05
+RNP,other,"equity, real-asset or option word in the name",1224450,COHEN & STEERS REIT & PREFERRED & INCOME FUND INC,"Cohen & Steers REIT and Preferred and Income Fund, Inc. Common Shares",NYSE,12,2026-12-05
+RQI,other,"equity, real-asset or option word in the name",1157842,COHEN & STEERS QUALITY INCOME REALTY FUND INC,Cohen & Steers Quality Income Realty Fund Inc Common Shares,NYSE,13,2026-12-05
+RSF,taxable_bond,"monthly, no equity word",1644771,"RiverNorth Capital & Income Fund, Inc.",RiverNorth Capital and Income Fund Common Stock,NYSE,12,2026-12-05
+RVI,other,no distribution on the feed,2085091,Robinhood Ventures Fund I,Robinhood Ventures Fund I Common Shares of Beneficial Interest,NYSE,,2026-12-05
+RVT,other,"equity, real-asset or option word in the name",804116,"ROYCE SMALL-CAP TRUST, INC.","Royce Small-Cap Trust, Inc. Common Stock",NYSE,4,2026-12-05
+SABA,taxable_bond,"monthly, no equity word",828803,Saba Capital Income & Opportunities Fund II,Saba Capital Income & Opportunities Fund II Shares of Beneficial Interest,NYSE,14,2026-12-05
+SBI,muni,name,882300,WESTERN ASSET INTERMEDIATE MUNI FUND INC.,Western Asset Intermediate Muni Fund Inc Common Stock,NYSE,12,2026-12-05
+SCD,taxable_bond,"monthly, no equity word",1270131,LMP CAPITAL & INCOME FUND INC.,LMP Capital and Income Fund Inc. Common Stock,NYSE,12,2026-12-05
+SDHY,taxable_bond,"monthly, no equity word",1812923,PGIM Short Duration High Yield Opportunities Fund,PGIM Short Duration High Yield Opportunities Fund Common Shares,NYSE,12,2026-12-05
+SOR,other,"equity, real-asset or option word in the name",91847,SOURCE CAPITAL /DE/,"Source Capital, Inc. Cmn Shs of BI",NYSE,12,2026-12-05
+SPE,taxable_bond,"monthly, no equity word",897802,"SPECIAL OPPORTUNITIES FUND, INC.","Special Opportunities Fund, Inc Common Stock",NYSE,13,2026-12-05
+SPMC,taxable_bond,"monthly, no equity word",1930147,"Sound Point Meridian Capital, Inc.","Sound Point Meridian Capital, Inc. Common Stock",NYSE,12,2026-12-05
+SPXX,other,4 distributions in 365 days: not monthly,1338561,Nuveen S&P 500 Dynamic Overwrite Fund,Nuveen S&P 500 Dynamic Overwrite Fund,NYSE,4,2026-12-05
+SRV,other,"equity, real-asset or option word in the name",1400897,NXG Cushing Midstream Energy Fund,NXG Cushing Midstream Energy Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+STEW,other,"equity, real-asset or option word in the name",102426,"SRH Total Return Fund, Inc.","SRH Total Return Fund, Inc. Common Stock",NYSE,4,2026-12-05
+STK,other,"equity, real-asset or option word in the name",1471420,"Columbia Seligman Premium Technology Growth Fund, Inc.",Columbia Seligman Premium Technology Growth Fund Inc,NYSE,4,2026-12-05
+SWZ,other,"equity, real-asset or option word in the name",813623,Total Return Securities Fund,Total Return Securities Fund Common Stock,NYSE,,2026-12-05
+TBLD,other,"equity, real-asset or option word in the name",1820378,Thornburg Income Builder Opportunities Trust,Thornburg Income Builder Opportunities Trust - Closed End Fund,Nasdaq,12,2026-12-05
+TDF,other,4 distributions in 365 days: not monthly,919893,TEMPLETON DRAGON FUND INC,"Templeton Dragon Fund, Inc. Common Stock",NYSE,4,2026-12-05
+TEI,taxable_bond,"monthly, no equity word",909112,TEMPLETON EMERGING MARKETS INCOME FUND,"Templeton Emerging Markets Income Fund, Inc. Common Stock",NYSE,12,2026-12-05
+THQ,other,"equity, real-asset or option word in the name",1604522,abrdn Healthcare Opportunities Fund,abrdn Healthcare Opportunities Fund Shares of Beneficial Interest,NYSE,12,2026-12-05
+THW,other,"equity, real-asset or option word in the name",1635977,abrdn World Healthcare Fund,abrdn World Healthcare Fund Shares of Beneficial Interest,NYSE,12,2026-12-05
+TSI,taxable_bond,"monthly, no equity word",809559,TCW STRATEGIC INCOME FUND INC,"TCW Strategic Income Fund, Inc. Common Stock",NYSE,12,2026-12-05
+TWN,other,"equity, real-asset or option word in the name",804123,TAIWAN FUND INC,"Taiwan Fund, Inc. (The) Common Stock",NYSE,1,2026-12-05
+TY,other,4 distributions in 365 days: not monthly,99614,TRI-CONTINENTAL Corp,Tri Continental Corporation Common Stock,NYSE,4,2026-12-05
+TYG,other,"equity, real-asset or option word in the name",1268533,TORTOISE ENERGY INFRASTRUCTURE CORP,Tortoise Energy Infrastructure Corporation Common Stock,NYSE,12,2026-12-05
+USA,other,"equity, real-asset or option word in the name",799195,LIBERTY ALL STAR EQUITY FUND,Liberty All-Star Equity Fund Common Stock,NYSE,4,2026-12-05
+UTF,other,"equity, real-asset or option word in the name",1275617,COHEN & STEERS INFRASTRUCTURE FUND INC,"Cohen & Steers Infrastructure Fund, Inc Common Stock",NYSE,12,2026-12-05
+UTG,other,"equity, real-asset or option word in the name",1263994,REAVES UTILITY INCOME FUND,Reaves Utility Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+VBF,taxable_bond,"monthly, no equity word",5094,Invesco Bond Fund,Invesco Bond Fund Common Stock,NYSE,12,2026-12-05
+VCV,muni,name,895531,Invesco California Value Municipal Income Trust,Invesco California Value Municipal Income Trust Common Stock,NYSE,12,2026-12-05
+VCX,other,"equity, real-asset or option word in the name",1867090,"Fundrise Innovation Fund, LLC","Fundrise Innovation Fund, LLC Common Shares of Limited Liability Company Interests",NYSE,,2026-12-05
+VGI,taxable_bond,"monthly, no equity word",1528811,Virtus Global Multi-Sector Income Fund,Virtus Global Multi-Sector Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+VGM,muni,name,880892,Invesco Trust for Investment Grade Municipals,Invesco Trust for Investment Grade Municipals Common Stock (DE),NYSE,12,2026-12-05
+VKI,muni,name,908993,Invesco Advantage Municipal Income Trust II,Invesco Advantage Municipal Income Trust II Common Shares of Beneficial Interest (DE),NYSE,12,2026-12-05
+VKQ,muni,name,877463,Invesco Municipal Trust,Invesco Municipal Trust Common Stock,NYSE,12,2026-12-05
+VLT,taxable_bond,"monthly, no equity word",846671,Invesco High Income Trust II,Invesco High Income Trust II,NYSE,12,2026-12-05
+VMO,muni,name,884152,Invesco Municipal Opportunity Trust,Invesco Municipal Opportunity Trust Common Stock,NYSE,12,2026-12-05
+VPV,muni,name,895528,Invesco Pennsylvania Value Municipal Income Trust,Invesco Pennsylvania Value Municipal Income Trust Common Stock (DE),NYSE,12,2026-12-05
+VTN,muni,name,883265,Invesco Trust for Investment Grade New York Municipals,Invesco Trust for Investment Grade New York Municipals Common Stock,NYSE,12,2026-12-05
+VVR,taxable_bond,"monthly, no equity word",1059386,Invesco Senior Income Trust,Invesco Senior Income Trust Common Stock (DE),NYSE,12,2026-12-05
+WDI,taxable_bond,"monthly, no equity word",1819559,Western Asset Diversified Income Fund (WDI),Western Asset Diversified Income Fund Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+WEA,taxable_bond,"monthly, no equity word",1163792,WESTERN ASSET PREMIER BOND FUND,Western Asset Bond Fund Share of Beneficial Interest,NYSE,12,2026-12-05
+WIA,taxable_bond,"monthly, no equity word",1254370,WESTERN ASSET INFLATION-LINKED INCOME FUND,Western Asset Inflation-Linked Income Fund,NYSE,12,2026-12-05
+WIW,taxable_bond,"monthly, no equity word",1267902,WESTERN ASSET INFLATION-LINKED OPPORTUNITIES & INCOME FUND,Western Asset Inflation-Linked Opportunities & Income Fund,NYSE,12,2026-12-05
+XFLT,taxable_bond,"monthly, no equity word",1703079,XAI Floating Rate & Alternative Income Trust,XAI Floating Rate & Alternative Income Trust Common Shares of Beneficial Interest,NYSE,12,2026-12-05
+ZTR,other,"equity, real-asset or option word in the name",836412,Virtus Total Return Fund Inc.,Virtus Total Return Fund Inc.,NYSE,12,2026-12-05

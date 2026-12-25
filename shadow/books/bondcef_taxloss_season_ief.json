@@ -1,0 +1,17 @@
+{
+ "slug": "bondcef_taxloss_season_ief",
+ "card": "private: simonjarviss/quantt-research, desk/. RULE CHANGED 2026-12-24: the decision date moved from the last session on or before 20 December (18 December in 2026) to the last on or before 24 December, after 18 December had passed. This record is the record of the new rule.",
+ "signal": "shadow.signals.bondcef_taxloss:l_beta_ief",
+ "panels": {
+  "px": {"path": "bondcef_v1_px.parquet", "date_col": "date", "required_asof": false},
+  "shares": {"path": "bondcef_v1_shares.parquet", "date_col": "date", "required_asof": false},
+  "groups": {"path": "bondcef_v1_groups.parquet", "date_col": "date", "required_asof": false}
+ },
+ "refresh": [],
+ "fill": "next_close",
+ "notional_usd": 1000000,
+ "started": "2026-12-24",
+ "enabled": true,
+ "public": false,
+ "compare_to": "bondcef_taxloss_season"
+}
