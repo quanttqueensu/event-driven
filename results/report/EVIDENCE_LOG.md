@@ -7321,6 +7321,6 @@ that adds it does not exist when it is written.
 - figures:
   - sha256 of the file: 964c17a077e67f90721a0747533b6e6e4240f88163ef0698b135ad62276e1ff7 [V]
   - why it is here: the file fixes in advance which simulated variants are compared and by which rule; its content is private, and a public commit shows that it existed before the first session it counts (2026-12-28) [V]
-- source: `shasum -a 256` on the file, 2026-12-24, `pull:964c17a077e6`
+- source: `shasum -a 256` on the file, 2026-12-24: `registry.jsonl` @ `pull:964c17a077e6` (a private file)
 - supports: §4
 - status: current
