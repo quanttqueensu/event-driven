@@ -199,6 +199,23 @@ def test_the_stale_nav_wait_is_routine_before_its_cutoff_and_a_fault_after():
     assert late["jobs"]["quantt-cef-session.service"]["verdict"] == hb.FAIL
 
 
+def test_a_bad_price_refusal_is_never_the_routine_nav_wait_and_its_flags_show_on_a_decided_day():
+    """Both refusals are `data` ones; the guard's does not clear by waiting."""
+    bad = json.loads(plan(status="refused", deferred=True, refusals=[
+        *WAIT, {"gate": "data", "detail": "bad-price guard (data.discount_jump_max=0.3): AAA ..."}]))
+    bad["discount_jump"] = {"action": "refused", "jumps": {"AAA": {}}}
+    u = [unit_line("quantt-cef-session.service", "exit-code", 11, "Wed 2026-12-02 22:30:22 EST", "failed", dry="0")]
+    night = board(t(D0, 23), plans=dict(ALL_PLANS, **{f"plan_cef_{D1}": json.dumps(bad)}), units=u)
+    assert night["next"]["cef"]["verdict"] != hb.ROUTINE and "bad-price guard" in night["next"]["cef"]["text"]
+    assert night["jobs"]["quantt-cef-session.service"]["verdict"] == hb.FAIL
+    good = json.loads(plan())
+    good["discount_jump"] = {"action": "none", "flags": {"BBB": [{}]}, "judged_on_older_nav": ["CCC"],
+                             "not_judged": ["DDD"]}
+    text = board(t(D1, 9), plans=dict(ALL_PLANS, **{f"plan_cef_{D0}": json.dumps(good)}))["books"]["cef"]["steps"]["plan"]["text"]
+    assert all(f in text for f in ("BBB", "CCC", "DDD", "check the panel"))
+    assert "discount" not in board(t(D1, 9))["books"]["cef"]["steps"]["plan"]["text"]
+
+
 def test_a_refusal_that_is_not_the_wait_is_a_fault_at_any_hour():
     other = [{"gate": "exposure", "detail": "projected gross over the cap"}]
     plans = dict(ALL_PLANS, **{f"plan_cef_{D1}": plan(status="refused", refusals=other, deferred=True)})

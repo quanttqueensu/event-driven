@@ -7296,3 +7296,18 @@ that adds it does not exist when it is written.
 - source: the team lead, in the session, 2026-12-24; `ops/twin/ibkr_twin.json` @ `57471f53` and `quantt/twin/hold_one.py` @ `57471f53` (each before the change)
 - supports: §5
 - status: current; the review's verdict and the install get their own entry
+
+### E-2026-12-25-01 · The runner refuses a book while a fund's discount stands past a one-day jump of 30 points
+- kind: method
+- era: ALPACA
+- date: 2026-12-25
+- figures:
+  - the gap: with a bad value on its first evening, neither price guard of `fetch_daily` refuses C4, neither reads a NAV spike before it is rewritten, and neither runs for the core (the live guard functions on simulated bad values) [V]
+  - `data.discount_jump_max` is 0.30 in both book jsons; the calibration is in the private research repository [V]
+  - the first version refused a lasting bad value once and then traded on it; the independent review found it, and the guard now holds the last good session as its reference [V]
+  - the second review (go, with fixes) found an error just past the limit clearing itself, and a ruling that passed any value on its date; a jump now closes only within half the limit, and a ruling names the close and the NAV it accepts [V]
+  - the key absent is the runner before it, byte for byte on the pinned sessions [V]
+  - not installed by this entry, and it arms nothing [V]
+- source: `quantt/session/discount_jump.py`; `quantt/session/tests/test_discount_jump.py`; `docs/RUNNER.md` "As built (2026-12-25)"
+- supports: §5
+- status: proposed; an install gets its own entry, after `python3 -m quantt.session.discount_jump` has run on that machine's own panels

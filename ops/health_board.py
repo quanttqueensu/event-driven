@@ -255,7 +255,7 @@ def plan_step(book: str, day: dt.date, plan, why, now: dt.datetime) -> dict:
     brk = plan.get("broker")
     where = f"at IBKR from {brk.get('from')}" if isinstance(brk, dict) else "at Alpaca"
     if st == "decided":
-        return _step(PASS, f"decided, {n} order(s), {where}")
+        return _step(PASS, f"decided, {n} order(s), {where}{jump_note(plan)}")
     refusals = plan.get("refusals") or []
     text = "; ".join(f"[{r.get('gate')}] {str(r.get('detail'))[:160]}" for r in refusals) or "no refusal recorded"
     if st == "refused" and waiting(plan) and now < at(day, MORNING_FROM):
@@ -264,8 +264,23 @@ def plan_step(book: str, day: dt.date, plan, why, now: dt.datetime) -> dict:
     return _by_clock(now, due, f"status {st!r}: {text}") if st == "refused" else _step(FAIL, f"status {st!r}: {text}")
 
 
+def jump_note(plan: dict) -> str:
+    """What the bad-price guard recorded on a day it did not refuse: a bad row still in the panel,
+    a fund it could not judge. Empty when it is off or saw nothing."""
+    r = plan.get("discount_jump") or {}
+    out = [f"{label} {', '.join(sorted(r[k]))}" for k, label in (
+        ("flags", "discount jump on record, check the panel:"),
+        ("judged_on_older_nav", "no as-of NAV, close judged on an older one:"),
+        ("not_judged", "bad-price guard could not judge:")) if r.get(k)]
+    return "".join(f"; {x}" for x in out)
+
+
 def waiting(plan: dict) -> bool:
-    """Every refusal is the data gate, and the NAV gate deferred at least one name (its `wait`)."""
+    """Every refusal is the data gate, and the NAV gate deferred at least one name (its `wait`).
+    Never when the bad-price guard refused: its refusal is a `data` one too, and it does not clear
+    by waiting, so it must not read as a routine NAV wait."""
+    if (plan.get("discount_jump") or {}).get("action") == "refused":
+        return False
     refusals = plan.get("refusals") or []
     checks = (plan.get("nav_gate") or {}).get("checks") or []
     return bool(refusals) and all(r.get("gate") == "data" for r in refusals) \

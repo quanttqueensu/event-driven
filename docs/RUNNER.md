@@ -1283,6 +1283,49 @@ read at the gate refuses.
 send; gate 6 narrows that race and cannot close it. Only one armed scheduler
 per account closes it (RUNBOOK §8.5).
 
+## As built (2026-12-25): the bad-price guard
+
+Step 1c of the session, `quantt/session/discount_jump.py`. Book json key `data.discount_jump_max`, a
+fraction of NAV, 0.30 in both books; the key's note has the reason for the value and the revert.
+
+- **Refused.** A fund whose discount (close / NAV - 1) jumped by more than the limit from one session
+  to the next, until it is back within half the limit of the last session before the jump (with one
+  limit for both, an error just past it cleared itself on the next ordinary move).
+  The whole book is refused, naming the fund, the dates and the values, and every later slot fetches
+  and tries again. The refusal is a `data` one, on the Alpaca gates and on a switched book's.
+- **Why the whole book.** The funds are ranked against each other, so one wrong discount moves every
+  target, and a frozen fund would still be valued at the wrong close.
+- **A fund with a close and no usable NAV dated as-of** (missing, zero, negative or infinite) has its
+  close judged against its last earlier NAV: the missing-NAV hold keeps its shares, but the close
+  still values the equity. An as-of close that is not a positive number refuses.
+- **Recorded, not refused.** A jump already undone, for four sessions (`flags` in plan.json's
+  `discount_jump`): a bad row left in the panel bends the z-score for a year. The health board names
+  the flagged funds beside the decided plan, and never reads this refusal as a routine NAV wait.
+- **Passes.** A split or a payout that moves the close and the NAV alike.
+- **Not covered.** A bad value that moves the discount less than the limit, which includes a halved
+  close on a fund already past a 40% discount and some errors by a factor of 1.5; a fund with no
+  close dated as-of (gate 5's); the send, which reads no panel; and any repair of the panel.
+- **When it refuses,** compare the named close and NAV with a second source, then:
+  - the value is wrong: a later fetch, or a ruled repair of the row, clears it by itself;
+  - a split only the close, or only the NAV, has moved to: **never accept it.** The discount is wrong
+    and would be traded. Wait for the other one to move, or make a ruled repair of the panel's rows:
+    on C4 a `to_nav_basis` entry in the live fetch's split rulings, then `data_books repair-basis`. The
+    core has no such tool yet, so the core waits;
+  - the jump is real: only when the close and the NAV are each confirmed by a second source, on one
+    share basis, an entry in the book json's `data.discount_jump_accepted`, `{"<fund>": {"date": "<the
+    session it jumped>", "close": <that close>, "nav": <that NAV>, "ruled_by": "...", "why": "..."}}`.
+    It holds only while the panel has those two values on that date, forgives that jump and nothing
+    later, and is a release. **Deleting the entry reopens the jump,** so it stays for as long as the
+    fund is in the universe.
+- **A bad first row blocks the book.** A fund's first session has nothing before it to be judged by;
+  if that row is wrong, every later one reads as a jump until it is repaired. Before the key is armed
+  on a machine, run the guard on its own panels, read-only:
+  `python3 -m quantt.session.discount_jump --book c4` (and `--book cef`; `--panel <folder>` for a copy,
+  `--asof YYYY-MM-DD` for a past day). It prints the verdict and every jump in the history, and exits
+  1 if it would refuse.
+- **The key absent** is the runner before this change, byte for byte (`tests/test_discount_jump.py`
+  and the pins it names).
+
 ## As built (2026-10-29): gate 5's missing-NAV hold, dark
 
 The team lead approved it on 2026-10-29. On 2026-10-22 PDO's NAV for the as-of
