@@ -1369,7 +1369,7 @@ protection for the unit-trust sleeve. The study is private.
 
 | question | ruling |
 |---|---|
-| Whether to change the unit trusts before their larger size trades; the other choices were a volatility brake with the big-sales rule, the brake alone, and no change | **"Big sales only."** `uit_termination_big_sale` takes the place of `uit_termination` at the same $59,500: a fund is bought only when the trusts' estimated sale is 5% or more of its volume over nine sessions. No brake is built. The card said what is kept: a typical repeat of 12 to 18 March 2020 loses this sleeve about $8,400, and an unlucky one about $22,000 (modelled). `uit_termination` keeps running in simulation. The order list is shown before anything trades |
+| Whether to change the unit trusts before their larger size trades; the other choices were a volatility brake with the big-sales rule, the brake alone, and no change | **"Big sales only."** `uit_termination_big_sale` takes the place of `uit_termination` at the same $59,500: a fund is bought only when the trusts' estimated sale is 5% or more of its volume over nine sessions. No brake is built. The card showed the modelled loss in a repeat of March 2020 that stays without a brake; the study is private. `uit_termination` keeps running in simulation. The order list is shown before anything trades |
 
 ## 6. Governance — where each rule lives
 
