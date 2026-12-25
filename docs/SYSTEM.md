@@ -1333,9 +1333,10 @@ The rule is `hold_one_name` in `ops/twin/ibkr_twin.json` (`quantt/twin/hold_one.
 a figure the ledger does not have, and the difference is inside the rule's limits, the twin sends no order in that
 name and trades the rest, where it refused every book before. A book whose equity the
 names held in it could put out by more than 0.25% sends nothing, and the others trade. It does not cover every
-difference. Three still stop every book: whole shares that no announced payment explains; 35% or more of the
-holding; and a second difference in a name that already has a record in `ops/twin/residues.json`. It was built
-with the switch off.
+difference. Four still stop every book: whole shares that no announced payment explains; 35% or more of the
+holding; a second difference in a name that already has a record in `ops/twin/residues.json`; and a second name
+that nothing explains, because the rule holds one such name at a time (added 2026-12-25: this said three). It was
+built with the switch off.
 
 | question | ruling |
 |---|---|

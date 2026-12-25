@@ -1794,9 +1794,14 @@ team lead's go after the order list is shown (CLAUDE.md order-path rule 1).
 
 ## 9. The IBKR twin and its Gateway on the VM (DRAFT, 2026-11-25)
 
-The design is `docs/RUNNER.md` "The IBKR twin (as built 2026-11-25)". PAPER ONLY. Every step
-that needs sudo is the team lead's (`!`); agents never run sudo. Nothing here arms: the first
-armed session needs its concrete order list shown and the team lead's go (CLAUDE.md rule 1).
+The design is `docs/RUNNER.md` "The IBKR twin (as built 2026-11-25)". PAPER ONLY. An agent in the
+team lead's session runs the release install and the move to a new tag (§9.3), with the `sudo` that
+those commands show and no other, after the release check (team lead, 2026-11-23, `docs/SYSTEM.md` §5;
+§8.6 "Who runs these steps"). The other steps marked TL are the team lead's (`!`). Nothing here arms:
+arming the paper twin needs `order-approver`'s recorded GO on the exact order list (team lead,
+2026-12-24, `docs/SYSTEM.md` §5), and a real-money account the team lead's go in the session (CLAUDE.md
+rule 1). (Corrected 2026-12-25: this said that agents never run sudo and that the team lead gives the
+go for the first armed session; both are older than those rulings, and so is "TL" in §9.3's title.)
 
 ### 9.1 Secrets (TL, once)
 
@@ -1845,10 +1850,11 @@ on any day.
 or runs from its clone: a line in `ops/twin/*.json`, or code under `quantt/twin/`. It is how
 release-20261223-2 went in. It leaves the units, the Gateway and `AUTO_ARMED` as they are, and **the send as it
 was, on or off**: at `DRY_RUN=0` an armed twin sends from the new code at its next slot; at `DRY_RUN=1` it
-still sends nothing, and the move does not arm it. Read `DRY_RUN` as systemd has it loaded, before and after
+still sends nothing, at any slot, until it is armed as "To go back" below says: the move does not arm it.
+Read `DRY_RUN` as systemd has it loaded, before and after
 (step 2): the two must be the same. An agent in the team lead's session runs it, after the release check. **Not from 12:20 to 13:00, 15:20 to 16:00 or 17:30 to 18:00 on a weekday,
-nor from 02:55 to 03:15 on any day (the Gateway is down and the probe needs it), and never while a twin job
-runs: here nothing refuses it for you.**
+nor from 02:55 to 03:15 on any day or 18:00 to 18:30 on a Sunday (the Gateway restarts at 03:03 and, on
+Sunday, at 18:03 too, and the probe needs it), and never while a twin job runs: here nothing refuses it for you.**
 1. On the laptop, once the pull request is merged and its checks have passed: cut the tag and push it, as in
    §1's "git tag -a" lines (`git tag -a release-YYYYMMDD-N -m "<one line>" origin/main`, then
    `git push origin release-YYYYMMDD-N`).
@@ -1865,14 +1871,19 @@ runs: here nothing refuses it for you.**
    sudo -u quantt git -C $TW describe --tags            # must print the new tag
    sudo -u quantt env HOME=/home/quantt sh -c "cd $TW && $PY -B -m quantt.twin check-books-clone --clone /home/quantt/prod/quantt-alpaca"
    sudo sh $TW/quantt/deploy/vm/run_twin.sh --tree $TW --python $PY probe
-   sudo sh $TW/quantt/deploy/vm/run_twin.sh --tree $TW --python $PY send --dry
+   sudo sh $TW/quantt/deploy/vm/run_twin.sh --tree $TW --python $PY send --dry   # no trading today: see below
    systemctl show -p Environment quantt-twin-send.service | grep -o 'DRY_RUN=[01]'   # the same as before
    ```
+   On a weekend or a holiday, give the dry send the next session, `send --dry --session YYYY-MM-DD`: without it,
+   it answers "is not a trading day; nothing to send" and has checked nothing. A book that has not decided that
+   session yet has no order in the list, so an empty list then says nothing about the orders to come.
    If the list of changes names `requirements.txt`, stop before the checkout: the venv has to be rebuilt.
    What it changes in the units, the Gateway or the watchdog (`quantt/deploy/`) is on disk after the move but
    not in force: that takes the release install above, which writes `DRY_RUN=1`, and then the twin has to be
    armed again, on `order-approver`'s recorded GO for the order list (§8.6), as "To go back" below says:
-   `DRY_RUN=0` and `daemon-reload`, and no `approve`.
+   `DRY_RUN=0` and `daemon-reload`, and no `approve`. `install_twin_vm.sh` in the list does not by itself mean an
+   install: read its difference. For release-20261228-2 it was three more file names in the installer's own
+   check that the clone is complete, and the move was enough.
 3. If a check fails, go back: `sudo -u quantt git -C $TW checkout -q --detach <the tag written down>`, and
    probe again.
 
@@ -2247,10 +2258,15 @@ explains, a payment and a second fill the other way partly cancel, and the diffe
 or less. So the difference is not judged alone: the limit counts it PLUS the name's last order, as if that had
 filled twice. The last order is the one of the newest session whose verify compared the name with IBKR, so it
 does not become zero on the second morning, when the name was held and had no order. A book that sold the name
-out in that session is charged for its own order, and if several books traded it, each for its own. If that
-session's records cannot be read, or its `STARTED` file is gone, every book that holds the name or traded it last
-is held. The line in the
+out in that session is charged for its own order, and if several books traded it, each for its own. The line in the
 send's output says so: "its last order, N on DATE, counted as filled twice".
+**If that session's records cannot be read, or its `STARTED` file is gone, every book that holds the name or
+traded it last is held**, with the reason "the last order in <name> cannot be read". What a person does: read the
+day and the cause in the send's record (`hold_one_name`, `held`, the name, `last_order`, `unread`); compare that
+day's executions in the name (`<day>/ibkr_raw.json`, or a Flex statement, §9.9) with its orders (`<day>/STARTED`,
+or `orders` in `<day>/send.json` if that file is gone). If nothing filled twice, record the extra with the
+commands above: a recorded name is no longer judged by its last order, so the book trades at the next send. If
+something did, record nothing and tell the team lead. Never write a `STARTED` or a `verify.json` by hand to clear it.
 What it costs: an unexplained difference of any size, even a fraction of a share, holds each book whose last
 order in the name was worth more than 0.25% of that book, whether or not anything filled twice. Compare the
 name's executions with its orders, record the payment, and the book trades at the next send.
@@ -2299,12 +2315,12 @@ difference is under 35% of what we hold or held in the last 30 sessions. In both
 name. A book does not trade if all such names together could make its equity wrong by more than 0.25%. For the
 name we cannot explain, the difference we can see and its last order are both counted, as if that order had
 filled twice. The board and the verify fail every day until a person records each name, and a person looks at an
-unexplained one the same day. Anything else we cannot explain stops every book, as with the switch off. **Three
+unexplained one the same day. Anything else we cannot explain stops every book, as with the switch off. **Four
 cases it does not cover, so every book still stops: a difference in whole shares that no announced payment
-explains; a payment of 35% or more of the holding; and any second difference in a name that already has a record
-in `ops/twin/residues.json`.** What this accepts: a scheduled exit in a held name waits while its hedge trades, and a second fill can
-go unseen: a second fill of the last order that IBKR shows only days later, on the same day as the payment, up to
-the full size of that order. The twin cannot tell it from the payment; a person who compares the name's executions
+explains; a payment of 35% or more of the holding; any second difference in a name that already has a record
+in `ops/twin/residues.json`; and a second name that nothing explains, while the first is held.** What this accepts:
+a scheduled exit in a held name waits while its hedge trades, and a second fill can go unseen: a second fill of
+the last order that IBKR shows only days later, on the same day as the payment, up to the full size of that order. The twin cannot tell it from the payment; a person who compares the name's executions
 with its orders can. To go back, set `hold_one_name` to `false` and release the twin's
 clone again. While a name is held, every book then stops until that name is recorded. **Never change the switch
 between a send and its verify:** the verify would refuse the day it has to book.
