@@ -102,7 +102,10 @@ def shuffle_rows(n: int, reps: int, *, seed: int, gap: int) -> np.ndarray:
 
 
 def beats_shuffled(real: float, control) -> float:
-    """p-value of the real rule's result among its shuffled copies: the share that did at least as well, the real one counted."""
+    """p-value of the real rule's result among its shuffled copies: the share that did at least as well, the real one counted.
+
+    READ IT AS A SCREEN, NOT AS A PRECISE P-VALUE. All copies earn the same one history of returns, so they are less varied than fresh worlds. On 120
+    synthetic panels with no edge (2026-12-25) the real rule passed at 5% in 8% of them and beat all 99 copies in 6%, not 1%."""
     c = np.asarray(control, dtype=float)
     if not np.isfinite(c).all() or not np.isfinite(real) or len(c) < 99:
         raise ValueError("need a finite result and at least 99 finite controls")
