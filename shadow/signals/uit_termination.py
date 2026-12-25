@@ -79,6 +79,23 @@ when the fund had failed the floors the session before; that is one day later th
 decision here could know. This book reads the floors once, at T-10, as the per-event figures
 did. And a fund must have a close ON the decision date to be bought or kept.
 
+NO LISTED LENDERS (team lead, 2026-12-24, "Raise unit trusts, simulate ex-dates";
+docs/SYSTEM.md section 5). The sleeve's size assumes it never holds a business development
+company: those fell far harder than closed-end funds in March 2020, and some unit trusts hold
+nothing else. No trust in the calendar holds one today, but the calendar is rebuilt, and until
+this rule nothing stopped a rebuilt one from bringing them in at the larger size. So every
+symbol is looked up in shadow/universes/uit_funds_v1.csv. A `lender` is never held, and its
+share of the weight goes to the other funds as if the event were not there. A symbol the file
+does not know is REFUSED by name, not assumed to be a fund: a new listing cannot be on
+anybody's list of lenders yet. The refusal stops the whole book for that decision, so a test
+checks the committed calendar and the mistake is met in the pull request that rebuilds it.
+
+A TICKER WITH A NEW OWNER. A prospectus prints a ticker about two years before the date, and the exchange can
+give it to another company in between. BNY was BlackRock New York Municipal Income Trust when these trusts were
+sold; since 2026-05-21 it is The Bank of New York Mellon, whose price and volume pass every floor above. Such a
+symbol is marked `reused` in the same file and never held. A fund ticker that no longer trades is marked
+`delisted` and never held, so that giving it to another company later cannot bring that company in.
+
 THE AWKWARD DAYS
   Half day       T on an early-close day (the day after Thanksgiving, Christmas Eve): the fill
                  is that day's close, at 13:00. The decision was written the evening before,
@@ -110,18 +127,24 @@ from pathlib import Path
 import pandas as pd
 
 from ops.schedule.nyse_calendar import is_trading_day, next_trading_day, previous_trading_day
+from shadow.engine import Unmeasured
 
 UNIVERSES = Path(__file__).resolve().parents[1] / "universes"
 CALENDAR = UNIVERSES / "uit_terminations_v1.csv"
 NOTICES = UNIVERSES / "uit_notices_v1.csv"
+FUNDS = UNIVERSES / "uit_funds_v1.csv"
+FUND, LENDER, REUSED, DELISTED = "fund", "lender", "reused", "delisted"
+KINDS = (FUND, LENDER, REUSED, DELISTED)
 PX = "px"
 MIN_PRICE, MIN_ADV, ADV_WINDOW, MIN_ADV_DAYS = 2.0, 100_000.0, 21, 10     # the card's floors
 ELIGIBLE_AT = 10          # sessions before T
 HOLD_SESSIONS = 3         # earn T+1..T+3
 CAP = 0.10                # per fund; the remainder is cash (docstring: WHY 10%)
+FIXED = 0.04              # of the book for each trust selling the fund, in `big_sale_fixed` only
 MIN_NOTICE_DAYS = 30      # a prospectus, and a notice used for size, must be older than this at T
 SALE_FROM, SALE_TO = 18, 10                                                # dollar volume over T-18..T-10
 MIN_SALE_SHARE = 0.05
+MAX_NOTICES_AGE_DAYS = 75  # uit_notices_v1.csv is rebuilt monthly; older than this, `big_sale` refuses
 _SYMBOL = re.compile(r"[A-Z]{1,5}(?:[./][A-Z])?")
 
 
@@ -174,6 +197,30 @@ def read_notices(rows) -> list[dict]:
     return out
 
 
+def read_kinds(rows) -> dict:
+    """{symbol: one of KINDS}. Raises on any other word and on a symbol listed twice."""
+    out: dict = {}
+    for r in rows:
+        sym, kind = (r.get("symbol") or "").strip(), (r.get("kind") or "").strip()
+        if not _SYMBOL.fullmatch(sym) or kind not in KINDS:
+            raise CalendarError(f"{FUNDS.name}: symbol {sym!r} has kind {kind!r}; it must be one of {KINDS}")
+        if sym in out:
+            raise CalendarError(f"{FUNDS.name}: {sym} is listed twice")
+        out[sym] = kind
+    return out
+
+
+def kind_of(symbol: str, kinds: dict, who: str) -> str:
+    if symbol not in kinds:
+        raise CalendarError(f"{who}: {symbol} is not in {FUNDS.name}, so nobody has said it is not a listed lender; "
+                            f"add it there as {FUND!r} or {LENDER!r}")
+    return kinds[symbol]
+
+
+def is_lender(symbol: str, kinds: dict, who: str) -> bool:
+    return kind_of(symbol, kinds, who) == LENDER
+
+
 def _csv(path: Path) -> list[dict]:
     with open(path, newline="") as f:
         return list(csv.DictReader(f))
@@ -224,7 +271,9 @@ def trust_size(cik: str, k: int, t: dt.date, notices: list[dict]) -> float | Non
     return max(sum(n["sold"] - n["redeemed"] for n in last.values()), 0.0) / k
 
 
-def _targets(asof: dt.date, px: pd.DataFrame, calendar: list[dict], notices: list[dict] | None) -> pd.Series:
+def _counts(asof: dt.date, px: pd.DataFrame, calendar: list[dict], notices: list[dict] | None, kinds: dict) -> dict:
+    """{fund: number of trusts} over the eligible events this decision holds; `notices` applies the size filter and
+    `kinds` the lender bar, which has no default so that no book can lose it by leaving it out."""
     if not is_trading_day(asof):
         raise ValueError(f"{asof} is not a trading day; the engine decides on sessions only")
     px = px.copy()
@@ -233,6 +282,8 @@ def _targets(asof: dt.date, px: pd.DataFrame, calendar: list[dict], notices: lis
     by_sym = {s: g for s, g in px.groupby("symbol")}
     raw: dict = {}
     for (sym, t), rows in sorted(events(calendar, window(asof)).items()):
+        if kind_of(sym, kinds, rows[0]["who"]) != FUND:
+            continue                                        # never held: NO LISTED LENDERS and A TICKER WITH A NEW OWNER above
         g = by_sym.get(sym)
         if g is None or g["date"].iloc[-1] != asof:
             continue                                        # no close today: not bought, not kept
@@ -254,6 +305,12 @@ def _targets(asof: dt.date, px: pd.DataFrame, calendar: list[dict], notices: lis
             if not sized or vol <= 0 or sum(sized) / vol < MIN_SALE_SHARE:
                 continue
         raw[sym] = raw.get(sym, 0.0) + float(len(rows))     # n_series; summed if the fund is in two windows
+    return raw
+
+
+def _targets(asof: dt.date, px: pd.DataFrame, calendar: list[dict], notices: list[dict] | None,
+             kinds: dict) -> pd.Series:
+    raw = _counts(asof, px, calendar, notices, kinds)
     if not raw:
         return pd.Series(dtype=float)
     total = sum(raw.values())
@@ -262,9 +319,41 @@ def _targets(asof: dt.date, px: pd.DataFrame, calendar: list[dict], notices: lis
 
 def all_events(asof: dt.date, panels: dict) -> pd.Series:
     """The primary line: every eligible event, long only."""
-    return _targets(asof, panels[PX], read_calendar(_csv(CALENDAR)), None)
+    return _targets(asof, panels[PX], read_calendar(_csv(CALENDAR)), None, read_kinds(_csv(FUNDS)))
+
+
+def check_notices_age(asof: dt.date, rows: list[dict]) -> None:
+    """Refuse when the notices file was built more than MAX_NOTICES_AGE_DAYS before `asof`.
+
+    WHY. A trust with no notice has no size and its funds are left out, so a file nobody rebuilds
+    empties this book quietly: on the build of 2026-11-18 every trust ending in January 2027 has a
+    size, 80% of the rows of February and none from September 2028. Quiet is the fault: this book
+    trades on paper since the ruling of 2026-12-24. A refusal is a missing decision, which
+    buys nothing new; the paper sleeve holds two sessions and is then flat, about its planned exit.
+    `Unmeasured`, so the engine records the evening in unmeasured.csv instead of an error line only."""
+    built = max((_date(r, "built", f"notice {r.get('accession', '?')}") for r in rows), default=None)
+    if built is None:
+        raise CalendarError(f"{NOTICES.name} holds no notice")
+    if (asof - built).days > MAX_NOTICES_AGE_DAYS:
+        raise Unmeasured(f"{NOTICES.name} was built {built}, over {MAX_NOTICES_AGE_DAYS} days before {asof}: "
+                         "trusts without a newer notice have no size; rebuild it (shadow/universes/README.md)")
 
 
 def big_sale(asof: dt.date, panels: dict) -> pd.Series:
     """The second line: events whose estimated sale is 5% or more of nine sessions' volume."""
-    return _targets(asof, panels[PX], read_calendar(_csv(CALENDAR)), read_notices(_csv(NOTICES)))
+    check_notices_age(asof, _csv(NOTICES))
+    return _targets(asof, panels[PX], read_calendar(_csv(CALENDAR)), read_notices(_csv(NOTICES)),
+                    read_kinds(_csv(FUNDS)))
+
+
+def big_sale_fixed(asof: dt.date, panels: dict) -> pd.Series:
+    """`big_sale`'s events at a fixed size: FIXED of the book for each trust selling the fund, no fund above CAP, all
+    scaled down together only when they would pass the whole book, the rest cash. The two lines above always fill the
+    book, so every holding is resized whenever another date's funds come or go, and a date with few funds puts a tenth
+    of the book in each. A fixed size leaves a holding alone and holds cash when little is being sold."""
+    check_notices_age(asof, _csv(NOTICES))
+    raw = _counts(asof, panels[PX], read_calendar(_csv(CALENDAR)), read_notices(_csv(NOTICES)), read_kinds(_csv(FUNDS)))
+    if not raw:
+        return pd.Series(dtype=float)
+    w = pd.Series({s: min(FIXED * v, CAP) for s, v in sorted(raw.items())})
+    return w / max(1.0, w.sum())
