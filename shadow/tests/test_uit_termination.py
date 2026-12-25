@@ -366,6 +366,14 @@ def test_a_listed_lender_is_never_held_and_the_other_funds_are_as_if_it_were_not
     assert _w(DAYS[I], rows=[_row(sym="LEND")], px=px, kinds=kinds).empty
 
 
+def test_a_ticker_another_company_has_taken_over_is_not_held_and_bny_is_marked():
+    rows, px = [_row(sym="AAA"), _row(sym="BBB")], _px(syms=("AAA", "BBB"))
+    for d in (DAYS[I - 1], DAYS[I], DAYS[I + 1]):
+        got = _w(d, rows=rows, px=px, kinds={"AAA": sig.FUND, "BBB": sig.REUSED})
+        assert got.to_dict() == _w(d, rows=rows[:1], px=px).to_dict() == {"AAA": sig.CAP}
+    assert sig.read_kinds(_stored("uit_funds_v1.csv"))["BNY"] == sig.REUSED
+
+
 def test_a_symbol_nobody_has_classified_is_refused_by_name_not_assumed_to_be_a_fund():
     with pytest.raises(sig.CalendarError, match="AAA is not in uit_funds_v1.csv"):
         _w(DAYS[I], kinds={"BBB": sig.FUND})

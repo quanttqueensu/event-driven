@@ -90,6 +90,11 @@ does not know is REFUSED by name, not assumed to be a fund: a new listing cannot
 anybody's list of lenders yet. The refusal stops the whole book for that decision, so a test
 checks the committed calendar and the mistake is met in the pull request that rebuilds it.
 
+A TICKER WITH A NEW OWNER. A prospectus prints a ticker about two years before the date, and the exchange can
+give it to another company in between. BNY was BlackRock New York Municipal Income Trust when these trusts were
+sold; since 2026-05-21 it is The Bank of New York Mellon, whose price and volume pass every floor above. Such a
+symbol is marked `reused` in the same file and never held.
+
 THE AWKWARD DAYS
   Half day       T on an early-close day (the day after Thanksgiving, Christmas Eve): the fill
                  is that day's close, at 13:00. The decision was written the evening before,
@@ -127,7 +132,7 @@ UNIVERSES = Path(__file__).resolve().parents[1] / "universes"
 CALENDAR = UNIVERSES / "uit_terminations_v1.csv"
 NOTICES = UNIVERSES / "uit_notices_v1.csv"
 FUNDS = UNIVERSES / "uit_funds_v1.csv"
-FUND, LENDER = "fund", "lender"
+FUND, LENDER, REUSED = "fund", "lender", "reused"
 PX = "px"
 MIN_PRICE, MIN_ADV, ADV_WINDOW, MIN_ADV_DAYS = 2.0, 100_000.0, 21, 10     # the card's floors
 ELIGIBLE_AT = 10          # sessions before T
@@ -191,23 +196,27 @@ def read_notices(rows) -> list[dict]:
 
 
 def read_kinds(rows) -> dict:
-    """{symbol: "fund" or "lender"}. Raises on any other word and on a symbol listed twice."""
+    """{symbol: "fund", "lender" or "reused"}. Raises on any other word and on a symbol listed twice."""
     out: dict = {}
     for r in rows:
         sym, kind = (r.get("symbol") or "").strip(), (r.get("kind") or "").strip()
-        if not _SYMBOL.fullmatch(sym) or kind not in (FUND, LENDER):
-            raise CalendarError(f"{FUNDS.name}: symbol {sym!r} has kind {kind!r}; it must be {FUND!r} or {LENDER!r}")
+        if not _SYMBOL.fullmatch(sym) or kind not in (FUND, LENDER, REUSED):
+            raise CalendarError(f"{FUNDS.name}: symbol {sym!r} has kind {kind!r}; it must be {FUND!r}, {LENDER!r} or {REUSED!r}")
         if sym in out:
             raise CalendarError(f"{FUNDS.name}: {sym} is listed twice")
         out[sym] = kind
     return out
 
 
-def is_lender(symbol: str, kinds: dict, who: str) -> bool:
+def kind_of(symbol: str, kinds: dict, who: str) -> str:
     if symbol not in kinds:
         raise CalendarError(f"{who}: {symbol} is not in {FUNDS.name}, so nobody has said it is not a listed lender; "
                             f"add it there as {FUND!r} or {LENDER!r}")
-    return kinds[symbol] == LENDER
+    return kinds[symbol]
+
+
+def is_lender(symbol: str, kinds: dict, who: str) -> bool:
+    return kind_of(symbol, kinds, who) == LENDER
 
 
 def _csv(path: Path) -> list[dict]:
@@ -271,8 +280,8 @@ def _counts(asof: dt.date, px: pd.DataFrame, calendar: list[dict], notices: list
     by_sym = {s: g for s, g in px.groupby("symbol")}
     raw: dict = {}
     for (sym, t), rows in sorted(events(calendar, window(asof)).items()):
-        if is_lender(sym, kinds, rows[0]["who"]):
-            continue                                        # never held: NO LISTED LENDERS above
+        if kind_of(sym, kinds, rows[0]["who"]) != FUND:
+            continue                                        # never held: NO LISTED LENDERS and A TICKER WITH A NEW OWNER above
         g = by_sym.get(sym)
         if g is None or g["date"].iloc[-1] != asof:
             continue                                        # no close today: not bought, not kept
