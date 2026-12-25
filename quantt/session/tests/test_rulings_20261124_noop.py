@@ -20,7 +20,7 @@ name a symbol or carry a CUSIP, every output of the session is BYTE-IDENTICAL to
 every run record, send.json and the orders that reached the broker, on three books:
   * SYNTHETIC (never skips): test_combine_noop's generated 13-fund panel and its fixture
     spec;
-  * REAL: the live core spec (cef_discount.v9.20261102) on a copy of the real panels' rows
+  * REAL: the live core spec (pinned on cef_discount.v9.20261102; skips on v10 until re-pinned) on a copy of the real panels' rows
     through 2026-09-25, half the day-one book held (test_combine_noop's PINNED_INPUT_V9 input
     pin, the precedent's "real session"). It warns and skips when that copy or the spec is not
     what the pin was made on;

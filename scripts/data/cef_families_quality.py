@@ -76,8 +76,8 @@ METHODS, EACH STATED SO IT CAN BE DISPUTED
   reference the "stale-NAV control" claim is made against.
 * **ADV** is the sleeve's own rule (`src/deploy/sleeves/cef_discount.py`):
   mean close x volume over 63 sessions, at least 21 present, shifted one
-  session, read on the panel's last session, against the frozen spec's
-  `min_adv_usd` (read through scripts/cef/spec.py, never the literal).
+  session, read on the panel's last session, against C4's frozen
+  `min_adv_usd` (read through scripts/cef/c4_families.py, never the literal).
 * **Eligible breadth** per session mirrors the sleeve's filters without
   computing a signal: a paired price and NAV that day; at least
   MIN_Z_OBS paired observations in the trailing `z_window` (spec) before it
@@ -360,8 +360,11 @@ def eligible_counts(px: pd.DataFrame, nav: pd.DataFrame, floor: float, z_window:
 def main(argv=None) -> int:
     pd.set_option("compute.use_numexpr", False)        # scripts/events/numexpr_fault.py
     sys.path.insert(0, str(REPO / "scripts" / "cef"))
-    import spec                                        # the only reader of the frozen spec
-    floor, z_window = float(spec.MIN_ADV_USD), int(spec.Z_WINDOW)
+    import spec                                        # the only reader of the core's frozen spec
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
+    from scripts.cef.c4_families import C4_MIN_ADV_USD  # these are C4's funds: C4's floor
+    floor, z_window = C4_MIN_ADV_USD, int(spec.Z_WINDOW)
     u = included(load_universe())
     the44 = cef_universe_names()
     assert_no_universe_names(u["ticker"], the44)
@@ -563,7 +566,7 @@ def main(argv=None) -> int:
     br = pd.concat([br, ref_br], ignore_index=True)
     br.to_csv(RESULTS_DIR / f"breadth_{day}.csv", index=False)
 
-    print(f"spec min_adv_usd {floor:,.0f}; z_window {z_window}; panel last session {sessions.max().date()}; "
+    print(f"C4 spec min_adv_usd {floor:,.0f}; z_window {z_window}; panel last session {sessions.max().date()}; "
           f"ADV read at {last.date()}")
     print(f"sessions {len(sessions)}; CRSP last {craw['date'].max().date()}; CEFConnect last {cc['date'].max().date()}")
     print(f"CEFConnect 1Y vs All self-check: {len(self_cc)} common rows, "

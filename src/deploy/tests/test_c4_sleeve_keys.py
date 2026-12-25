@@ -196,9 +196,10 @@ def _trial_spec(**keys):
     `build_targets` returns); and the dust filter off (`min_abs_weight`, PREREG_C4
     §3 item 5), so the two can be compared weight for weight."""
     from scripts.cef import spec as sp
+    from scripts.cef.c4_families import C4_MIN_ADV_USD
     s = _spec(band=False)
     s["frozen"].update(z_window=sp.Z_WINDOW, min_names=sp.MIN_NAMES,
-                       vol_target_annual=sp.VOL_TARGET, min_adv_usd=sp.MIN_ADV_USD,
+                       vol_target_annual=sp.VOL_TARGET, min_adv_usd=C4_MIN_ADV_USD,
                        min_abs_weight=1e-12, **keys)
     return s
 
@@ -224,7 +225,7 @@ def test_masks_and_weights_are_the_trials(tmp_path, monkeypatch):
     assert masks["nav_repeat_mask"].loc[ts, "TAX3"] and masks["zero_volume_mask"].loc[ts, "MUN4"]
     assert masks["nav_repeat_mask"]["MUN2"].sum() >= 10 and masks["zero_volume_mask"]["TAX5"].sum() >= 8
 
-    T, _ = bf.build_targets(universe=list(TICKERS), source=src, mask=trial_mask)
+    T, _ = bf.build_targets(universe=list(TICKERS), source=src, mask=trial_mask, min_adv=c4.C4_MIN_ADV_USD)
     want = T.loc[ts]
     got = _w(_run(on, asof))
     assert set(got) == set(want[want != 0].index)

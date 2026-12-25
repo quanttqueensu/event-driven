@@ -1,5 +1,5 @@
 {
- "spec_id": "cef_discount.v9.20261102",
+ "spec_id": "cef_discount.v10.20261224",
  "status": "PAPER_STRATEGY",
  "description": "Credit closed-end fund discount reversion. Long funds trading unusually cheap against their OWN discount history, short those unusually rich, dollar-neutral, 5-day rebalance, volatility-targeted to 6% annualised. Since v8 the account holds sizing_multiplier x that 6%-target book (CEF trial 53). A CEF has a fixed share count and no authorised participants, so nothing arbitrages price back to NAV -- which is precisely why this works here and died in ETFs, where the AP mechanism compressed the same gap from 188bp (2008) to 3.8bp (2026).",
  "capital_usd": 100000.0,
@@ -27,7 +27,8 @@
   "rebalance_days": 2,
   "_rebalance_days_note": "INERT while band_width is set -- a band and a calendar are two answers to the same question and running both compounds them. Retained so deleting band_width restores v5 exactly.",
   "vol_target_annual": 0.06,
-  "min_adv_usd": 3000000.0,
+  "min_adv_usd": 2000000.0,
+  "_min_adv_usd_note": "LEAST DOLLAR VOLUME A FUND NEEDS TO BE ELIGIBLE, lowered from 3000000 on 2026-12-24 (team lead, on a decision card; docs/SYSTEM.md section 5). UNITS: US dollars a day, the mean of close x volume over 63 sessions ending the session before the decision (cef_discount.py, shift(1)). WHY: no derivation of $3m was found; it predates v6, when capital_usd was $500,000, and capital_usd is now $100,000. With fewer than min_names funds over the floor this sleeve FLATTENS, so the floor is a cliff: a fall in volume, not in the signal, can sell the whole book. NOT DERIVED: $2m is a round number, chosen by the ruling. NOT CHOSEN: other floors; the comparison is private. CONSEQUENCE accepted: thinner funds can be held, which can cost more to borrow and to trade, and the book can be invested when the old floor would have had it flat. sizing_multiplier, max_gross_stress and the raise's stops R1 to R3 were derived at the $3m floor and are NOT re-derived here. C4 keeps its own $3m. READ BY src/deploy/sleeves/cef_discount.py (_min_adv), scripts/cef/spec.py (MIN_ADV_USD) and the research that imports it; src/deploy/registry.py refuses a value under $1m. REVERT: 3000000.0 (git show spec-cef_discount.v9.20261102:ops/specs/cef_discount.frozen.json; the tag is made on the commit before this one reaches main).",
   "max_nav_age_bd": 3,
   "min_names": 6,
   "min_abs_weight": 0.005,
@@ -92,6 +93,6 @@
  },
  "kill_rule": "Review at 60 live sessions, not before. KILL if any of: (a) live net Sharpe < 0.0; (b) realised slippage > 2x modelled for 5 consecutive sessions; (c) cross-sectional top-minus-bottom discount spread falls below 12% (half its current 22.5%), which would mean the opportunity has gone the way of E1. No extension of rope.",
  "sizing_note": "$100k in its own Alpaca paper account (team lead, 2026-09-28: one account per book, the paper default balance). Gross is capped at max_gross_stress x NAV; Reg T initial margin 50%, so 1.80x gross needs $90k of margin against $100k equity. The v6 note (IBKR-Canada, $730k account, three books) is at tag spec-cef_discount.v6.20260906.",
- "_supersedes": "cef_discount.v8.20261101",
+ "_supersedes": "cef_discount.v9.20261102",
  "_evidence_note": "The `evidence` block below is the 17-name v5/v6 freeze-time record, kept as provenance. The 13-name v7-on-Alpaca figures are in results/cef/PREREG_ALPACA_V7_2026-09-28.md section 5."
 }

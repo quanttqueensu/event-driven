@@ -72,7 +72,11 @@ def test_every_signal_parameter_is_the_one_the_trial_read():
     TRIAL 53 (merged here 2026-11-02). The core's spec became cef_discount.v8.20261101: v7, the
     spec trial C4 recorded, plus `sizing_multiplier` 1.13 and its note. That key sizes the core's
     ACCOUNT, not the signal, and trial 53 decided C4's own value separately (1.27, its spec's
-    `_sizing_multiplier_note`), so it is the one difference allowed. v7 is read from git at
+    `_sizing_multiplier_note`), so it is a difference allowed.
+
+    2026-12-24. The core's volume floor went from $3m to $2m; the same ruling keeps C4 at the $3m
+    its trial read (docs/SYSTEM.md §5). So C4's floor is checked against the trial's value, not
+    against the core's. v7 is read from git at
     35b429f (test_combine_noop.pre_trial_spec, the same bytes as the local revert tag)."""
     from quantt.session.tests.test_combine_noop import (
         PRE_TRIAL_COMMIT, assert_live_is_pre_trial_plus_the_multiplier, pre_trial_spec)
@@ -87,11 +91,12 @@ def test_every_signal_parameter_is_the_one_the_trial_read():
             "the core spec is no longer the one trial C4 read; decide what C4's spec should hold")
         assert_live_is_pre_trial_plus_the_multiplier(pre[1], json.loads(core.SPEC_PATH.read_text()))
     f = _spec()["frozen"]
-    want = {"z_window": core.Z_WINDOW, "vol_target_annual": core.VOL_TARGET, "min_adv_usd": core.MIN_ADV_USD,
+    want = {"z_window": core.Z_WINDOW, "vol_target_annual": core.VOL_TARGET, "min_adv_usd": 3_000_000.0,
             "min_names": core.MIN_NAMES, "band_width": core.BAND_WIDTH, "min_abs_weight": core.MIN_ABS_WEIGHT,
             "max_nav_age_bd": core.MAX_NAV_AGE_BD, "gross_leverage": core.GROSS_LEVERAGE,
             "warmup_days": core.WARMUP_DAYS, "order_type": core.ORDER_TYPE, "rebalance_days": core.REBALANCE_DAYS}
     assert {k: f[k] for k in want} == want
+    assert c4.C4_MIN_ADV_USD == f["min_adv_usd"]
     assert _spec()["rebalance"]["min_trade_usd"] == core.MIN_TRADE_USD
 
 

@@ -1,7 +1,7 @@
 {
  "book_id": "cef_discount_paper",
  "broker": {"name": "ibkr", "from": "2026-12-02", "_note": "Team lead 2026-11-30, by question prompt: switch all three paper books to the IBKR twin, the site's numbers to come from IBKR ('Tue 1 Dec'); moved on 2026-12-01 to 'Wed 2 Dec' (Tuesday's core and C4 plans were decided overnight before the switch could land). The twin's first clean side-by-side session was 2026-11-30: 223 of 223 MOC orders placed (E-2026-11-30-65) and its verify PASS, reconciled with IBKR on every symbol (E-2026-12-01-60). REVERT: delete this key (RUNBOOK 8.16)."},
- "description": "The credit CEF discount sleeve, deployed to its own Alpaca paper account (since 2026-09-28; IBKR retired). Capital and limits follow the frozen spec cef_discount.v9.20261102 (capital_usd 100000, risk.max_gross_exposure_usd 260000, sizing_multiplier 1.3 from CEF trial 53 amendment 1; ops/tests/test_book_text.py fails if this sentence and the spec disagree). The runner reads this file for the ticker list; figures about the book come from `python3 -m ops.orient`, never from here.",
+ "description": "The credit CEF discount sleeve, deployed to its own Alpaca paper account (since 2026-09-28; IBKR retired). Capital and limits follow the frozen spec cef_discount.v10.20261224 (capital_usd 100000, risk.max_gross_exposure_usd 260000, sizing_multiplier 1.3 from CEF trial 53 amendment 1; ops/tests/test_book_text.py fails if this sentence and the spec disagree). The runner reads this file for the ticker list; figures about the book come from `python3 -m ops.orient`, never from here.",
  "sleeves": [
   {
    "name": "cef_discount",
