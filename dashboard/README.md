@@ -58,7 +58,9 @@ event-driven.quantt.ca  =  Cloudflare Worker `quantt-event-driven`, deployed fro
   No return or reading is joined across two sources (`dashboard/export.py` `newest_source`,
   `dashboard/build.py` `pending_reading`). Its latest session is read from the twin's verify of
   the one IBKR account, reduced to the book's own ledger slugs (`twin_session`), and the Event
-  Book's strategies from the twin's records too (`export.sleeves`).
+  Book's strategies from the twin's records too (`export.sleeves`). How many strategies the book
+  trades, on the team page, is the number `enabled` in `ops/sleeves/events_sleeves.json` of the
+  site's own release (`dashboard/site.py` `event_strategies`): the record keeps a closed one for good.
 - **Every P&L and capital figure is the book's record**, the Positioning section's latest
   session included: the newest row of `eod_equity.csv` (or of the evening's reading joined to
   it), the series the headline uses, so the capital column sums to the AUM (team lead,
