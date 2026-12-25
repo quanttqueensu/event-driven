@@ -35,6 +35,11 @@ RUNNER.md "The session, in order"; the reasons for the order are the incidents:
                slot (MORNING_FROM, 06:00 ET on the session date) the decide goes
                ahead on the panel as it is: no replacement, no hold, and no
                CEFConnect read on any book, so trigger 2 is off.
+  1c. bad price only when the book json sets `data.discount_jump_max` (absent =
+               off, today's behaviour). A fund whose discount jumped by more than
+               the limit, and is not yet back near its last good value,
+               refuses the whole decide; a jump already undone is recorded for
+               four sessions, not refused (`discount_jump.py`).
   2. read      Alpaca clock, calendar, account, positions, closed orders, assets.
                Gate 6's order lists are read at step 4, not here.
   2b. drawdown only when the book json sets `risk.drawdown` (absent = off;
@@ -247,6 +252,7 @@ from typing import Callable, NamedTuple
 from quantt.session import combine as cmb
 from quantt.session import corp_actions as cam
 from quantt.session import decide as dec
+from quantt.session import discount_jump as dj
 from quantt.session import drawdown as ddm
 from quantt.session import gate as gt
 from quantt.session import nav_gate as ng
@@ -856,6 +862,15 @@ def panel_navs(panels: BookPanels, asof: dt.date, universe) -> dict:
     return {s: got[s] for s in universe}
 
 
+def panel_pairs(panels: BookPanels, asof: dt.date, universe) -> dict:
+    """`discount_jump.read_pairs` for `universe`, each name from its own sleeve's panel."""
+    got = {}
+    for panel, names, labels in panels.by_panel(universe):
+        require_panel(panel, names, labels)
+        got.update(dj.read_pairs(panel.prices, panel.nav, asof, names))
+    return got
+
+
 def panel_history(panels: BookPanels, asof: dt.date, universe, rows: int):
     """`close_history` for the pre-flight, each name from its own sleeve's
     panel. One panel: exactly `close_history(prices, asof, universe, rows)`.
@@ -1252,15 +1267,17 @@ def execution_for(book: Book) -> dict:
 
 def _data_block(book: Book) -> dict | None:
     """The book json's `data` block, or None. Present, it must be a mapping that
-    sets at least one of `stale_nav` and `missing_nav` (each key ABSENT is today's
-    behaviour); a block that sets neither raises, as it always has."""
+    sets at least one of `stale_nav`, `missing_nav` and `discount_jump_max` (each key
+    ABSENT is today's behaviour); a block that sets none raises, as it always has."""
     data = json.loads(book.book_path.read_text()).get("data")
     if data is None:
         return None
-    if not isinstance(data, dict) or not ({"stale_nav", "missing_nav"} & set(data)):
+    if not isinstance(data, dict) or not (
+            {"stale_nav", "missing_nav", "discount_jump_max"} & set(data)):
         raise SessionError(f"{book.book_path}: a `data` block must set stale_nav to one of "
-                           f"{ng.MODES} or missing_nav to one of {gt.MISSING_NAV_MODES} (or "
-                           f"the block must be deleted)")
+                           f"{ng.MODES}, missing_nav to one of {gt.MISSING_NAV_MODES} or "
+                           f"discount_jump_max to a fraction of NAV (or the block must be "
+                           f"deleted)")
     return data
 
 
@@ -1331,6 +1348,39 @@ def missing_nav_max_sessions_for(book: Book) -> int | None:
         raise SessionError(f"{book.book_path}: data.missing_nav_max_sessions {v!r} is not a "
                            f"positive int")
     return v
+
+
+def discount_jump_max_for(book: Book) -> float | None:
+    """The book json's `data.discount_jump_max`: the bad-price guard's limit, or None.
+
+    ABSENT means no guard, the behaviour before 2026-12-25 (the no-op is proved by
+    tests/test_discount_jump.py). Present, a fraction of NAV in (0, 1), else this raises.
+    A runner setting, beside `stale_nav`, because it judges the live capture and not the
+    strategy. What it does and why it refuses the whole book: `discount_jump` docstring."""
+    data = _data_block(book) or {}
+    if "discount_jump_max" not in data:
+        return None
+    v = data["discount_jump_max"]
+    if not dj.limit_ok(v):
+        raise SessionError(f"{book.book_path}: data.discount_jump_max {v!r} is not a fraction "
+                           f"of NAV between 0 and 1 (0.30 is 30 points of discount)")
+    return float(v)
+
+
+def discount_jump_accepted_for(book: Book) -> dict | None:
+    """The book json's `data.discount_jump_accepted`: {fund: (date, close, NAV)} ruled real, or
+    None. Malformed, or set without `discount_jump_max`, it raises (`discount_jump`, HOW A
+    REFUSAL ENDS)."""
+    data = _data_block(book) or {}
+    if "discount_jump_accepted" not in data:
+        return None
+    if "discount_jump_max" not in data:
+        raise SessionError(f"{book.book_path}: data.discount_jump_accepted is set without "
+                           f"data.discount_jump_max")
+    try:
+        return dj.accepted_pairs(data["discount_jump_accepted"])
+    except ValueError as e:
+        raise SessionError(f"{book.book_path}: data.discount_jump_accepted: {e}") from e
 
 
 def missing_nav_streaks(state: Path, session_date: dt.date, names, limit: int) -> dict:
@@ -2137,6 +2187,13 @@ class Deps:
     # ledger in `twin_state` (QUANTT_TWIN_STATE_DIR) and the Alpaca send refuses (THE SWITCH).
     broker: object | None = None
     twin_state: Path | None = None
+    # The bad-price guard (step 1c; discount_jump.py): its limit from the book json
+    # (`discount_jump_max_for`; None = off) and its reader, (asof, universe) ->
+    # {fund: [(date, close, NAV)]}. A limit without a reader raises (`run_session`). The
+    # accepted jumps are `discount_jump_accepted_for`'s, or None.
+    discount_jump_max: float | None = None
+    discount_jump_accepted: dict | None = None
+    pairs: Callable[[dt.date, tuple], dict] | None = None
 
 
 def _sleeve_target_fn(sleeve_spec: dict):
@@ -2198,6 +2255,9 @@ def default_deps(book: Book, spec: dict, env) -> Deps:
         # state directory is resolved by run_session only for a session at or after the key's
         # `from` (no default), so every session before it runs exactly as without the key.
         broker=broker,
+        discount_jump_max=discount_jump_max_for(book),
+        discount_jump_accepted=discount_jump_accepted_for(book),
+        pairs=lambda asof, uni: panel_pairs(panels, asof, uni),
     )
 
 
@@ -2405,6 +2465,19 @@ def run_session(book: Book, spec: dict, deps: Deps, *, preview: bool = False,
         nav_dates = deps.navs(asof, p["universe"])
         record["closes"] = {s: {"close": v[0], "date": v[1]} for s, v in closes_dated.items()}
         record["nav_dates"] = nav_dates
+        # 1c. the bad-price guard (quantt/session/discount_jump.py). Off unless the book
+        # json sets data.discount_jump_max. A jump still open on the as-of date refuses the
+        # decide below, beside gate 5; one already undone is recorded only.
+        jump_refusal = None
+        if deps.discount_jump_max is not None:
+            if deps.pairs is None:
+                raise SessionError("data.discount_jump_max is set but no pair reader is wired; "
+                                   "not deciding without the guard the book json asks for")
+            jr = dj.check(deps.pairs(asof, p["universe"]), asof, deps.discount_jump_max,
+                          dj.flag_from(asof), accepted=deps.discount_jump_accepted)
+            record["discount_jump"], jump_refusal = jr, jr["why"]
+            for line in dj.lines(jr):
+                print(line, file=out)
         data_held, data_final, missing_held, min_names, held_before = {}, None, {}, None, None
         short_refusal = None      # the missing-NAV hold short of min_names (below)
         if deps.sleeves is None and deps.missing_nav is None:
@@ -2508,7 +2581,7 @@ def run_session(book: Book, spec: dict, deps: Deps, *, preview: bool = False,
                 thin, _thin_k0_drawdown(deps, state, spec, asof, cal))
 
         # 3. decide -- only on data that passed gate 5
-        if data_refusals:
+        if data_refusals or jump_refusal is not None:
             decision = dec.Decision(orders=(), targets={}, notes={"*": [
                 "not decided: the data gate refused"]}, plan_sha=dec.plan_sha(()))
         else:
@@ -2718,6 +2791,8 @@ def run_session(book: Book, spec: dict, deps: Deps, *, preview: bool = False,
             # Gate 5 above ran as without the key (facts not replaced), so these
             # are today's refusals; this line names why the hold could not stand.
             refusals.append(short_refusal)
+        if jump_refusal is not None:         # step 1c, the bad-price guard
+            refusals.append(gt.Refusal("data", jump_refusal))
         if ca_refusal is not None:
             # The corporate-action gate under `halt` (corp_actions.py, WHY A `data` REFUSAL).
             refusals.append(gt.Refusal("data", ca_refusal))
@@ -2754,6 +2829,8 @@ def run_session(book: Book, spec: dict, deps: Deps, *, preview: bool = False,
             plan["combine"] = record["combine"]
         if "missing_nav" in record:          # only when the book sets data.missing_nav
             plan["missing_nav"] = record["missing_nav"]
+        if "discount_jump" in record:        # only when the book sets data.discount_jump_max
+            plan["discount_jump"] = record["discount_jump"]
         if "thin_session" in record:         # only when the spec sets below_min_names "trade_eligible"
             plan["thin_session"] = record["thin_session"]
         if "thin_stops" in record:           # the same: the K0-K3 report lines
