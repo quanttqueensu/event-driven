@@ -7232,6 +7232,19 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current
 
+### E-2026-12-24-50 · Ruling: an agent, `order-approver`, gives or refuses the go before a paper book is armed; the team lead is out of the loop on paper
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - the team lead's words, in the session: "Make a agent to do that, i dont want to be in the loop, i only want to see progress and good outputs"; later the same day, about the session of 2026-12-28: "no manuel approve, full systamtoc" [V]
+  - the approver built, reviewed and released none of what it approves, checks the exact order list, and records GO or NO-GO before anything is armed; a refusal stands [V]
+  - unchanged: real money needs the team lead's go in the session on the full list; new accounts, credentials, spending, a source's terms, what is made public and every limit stay the team lead's [V]
+  - no paper book has been armed under it yet; the first is planned for 2026-12-28 [V]
+- source: `docs/SYSTEM.md` @ `28c49b3b` (the base; §5 "Team lead, 2026-12-24 — the go on the paper books" is added by this commit, with `.claude/agents/order-approver.md` and `CLAUDE.md` order-path rule 1)
+- supports: §5
+- status: current
+
 ### E-2026-12-24-51 · Release check: the release for 2026-12-28, both reviews GO, their findings fixed or recorded
 - kind: release
 - era: ALPACA
@@ -7269,6 +7282,20 @@ that adds it does not exist when it is written.
 - source: `quantt/deploy/ibc_config.py` @ `c7f25023`; `quantt/deploy/vm/ibgw_watchdog.sh` @ `c7f25023`; `quantt/broker/ibkr.py` @ `c7f25023` (each before the change)
 - supports: §5
 - status: current (in the release for 2026-12-28; the second review said GO on the fixes, and the full suite passed; the commits named here other than `c7f25023` were local drafts)
+
+### E-2026-12-24-20 · Ruling: the hold rule goes on for the paper account once its order-safety review passes
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - the team lead's words: "set hold_one_name to true on the paper account once its order-safety review passes. Record it in docs/SYSTEM.md §5 and aim to have it installed before the 29 December session." [V]
+  - the condition was open when the ruling was made: the rule had passed an order-safety review with the switch off only, and one test set for turning it on had failed (an order filled twice and a payment in shares that nearly cancel would have let a book trade); a stricter measure built to answer it is in the commit under this one, and was not yet reviewed when this was written [S]
+  - the change: `hold_one_name` from false to true in `ops/twin/ibkr_twin.json`, and the texts and tests that stated its value; no limit of the rule is changed [V]
+  - what stays as it was with the switch on: whole shares that no announced payment explains, a difference of 35% or more of the holding, or a second difference in a name already recorded in `ops/twin/residues.json`, still stops every book [V]
+  - it is not installed by this entry, and it arms nothing [V]
+- source: the team lead, in the session, 2026-12-24; `ops/twin/ibkr_twin.json` @ `57471f53` and `quantt/twin/hold_one.py` @ `57471f53` (each before the change)
+- supports: §5
+- status: current; the review's verdict and the install get their own entry
 
 ### E-2026-12-24-70 · Ruling: four event sleeves go back to simulation ("Move all four"): specdiv_wait, pead_small_long, units_exdate_after and units_exdate_before_after; not installed
 - kind: ruling

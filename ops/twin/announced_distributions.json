@@ -1,0 +1,83 @@
+{
+  "_note": "Funds whose announced distributions may be paid in shares (quantt/twin/announced.py). With hold_one_name on, a difference at IBKR the size of one of these is held apart instead of refusing every book. Sizes are expectations only: what is recorded in residues.json is IBKR's own figure. Every entry needs a source. Once `pricing_date` is over, put that day's close in `price` and that day in `price_date`: the health board shows a WATCH until then. Delete an entry once its payment is recorded in residues.json or known to have been paid in cash.",
+  "announced": [
+    {
+      "symbol": "RVT",
+      "amount": 1.254,
+      "ex_date": "2026-12-11",
+      "pay_date": "2026-12-29",
+      "pricing_date": "2026-12-18",
+      "price": 15.11,
+      "price_date": "2026-12-18",
+      "margin": 0.15,
+      "terms": "payable in additional shares, or in cash by specific stockholder election; record date 2026-12-11. The notice does not say how the shares are priced, so `price` is the pricing date's close",
+      "source": "the fund's announcement of 2026-12-01, read at https://finviz.com/news/428738/royce-small-cap-trust-inc-nyse-rvt-declares-fourth-quarter-common-stock-distribution-of-1254-per-share",
+      "read": "2026-12-24"
+    },
+    {
+      "symbol": "RMT",
+      "amount": 1.58,
+      "ex_date": "2026-12-11",
+      "pay_date": "2026-12-29",
+      "pricing_date": "2026-12-18",
+      "price": 10.8,
+      "price_date": "2026-12-18",
+      "margin": 0.15,
+      "terms": "payable in additional shares, or in cash by specific stockholder election; record date 2026-12-11. The notice does not say how the shares are priced, so `price` is the pricing date's close",
+      "source": "the fund's announcement of 2026-12-01, read at https://finviz.com/news/428739/royce-micro-cap-trust-inc-nyse-rmt-declares-fourth-quarter-common-stock-distribution-of-158-per-share",
+      "read": "2026-12-24"
+    },
+    {
+      "symbol": "BDJ",
+      "amount": 1.2208,
+      "ex_date": "2026-12-04",
+      "pay_date": "2027-01-13",
+      "pricing_date": "2026-12-30",
+      "price": 8.13,
+      "price_date": "2026-12-23",
+      "margin": 0.15,
+      "terms": "in shares unless cash is elected by 2026-12-29, cash capped at 20% of the total, and cash in lieu of fractional shares, so IBKR may show whole shares; record date 2026-12-04. Priced at the lower of net asset value and the market price, not under 95% of the market price",
+      "source": "BlackRock's release of 2026-11-24, read at https://ca.finance.yahoo.com/news/special-distributions-announced-certain-blackrock-222600187.html",
+      "read": "2026-12-24"
+    },
+    {
+      "symbol": "BSTZ",
+      "amount": 0.8438,
+      "ex_date": "2026-12-04",
+      "pay_date": "2027-01-13",
+      "pricing_date": "2026-12-30",
+      "price": 24.63,
+      "price_date": "2026-12-23",
+      "margin": 0.15,
+      "terms": "in shares unless cash is elected by 2026-12-29, cash capped at 20% of the total, and cash in lieu of fractional shares, so IBKR may show whole shares; record date 2026-12-04. Priced at the lower of net asset value and the market price, not under 95% of the market price",
+      "source": "BlackRock's release of 2026-11-24, read at https://ca.finance.yahoo.com/news/special-distributions-announced-certain-blackrock-222600187.html",
+      "read": "2026-12-24"
+    },
+    {
+      "symbol": "BUI",
+      "amount": 2.274,
+      "ex_date": "2026-12-04",
+      "pay_date": "2027-01-13",
+      "pricing_date": "2026-12-30",
+      "price": 23.26,
+      "price_date": "2026-12-23",
+      "margin": 0.15,
+      "terms": "in shares unless cash is elected by 2026-12-29, cash capped at 20% of the total, and cash in lieu of fractional shares, so IBKR may show whole shares; record date 2026-12-04. Priced at the lower of net asset value and the market price, not under 95% of the market price",
+      "source": "BlackRock's release of 2026-11-24, read at https://ca.finance.yahoo.com/news/special-distributions-announced-certain-blackrock-222600187.html",
+      "read": "2026-12-24"
+    },
+    {
+      "symbol": "BME",
+      "amount": 0.9131,
+      "ex_date": "2026-12-04",
+      "pay_date": "2027-01-13",
+      "pricing_date": "2026-12-30",
+      "price": 45.23,
+      "price_date": "2026-12-23",
+      "margin": 0.15,
+      "terms": "in shares unless cash is elected by 2026-12-29, cash capped at 20% of the total, and cash in lieu of fractional shares, so IBKR may show whole shares; record date 2026-12-04. Priced at the lower of net asset value and the market price, not under 95% of the market price",
+      "source": "BlackRock's release of 2026-11-24, read at https://ca.finance.yahoo.com/news/special-distributions-announced-certain-blackrock-222600187.html",
+      "read": "2026-12-24"
+    }
+  ]
+}
