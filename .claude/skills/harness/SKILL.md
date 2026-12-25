@@ -27,6 +27,7 @@ from scripts.cef.spec import BAND_WIDTH     # never write a live parameter as a 
 
 | need | use |
 |---|---|
+| thousands of versions of a held sleeve at once, corrected for how many were tried | `scripts/research/montecarlo.py`, on `scripts/cef/batch_book.py` or `scripts/events/batch_sleeves.py`; read `calibrated`, not `step_down` alone |
 | the gross headline and the eras | `harness.report(H, R)`: read the gross columns of `full` and `eras` |
 | one early/late split | `report`'s `fit` and `holdout` rows split at `harness.HOLDOUT_START`. The names are from before the ruling; they are simply the early and late periods now. A different split point is stated with its reason |
 | a family other than the CEF sleeve | `harness.cross_sectional_weights(...)` or `harness.event_weights(...)`, then `report` |
