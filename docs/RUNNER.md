@@ -692,7 +692,7 @@ books run byte-identically, and the twin only imports their checks and the ledge
 - **What it trades.** Each book's own saved `<state>/<F>/plan.json`, checked with that book's own
   loader (`load_decided_plan`; events `load_plan` with `record_sha`), never re-decided. Targets
   are `targets[sym]["target"]` (core, C4) and each events sleeve's own `targets`, which must sum
-  to the book's on every symbol or the send refuses naming the symbols. A plan that is missing,
+  to the book's on every symbol or the events book is held, naming the symbols. A plan that is missing,
   refused, hand-edited, stale (as-of not the session before F) or halted (`ops/HALT_<book>.md`,
   `<state>/HALT`) HOLDS that book at the twin ledger's shares. Labelled differences from the
   Alpaca books: the twin trades to target where the core skipped an unborrowable short, deferred

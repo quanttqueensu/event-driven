@@ -1,6 +1,9 @@
 """Read-only: did any fund's discount jump more than 30 points in a day on the panels C4 and the core decide on?
 
-    ssh quantt-vm 'sudo -n -u quantt /home/quantt/venv/bin/python -B -I -' < scripts/ops/discount_jump_check.py
+    ssh quantt-vm 'sudo -n -u quantt /home/quantt/venv/bin/python -B -I - 2026-12-24' < scripts/ops/discount_jump_check.py
+
+The date is the last session that traded. A person names it, so an old panel, or two that end on different days,
+never reads as a check of the session wanted.
 
 WHY (2026-12-24). The spike guard (scripts/cef/data_guards.py) stops C4 on a wrong price only once a later
 bar has come back, so a wrong bar on the newest day reaches that evening's decision; a wrong NAV for one
@@ -13,6 +16,7 @@ It needs nothing installed: python reads it from standard input, imports pandas 
 A fund whose newest close or NAV is missing is named as NOT CHECKED, never passed over; a panel that is
 not there or is behind the other fails the check. Exit 0 no jump, 1 a jump, 2 not measured.
 """
+import re
 import sys
 from pathlib import Path
 
@@ -22,14 +26,18 @@ LIMIT, SESSIONS = 0.30, 5            # five sessions back: a weekend or a holida
 ROOT = Path("/home/quantt/prod/quantt-alpaca/data")
 
 
-def check(folder: Path) -> tuple:
-    """(exit code, lines) for one book's two panels (long: date, ticker, close / nav)."""
+def check(folder: Path, session: str) -> tuple:
+    """(exit code, lines) for one book's two panels (long: date, ticker, close / nav), which must end on `session`."""
     try:
         px, nav = pd.read_parquet(folder / "cef_prices.parquet"), pd.read_parquet(folder / "cef_nav.parquet")
         m = px[["date", "ticker", "close"]].merge(nav[["date", "ticker", "nav"]], on=["date", "ticker"], how="outer", validate="1:1")
     except (OSError, KeyError, ValueError) as e:
         return 2, [f"NOT MEASURED: {folder.name}: {type(e).__name__}"]
     m["date"] = pd.to_datetime(m["date"])
+    ends = {n: m.loc[m[n].notna(), "date"].max() for n in ("close", "nav")}
+    if any(end != pd.Timestamp(session) for end in ends.values()):
+        return 2, [f"NOT MEASURED: {folder.name}: closes end {ends['close']:%Y-%m-%d}, asset values {ends['nav']:%Y-%m-%d}, "
+                   f"and the session asked for is {session}"]
     days = sorted(m.loc[m["close"].notna(), "date"].unique())[-SESSIONS:]
     if len(days) < 2:
         return 2, [f"NOT MEASURED: {folder.name}: fewer than two sessions of closes"]
@@ -37,17 +45,19 @@ def check(folder: Path) -> tuple:
     ok["change"] = ok.groupby("ticker")["discount"].diff()
     live = m.loc[m["date"].isin(days), "ticker"].unique()          # a fund with no row in the window has left the panel
     unread = sorted(set(live) - set(ok.loc[ok["date"] == days[-1], "ticker"]))
+    zero = m[m["date"].isin(days) & ((m["close"] <= 0) | (m["nav"] <= 0))]
     hits = ok[ok["date"].isin(days) & (ok["change"].abs() > LIMIT)]
     out = [f"{folder.name}: {len(live)} funds, sessions {days[0]:%Y-%m-%d} to {days[-1]:%Y-%m-%d}, "
            f"largest move {ok.loc[ok['date'].isin(days), 'change'].abs().max() * 100:.1f} points"]
     out += [f"  JUMP {r.ticker} {r.date:%Y-%m-%d}: discount moved {r.change * 100:+.1f} points" for r in hits.itertuples()]
     if unread:
         out.append(f"  NOT CHECKED on {days[-1]:%Y-%m-%d} (no close or no NAV): {', '.join(unread)}")
-    return (1 if len(hits) else 2 if unread else 0), out
+    out += [f"  NOT CHECKED {r.ticker} {r.date:%Y-%m-%d}: a close or asset value that is not positive" for r in zero.itertuples()]
+    return (1 if len(hits) else 2 if unread or len(zero) else 0), out
 
 
-def main(root: Path = ROOT) -> int:
-    results = [check(root / b) for b in ("cef_c4", "cef")]
+def main(session: str, root: Path = ROOT) -> int:
+    results = [check(root / b, session) for b in ("cef_c4", "cef")]
     print("\n".join(x for _, lines in results for x in lines))
     codes = [c for c, _ in results]
     code = 1 if 1 in codes else max(codes)
@@ -57,4 +67,6 @@ def main(root: Path = ROOT) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if len(sys.argv) != 2 or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", sys.argv[1]):
+        sys.exit("RESULT: not measured. Name the last session that traded, as YYYY-MM-DD")
+    sys.exit(main(sys.argv[1]))

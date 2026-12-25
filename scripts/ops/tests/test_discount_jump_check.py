@@ -9,6 +9,7 @@ import pytest
 from scripts.ops import discount_jump_check as dj
 
 DAYS = pd.bdate_range("2026-12-15", periods=8)
+LAST = "2026-12-24"
 
 
 def panels(root, book, close=None, nav=None, drop_nav=()):
@@ -35,22 +36,31 @@ def panels(root, book, close=None, nav=None, drop_nav=()):
     ({"close": {(7, "AAA"): 12.0}}, 0, "largest move 25.0"),                               # the largest genuine move
     ({"drop_nav": [(7, "AAA")]}, 2, "NOT CHECKED on 2026-12-24 (no close or no NAV): AAA"),
     ({"close": {(7, "AAA"): float("nan")}}, 2, "NOT CHECKED"),
+    ({"nav": {(5, "AAA"): 0.0}}, 2, "NOT CHECKED AAA 2026-12-22: a close or asset value that is not positive"),
+    ({"drop_nav": [(7, "AAA"), (7, "BBB")]}, 2, "closes end 2026-12-24, asset values 2026-12-23"),
 ])
 def test_what_it_says(tmp_path, capsys, c4, code, words):
     panels(tmp_path, "cef_c4", **c4)
     panels(tmp_path, "cef")
-    assert dj.main(tmp_path) == code
+    assert dj.main(LAST, tmp_path) == code
     assert words in capsys.readouterr().out
 
 
 def test_a_missing_panel_is_not_measured_and_never_hides_a_jump(tmp_path, capsys):
     panels(tmp_path, "cef", close={(7, "AAA"): 28.5})
-    assert dj.main(tmp_path) == 1 and "NOT MEASURED: cef_c4" in capsys.readouterr().out
-    assert dj.main(tmp_path / "none") == 2
+    assert dj.main(LAST, tmp_path) == 1 and "NOT MEASURED: cef_c4" in capsys.readouterr().out
+    assert dj.main(LAST, tmp_path / "none") == 2
+
+
+def test_an_old_panel_is_not_a_check_of_the_session_asked_for(tmp_path, capsys):
+    panels(tmp_path, "cef_c4")
+    panels(tmp_path, "cef")
+    assert dj.main("2026-12-28", tmp_path) == 2 and "the session asked for is 2026-12-28" in capsys.readouterr().out
 
 
 def test_it_runs_from_standard_input_without_the_repository(tmp_path):
     src = Path(dj.__file__).read_text()
-    r = subprocess.run([sys.executable, "-B", "-I", "-"], input=src, capture_output=True, text=True, cwd=tmp_path)
+    r = subprocess.run([sys.executable, "-B", "-I", "-", LAST], input=src, capture_output=True, text=True, cwd=tmp_path)
     assert r.returncode == 2 and "NOT MEASURED" in r.stdout and not r.stderr
+    assert subprocess.run([sys.executable, "-B", "-I", "-"], input=src, capture_output=True, text=True, cwd=tmp_path).returncode
     assert "to_parquet" not in src and "open(" not in src

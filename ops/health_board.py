@@ -210,6 +210,9 @@ def remote_script(d0: dt.date, d1: dt.date) -> str:
         lines.append(f'if sudo -n test -e {TWIN_ROOT}/{d}/STARTED; then echo "{B}twin_started_{d}"; echo yes; '
                      f'echo "{E}twin_started_{d}"; else echo "{M}twin_started_{d} {TWIN_ROOT}/{d}/STARTED"; fi')
         lines.append(f"emit twin_send_{d} {TWIN_ROOT}/{d}/send.json")
+        # DONE without STARTED: the send looked, every book had its plan, and there was nothing to change.
+        lines.append(f'if sudo -n test -e {TWIN_ROOT}/{d}/DONE; then echo "{B}twin_done_{d}"; echo yes; '
+                     f'echo "{E}twin_done_{d}"; else echo "{M}twin_done_{d} {TWIN_ROOT}/{d}/DONE"; fi')
     # Every session whose set went and that no verify has booked (the send's own rule, quantt/twin/run.py unbooked).
     lines.append(f"""if sudo -n test -d {TWIN_ROOT}; then echo "{B}twin_unbooked"; sudo -n sh -c 'for s in {TWIN_ROOT}/20*/STARTED; do """
                  """[ -e "$s" ] || continue; d=${s%/STARTED}; grep -q "\\"ledger_applied\\": true" "$d/verify.json" 2>/dev/null """
@@ -433,7 +436,7 @@ def book_chain(book: str, d0: dt.date, got: dict, missing: dict, now: dt.datetim
                     steps["sent"] = _step(WATCH, f"the plan had {n} order(s) and the twin sent none of its own: crossed "
                                                  "inside the account, or held")
                 else:
-                    steps["sent"] = _step(PASS if full == orders else WATCH,
+                    steps["sent"] = _step(PASS if full == orders else WATCH if full else FAIL,
                                           f"{full}/{orders} full at IBKR, fill vs close {sc.get('bp'):+.1f}bp"
                                           if isinstance(sc.get("bp"), (int, float)) else f"{full}/{orders} full at IBKR")
             sp = v.get("slug_pnl") or {}
@@ -554,6 +557,9 @@ def explain(name: str, u: dict, chains: dict, got: dict, missing: dict, d0: dt.d
         return _step(FAIL, f"{base}; DATA INCOMPLETE and the book's EOD step is {eod.get('verdict')}: {eod.get('text')}")
     if name == SEND_UNIT["events"] and u.get("status") == SLEEVES_EXIT_REFUSED and u.get("exited"):
         t = u["exited"]
+        if not is_trading_day(t.date()):
+            # The timer follows the weekday and the send refuses on a holiday (quantt/sleeves/run.py `_send`).
+            return _step(ROUTINE, f"{base}; {t.date()} is not a trading day, so the send refused")
         send, why = _json(got, missing, f"events_send_{t.date()}") if t.date() == d0 else (None, f"not {d0}")
         sent_at = dt.datetime.fromisoformat(send["at"]).astimezone(ET) if send and isinstance(send.get("at"), str) else None
         if send and send.get("exit") == "SENT" and sent_at and sent_at < t:

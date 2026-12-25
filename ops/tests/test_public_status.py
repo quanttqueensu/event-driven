@@ -17,7 +17,10 @@ NOW = th.t(th.D1, 9)
 UTC = dt.timezone.utc
 
 
-def made(now=NOW, site_age=20, d1_started=False, **kw):
+CLONES = "\n".join(f"{d}\trelease-20261201-1" for d in ps.CLONES.values())
+
+
+def made(now=NOW, site_age=20, d1_started=False, clones=CLONES, **kw):
     kw.setdefault("plans", th.ALL_PLANS)
     kw.setdefault("eods", th.ALL_EOD)
     kw.setdefault("twin_verify", th.verify())
@@ -25,7 +28,7 @@ def made(now=NOW, site_age=20, d1_started=False, **kw):
     kw["units"] = [*kw.get("units", ()), *(th.unit_line(u, active="active", exited="") for u in hb.ALWAYS_ON if u not in named)]
     if d1_started:
         kw["extra"] = [th.section(f"twin_started_{th.D1}", "yes")]
-    raw = th.reply(now=now, **kw)
+    raw = th.reply(now=now, **kw).replace(f"{ps.CLONES['books']}\trelease-20261201-1", clones)
     return ps.reduce(hb.build(raw, now, th.D0, th.D1), dp.sections(raw)[0], now,
                      None if site_age is None else now - dt.timedelta(minutes=site_age))
 
@@ -115,6 +118,50 @@ def test_the_coming_session_says_sent_before_its_verify_and_no_after_the_close()
     assert made(th.t(th.D1, 16, 20))["next_session"]["sent"] == "no"
 
 
+def test_a_day_with_nothing_to_change_is_not_a_day_that_failed_to_send():
+    rec = made(th.t(th.D1, 16, 20), extra=[th.section(f"twin_done_{th.D1}", "yes")])
+    assert rec["next_session"]["sent"] == "none" and "Nothing to send" in ps.page(rec) and ps.problems(rec) == []
+
+
+def test_an_early_close_is_the_days_real_close():
+    day, at = dt.date(2026, 11, 27), lambda h, m: th.t(dt.date(2026, 11, 27), h, m)
+    board = {"d1": day.isoformat()}
+    assert [ps.sent_next(board, {"units": ""}, at(*t)) for t in ((12, 50), (13, 5))] == ["waiting", "no"]
+    assert ps.sent_next({**board, "d1": "2031-03-03"}, {"units": ""}, at(13, 5)) == "unknown"       # no early-close list for that year
+
+
+def _none_filled():
+    v = json.loads(th.verify())
+    v["scores"]["cef"] = {"full": 0, "orders": 2, "bp": None}
+    return json.dumps(v)
+
+
+@pytest.mark.parametrize("kw", [
+    dict(now=th.t(th.D1, 16, 20)),                                                         # the session closed and nothing went
+    dict(flags=["cef no-auto-armed no-halt", *(f"{b} armed no-halt" for b in ("c4", "events", "twin"))]),
+    dict(twin_verify=_none_filled()),
+])
+def test_orders_that_did_not_go_never_read_as_well(kw):
+    """Review of 009aa87f: "All well" stood above "Orders sent: No"."""
+    rec = made(**kw)
+    assert rec["overall"] == "attention" and ps.judge(json.dumps(rec), kw.get("now", NOW))[0] == 1
+
+
+def test_a_release_that_is_not_a_tag_is_something_to_look_at():
+    rec = made(clones=CLONES.replace("release-20261201-1", "main-dirty", 1))
+    assert rec["releases"]["books"] is None and rec["overall"] != "ok"
+    assert "books release not read as a tag" in ps.judge(json.dumps(rec), NOW)[1]
+
+
+def test_a_record_the_board_cannot_read_is_named_by_type_only(monkeypatch, tmp_path, capsys):
+    def broken(*a, **k):
+        raise KeyError("U1234567")
+    monkeypatch.setattr(ps, "record", broken)
+    assert ps.main(["write", "--out", str(tmp_path)]) == 2
+    err = capsys.readouterr().err
+    assert "KeyError" in err and "U1234567" not in err and not list(tmp_path.iterdir())
+
+
 def test_a_missed_job_is_late_and_named():
     timers = {"quantt-cef-collect.timer": th.timer_block("quantt-cef-collect.timer", th.HOURLY, th.stamp(NOW - dt.timedelta(hours=5)))}
     rec = made(timers=timers, units=[th.unit_line("quantt-cef-collect.service", exited=th.stamp(NOW - dt.timedelta(hours=5)))])
@@ -131,7 +178,7 @@ def test_an_always_on_job_that_is_not_there_is_not_well(monkeypatch):
 def test_every_board_verdict_has_a_word():
     verdicts = {hb.PASS, hb.WATCH, hb.FAIL, hb.PENDING, hb.ROUTINE, hb.KNOWN_V, hb.OK, hb.UNMEASURED, hb.MISSED}
     assert set(ps.ANSWER) == set(ps.JOB) == verdicts
-    assert set(ps.ANSWERS) | set(ps.JOB_STATES) | set(ps.SENDING) | set(ps.OVERALL) == set(ps.WORDS)
+    assert set(ps.ANSWERS) | set(ps.JOB_STATES) | set(ps.SENDING) | set(ps.OVERALL) | set(ps.SENT) == set(ps.WORDS)
     for table in (ps.ANSWER, ps.JOB):
         assert not {table[v] for v in hb.BAD} & {*ps.GOOD, *ps.QUIET}
 

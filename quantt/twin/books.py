@@ -17,8 +17,8 @@ THE SLUGS (team lead 2026-11-25, through the coordinator: "copy all our existing
 3 sleeves and strategies"). The core and C4 are one strategy each: slugs `cef` and `c4`, whose
 targets are `targets[sym]["target"]`. The events book is eight sleeves; each is its own slug,
 `events/<slug>`, with the sleeve's own post-scale whole-share targets from `plan["sleeves"]`, which
-must sum to the book's `targets[sym]["target"]` on every symbol or the twin refuses naming the
-symbols. An events sleeve whose `action` is not `decided` (hold, flatten) takes the targets the
+must sum to the book's `targets[sym]["target"]` on every symbol or the twin holds the events book, naming
+the symbols. An events sleeve whose `action` is not `decided` (hold, flatten) takes the targets the
 plan already gives it: the plan is never re-decided here. `legacy` is the account's positions at
 the twin's epoch (`run.epoch`): no plan, target zero, flattened by the first session.
 
@@ -244,14 +244,14 @@ def read_session_book(name: str, state: Path, F: dt.date, asof: dt.date) -> Book
     try:
         bad = target_integrity(plan)
         t = _whole_targets(plan["targets"], str(path))
-        closes = _closes(plan, str(path))
-    except (KeyError, TypeError, AttributeError, TwinRefused) as e:
+        closes, notes = _closes(plan, str(path)), dict(plan.get("notes") or {})
+    except (KeyError, TypeError, AttributeError, ValueError, TwinRefused) as e:
         return hold(name, f"the plan's targets cannot be read ({type(e).__name__}: {e})")
     if bad:
         return hold(name, "the plan's orders and targets disagree: " + "; ".join(bad[:8]))
     return BookRead(book=name, status="decided", why="", plan_sha=plan["plan_sha"], asof=plan["asof"],
                     slugs=(SlugPlan(name, "decided", "", t),), closes=closes,
-                    notes=dict(plan.get("notes") or {}), book_targets=t, equity=_equity(plan))
+                    notes=notes, book_targets=t, equity=_equity(plan))
 
 
 def read_events_book(state: Path, F: dt.date, asof: dt.date) -> BookRead:
@@ -276,11 +276,12 @@ def read_events_book(state: Path, F: dt.date, asof: dt.date) -> BookRead:
     # core's and C4's orders as well.
     try:
         slugs, book_t, closes = _split_events(plan, f"{F}/plan.json")   # short: the health board shows 200 characters
-    except (KeyError, TypeError, AttributeError, TwinRefused) as e:
+        notes = dict(plan.get("notes") or {})
+    except (KeyError, TypeError, AttributeError, ValueError, TwinRefused) as e:
         return hold("events", f"the plan cannot be split between its strategies ({type(e).__name__}: {e})")
     return BookRead(book="events", status="decided", why="", plan_sha=plan["plan_sha"],
                     record_sha=plan["record_sha"], asof=plan["asof"], slugs=tuple(slugs),
-                    closes=closes, notes=dict(plan.get("notes") or {}), book_targets=book_t,
+                    closes=closes, notes=notes, book_targets=book_t,
                     equity=_equity(plan))
 
 

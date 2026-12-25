@@ -735,9 +735,9 @@ def _verify(deps, date, scheduled: bool = False) -> int:
     # and say it FIRST: status.json keeps 300 characters of this and the health board shows 200.
     held = {n: str(b.get("why")) for n, b in ((n, (st.get("books") or {}).get(n) or {}) for n in books.BOOK_NAMES)
             if b.get("status") == "hold"}
-    if held:
-        head = f"HELD {', '.join(held)}: " + "; ".join(f"{n}: {w[:160]}" for n, w in held.items()) + " | " + head
     reason = ("; ".join(fails) + " | " + head) if fails else head
+    if held:
+        reason = f"HELD {', '.join(held)}: " + "; ".join(f"{n}: {w[:160]}" for n, w in held.items()) + " | " + reason
     rec.write_json_atomic(day / "ledger_before.json", before)
     rec.write_json_atomic(led_path, new)
     if Q or q_held:

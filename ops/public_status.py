@@ -43,6 +43,7 @@ from pathlib import Path
 
 from ops import daily_page as dp
 from ops import health_board as hb
+from quantt.twin import config
 
 SCHEMA = 1
 STALE_MINUTES = 45                  # the unit runs every 30 minutes; one run and a half is a missed one
@@ -53,8 +54,9 @@ ANSWER = {hb.PASS: "yes", hb.OK: "yes", hb.WATCH: "check", hb.PENDING: "waiting"
 JOB = {hb.PASS: "on_time", hb.OK: "on_time", hb.ROUTINE: "on_time", hb.WATCH: "check", hb.PENDING: "waiting",
        hb.MISSED: "late", hb.FAIL: "failed", hb.KNOWN_V: "failed", hb.UNMEASURED: "unknown"}
 ANSWERS, JOB_STATES = tuple(dict.fromkeys(ANSWER.values())), tuple(dict.fromkeys(JOB.values()))
+SENT = (*ANSWERS, "none")           # "none": the send looked and no book had anything to change
 SENDING = ("on", "off", "unknown")
-OVERALL = ("ok", "attention")
+OVERALL = ("ok", "look", "attention")
 CLONES = {"books": "/home/quantt/prod/quantt-alpaca", "twin": "/home/quantt/prod/quantt-twin",
           "site": "/home/quantt/site/quantt-alpaca"}
 SITE_JOB = "quantt-site"
@@ -62,9 +64,9 @@ SITE_JOB = "quantt-site"
 JOBS = tuple(sorted({t[:-len(".timer")] for t in hb.EXPECTED_TIMERS} | {u[:-len(".service")] for u in hb.ALWAYS_ON}))
 TITLES = {"cef": "Core", "c4": "C4", "events": "Events"}
 
-DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
-TAG = re.compile(r"release-\d{8}-\d{1,3}")
+DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")          # [0-9], not \d, which also takes other scripts' digits
+TIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+TAG = re.compile(r"release-[0-9]{8}-[0-9]{1,3}")
 
 
 class StatusError(RuntimeError):
@@ -101,7 +103,14 @@ def sent_next(board: dict, got: dict, now: dt.datetime) -> str:
         return "unknown"
     if f"twin_started_{board['d1']}" in got:
         return "yes"
-    return "no" if now >= hb.at(dt.date.fromisoformat(board["d1"]), dt.time(16, 0)) else "waiting"
+    if f"twin_done_{board['d1']}" in got:
+        return "none"
+    day = dt.date.fromisoformat(board["d1"])
+    try:
+        close = config.close_et(day, config.expected_close(day))
+    except (LookupError, ValueError):               # a year with no early-close list: when it was due is not known
+        return "unknown"
+    return "no" if now >= close else "waiting"
 
 
 def reduce(board: dict, got: dict, now: dt.datetime, site_at) -> dict:
@@ -115,21 +124,30 @@ def reduce(board: dict, got: dict, now: dt.datetime, site_at) -> dict:
     sending = "unknown" if arm["verdict"] == hb.UNMEASURED else "on" if arm["verdict"] == hb.PASS else "off"
     step = lambda b, k: ANSWER[(board["books"][b]["steps"].get(k) or {"verdict": hb.UNMEASURED})["verdict"]]
     tag = lambda d: t if (t := (board["clones"].get(d) or {}).get("tag")) and TAG.fullmatch(t) else None
-    # A job that must run and is not on the machine at all is "unknown" here and unsaid on the board.
-    well = board["verdict"] == "CLEAR" and sending == "on" and not {"late", "failed", "unknown"} & set(jobs.values())
+    books_on = {b: "unknown" if (a := board["arming"][b])["verdict"] == hb.UNMEASURED else
+                "on" if a["verdict"] == hb.PASS else "off" for b in hb.BOOKS}
+    releases = {k: tag(d) for k, d in CLONES.items()}
+    last = {b: {"planned": step(b, "plan"), "sent": step(b, "sent"), "booked": step(b, "booked")} for b in hb.BOOKS}
+    planned = {b: ANSWER[board["next"][b]["verdict"]] for b in hb.BOOKS}
+    nxt = sent_next(board, got, now)
+    # THE HEADLINE MAY NEVER BE BETTER THAN A LINE UNDER IT (review, 2026-12-24: it read "All well" above
+    # "Orders sent: No"). The board's CLEAR lets a WATCH through, so every word published is judged again.
+    shown = {sending, *books_on.values(), ANSWER[gw], ANSWER[board["twin"]["unbooked"]["verdict"]], *jobs.values(),
+             *planned.values(), nxt, *(w for ks in last.values() for w in ks.values())}
+    bad = board["verdict"] != "CLEAR" or bool({"no", "off", "unknown", "late", "failed"} & shown)
+    look = "check" in shown or board["counts"][hb.WATCH] or None in releases.values()
     return {
         "schema": SCHEMA,
         "written_at": now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "stale_after_minutes": STALE_MINUTES,
-        "overall": "ok" if well else "attention",
+        "overall": "attention" if bad else "look" if look else "ok",
         "sending": sending,
+        "books_on": books_on,
         "broker_login": ANSWER[gw],
         "every_session_booked": ANSWER[board["twin"]["unbooked"]["verdict"]],
-        "releases": {k: tag(d) for k, d in CLONES.items()},
-        "last_session": {"date": board["d0"], "books": {
-            b: {"planned": step(b, "plan"), "sent": step(b, "sent"), "booked": step(b, "booked")} for b in hb.BOOKS}},
-        "next_session": {"date": board["d1"], "sent": sent_next(board, got, now),
-                         "planned": {b: ANSWER[board["next"][b]["verdict"]] for b in hb.BOOKS}},
+        "releases": releases,
+        "last_session": {"date": board["d0"], "books": last},
+        "next_session": {"date": board["d1"], "sent": nxt, "planned": planned},
         "jobs": jobs,
         "other_jobs_not_well": sum(v in hb.BAD for v in others),
     }
@@ -150,11 +168,11 @@ def _number(top):
 SHAPE = {
     "schema": lambda v: type(v) is int and v == SCHEMA, "written_at": _like(TIME), "stale_after_minutes": _number(24 * 60),
     "overall": _one_of(*OVERALL), "sending": _one_of(*SENDING), "broker_login": _one_of(*ANSWERS),
-    "every_session_booked": _one_of(*ANSWERS),
+    "every_session_booked": _one_of(*ANSWERS), "books_on": {b: _one_of(*SENDING) for b in hb.BOOKS},
     "releases": {k: _like(TAG, none=True) for k in CLONES},
     "last_session": {"date": _like(DATE), "books": {
         b: {k: _one_of(*ANSWERS) for k in ("planned", "sent", "booked")} for b in hb.BOOKS}},
-    "next_session": {"date": _like(DATE), "sent": _one_of(*ANSWERS), "planned": {b: _one_of(*ANSWERS) for b in hb.BOOKS}},
+    "next_session": {"date": _like(DATE), "sent": _one_of(*SENT), "planned": {b: _one_of(*ANSWERS) for b in hb.BOOKS}},
     "jobs": {n: _one_of(*JOB_STATES) for n in JOBS},
     "other_jobs_not_well": _number(999),
 }
@@ -176,8 +194,9 @@ def problems(record, shape=None, at: str = "") -> list:
 
 
 WORDS = {"yes": "Yes", "no": "No", "waiting": "Not due yet", "check": "Needs a look", "unknown": "Not measured", "on": "On",
-         "off": "Off", "on_time": "On time", "late": "Late", "failed": "Failed", "ok": "All well", "attention": "Needs attention"}
-GOOD, QUIET = ("yes", "on", "on_time", "ok"), ("waiting",)
+         "off": "Off", "on_time": "On time", "late": "Late", "failed": "Failed", "ok": "All well",
+         "none": "Nothing to send", "look": "Working, with something to look at", "attention": "Needs attention"}
+GOOD, QUIET = ("yes", "on", "on_time", "ok"), ("waiting", "none")
 
 
 def page(rec: dict) -> str:
@@ -195,10 +214,11 @@ def page(rec: dict) -> str:
         "th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid #dfe3e8;font-weight:400}tr>th[scope=col]{color:#5b6470;font-size:14px}"
         ".good{color:#1c6b3c}.bad{color:#a3231b;font-weight:600}.quiet,.note{color:#5b6470}.big{font-size:20px;margin:16px 0 4px}"
         "</style></head><body><main>"
-        f'<h1>Trading status</h1><p class="big {"good" if ov == "ok" else "bad"}">{WORDS[ov]}</p>'
+        f'<h1>Trading status</h1><p class="big {"good" if ov == "ok" else "quiet" if ov == "look" else "bad"}">{WORDS[ov]}</p>'
         f'<p>Written {escape(when(rec["written_at"]))}. <span class="note">A new one is written every 30 minutes. If this one is more than '
         f'{rec["stale_after_minutes"]} minutes old, treat the machine as down.</span></p>'
-        f'<h2>Now</h2><table>{row("Sending orders (paper account)", rec["sending"])}{row("Logged in at the broker", rec["broker_login"])}'
+        f'<h2>Now</h2><table>{row("Sending orders (paper account)", rec["sending"])}{row("Logged in at the broker, when last checked", rec["broker_login"])}'
+        f'{"".join(row(f"{TITLES[b]} book switched on", rec["books_on"][b]) for b in hb.BOOKS)}'
         f'{row("Every session sent is booked", rec["every_session_booked"])}</table>'
         f'<h2>Session of {fmt_date(last["date"])}</h2><table>{head("Book", "Planned", "Sent", "Booked")}'
         + "".join(row(TITLES[b], *(last["books"][b][k] for k in ("planned", "sent", "booked"))) for b in hb.BOOKS) + "</table>"
@@ -235,7 +255,7 @@ def record(now: dt.datetime, site_root: Path, run=None) -> dict:
 # ------------------------------------------------------------------ anywhere: read the page and judge it
 
 def judge(text: str, now: dt.datetime) -> tuple:
-    """(exit code, one line). 0 well, 1 it asks for attention, 2 it is stale or cannot be trusted."""
+    """(exit code, one line). 0 well or only something to look at, 1 it asks for attention, 2 stale or not to be trusted."""
     try:
         rec = json.loads(text)
     except json.JSONDecodeError:
@@ -250,13 +270,16 @@ def judge(text: str, now: dt.datetime) -> tuple:
         return 0, f"all well, written {age:.0f} minutes ago"
     last, nxt = rec["last_session"], rec["next_session"]
     odd = [f"{n} {w}" for n, w in [
-        ("sending", rec["sending"]), ("broker login", rec["broker_login"]), ("every session booked", rec["every_session_booked"]),
+        ("sending", rec["sending"]), *((f"{b} book sending", w) for b, w in rec["books_on"].items()),
+        ("broker login", rec["broker_login"]), ("every session booked", rec["every_session_booked"]),
         *((f"{last['date']} {b} {k}", w) for b, ks in last["books"].items() for k, w in ks.items()),
         *((f"{nxt['date']} {b} planned", w) for b, w in nxt["planned"].items()), (f"{nxt['date']} sent", nxt["sent"]),
         *rec["jobs"].items()] if w not in GOOD + QUIET]
     if rec["other_jobs_not_well"]:
         odd.append(f"{rec['other_jobs_not_well']} other job(s)")
-    return 1, "ATTENTION: " + ("; ".join(odd) or "a check that this page does not show (run ops.health_board)")
+    odd += [f"{k} release not read as a tag" for k, v in rec["releases"].items() if v is None]
+    said = "; ".join(odd) or "a check that this page does not show (run ops.health_board)"
+    return (0, f"working, written {age:.0f} minutes ago; look at: {said}") if rec["overall"] == "look" else (1, f"ATTENTION: {said}")
 
 
 def fetch(url: str) -> str:
@@ -278,6 +301,10 @@ def main(argv=None) -> int:
             print(f"published {write(record(dt.datetime.now(hb.ET), a.out), a.out)}")
             return 0
         code, line = judge(fetch(a.url), dt.datetime.now(dt.timezone.utc))
+    except (KeyError, TypeError, AttributeError, ValueError) as e:
+        # A record on the machine in a form the board does not read. Its text may hold the record: type only.
+        print(f"status UNMEASURED: a record could not be read ({type(e).__name__}); nothing written", file=sys.stderr)
+        return 2
     except (StatusError, hb.BoardError, dp.PageError, OSError, subprocess.TimeoutExpired) as e:
         # A subprocess error prints its input, the whole script: name its type only.
         print(f"status UNMEASURED: {e if not isinstance(e, subprocess.TimeoutExpired) else 'the read did not finish in time'}", file=sys.stderr)

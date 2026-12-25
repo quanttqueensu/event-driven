@@ -263,6 +263,14 @@ def test_the_events_backup_slot_refusal_is_routine_only_after_a_sent_set():
     assert board(t(D1, 9), units=u)["jobs"]["quantt-events-send.service"]["verdict"] == hb.FAIL
 
 
+def test_the_events_send_refusing_on_a_holiday_is_routine():
+    """Christmas and New Year fall on weekdays: the timer fires and the send refuses, which is no fault."""
+    u = [unit_line("quantt-events-send.service", "exit-code", 11, "Fri 2026-12-25 15:47:17 EST", "failed")]
+    now, d0, d1 = t(dt.date(2026, 12, 28), 9), dt.date(2026, 12, 24), dt.date(2026, 12, 28)
+    b = hb.build(reply(now=now, units=u), now, d0, d1)
+    assert b["jobs"]["quantt-events-send.service"]["verdict"] == hb.ROUTINE
+
+
 def test_an_unexplained_failure_fails_and_a_known_one_is_counted():
     u = [unit_line("quantt-cef-dataqa.service", "exit-code", 1, "Thu 2026-12-03 05:50:00 EST", "failed"),
          unit_line("quantt-twin-feed-close.service", "exit-code", 11, "Wed 2026-12-02 16:58:55 EST", "failed")]

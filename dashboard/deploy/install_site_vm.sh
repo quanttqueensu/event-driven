@@ -276,6 +276,9 @@ do_install() {
   step "first build"
   systemctl start quantt-site.service || die "the first build failed: journalctl -u quantt-site.service"
   [ -L "${SITE_ROOT}/current" ] || die "the build left no ${SITE_ROOT}/current"
+  # The unit ignores the status step's failure, so the install has to look: is the page this run's?
+  [ -n "$(find "${SITE_ROOT}/status/status.json" -mmin -10 2>/dev/null)" ] \
+    || echo "WARNING: no new status page (${SITE_ROOT}/status/status.json). The site is up; read journalctl -u quantt-site.service" >&2
   write_caddyfile
   systemctl enable --no-reload caddy >/dev/null 2>&1
   systemctl restart caddy

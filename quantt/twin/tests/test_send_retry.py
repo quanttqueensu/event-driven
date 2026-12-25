@@ -207,6 +207,46 @@ def test_an_empty_list_with_a_book_held_is_refused_and_its_late_plan_still_goes(
     assert run.send(d) == run.EXIT_SENT, out.getvalue()
 
 
+@pytest.mark.parametrize("stop", ["dry_run", "halt"])
+def test_a_day_not_sent_by_choice_stays_a_choice_when_a_plan_is_missing(tmp_path, stop):
+    """Review of 009aa87f: `no_plans` beside DRY_RUN=1 exited REFUSED, and verify called the day failed."""
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    _nothing_to_change(st)
+    (st["c4"] / DAY / "plan.json").unlink()
+    if stop == "halt":
+        (st["twin"] / "HALT").write_text("stop")
+    else:
+        d.env["DRY_RUN"] = "1"
+    run.send(d)
+    assert _gates(st) == {stop} and w.placed == [], out.getvalue()
+
+
+def test_a_unit_not_read_at_the_last_look_is_asked_again(tmp_path, monkeypatch):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    answers = [None, ("send_unit", "the send unit could not be read", True)]
+    monkeypatch.setattr(run, "own_unit_refusal", lambda deps: answers.pop(0) if answers else None)
+    assert run.send(d) == run.EXIT_SENT, out.getvalue()
+    syms = [(s, o.action) for _c, s, o in w.placed]
+    assert syms and len(syms) == len(set(syms)), "one set, once"
+
+
+@pytest.mark.parametrize("book", ["c4", "events"])
+def test_notes_that_are_not_a_table_hold_that_book_alone(tmp_path, book):
+    st, w, mk, d, out = world_and_books(tmp_path)
+    armed(st)
+    p = st[book] / DAY / "plan.json"
+    plan = {**json.loads(p.read_text()), "notes": ["x"]}
+    if "record_sha" in plan:
+        from quantt.sleeves import run as srun
+        plan["record_sha"] = srun._record_sha(plan)
+    p.write_text(json.dumps(plan))
+    assert run.send(d) == run.EXIT_SENT, out.getvalue()
+    got = run.latest_send_record(st["twin"] / DAY)["books"]
+    assert {n for n, b in got.items() if b["status"] == "hold"} == {book}
+
+
 def test_a_book_a_person_disarmed_does_not_refuse_a_quiet_day(tmp_path):
     st, w, mk, d, out = world_and_books(tmp_path)
     armed(st)

@@ -994,13 +994,6 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
             record["refusals"].append({"gate": "buying_power", "detail": bp_refusal})
             if summary["usd_per_base"] is None and (summary.get("fx") or {}).get("unanswered"):
                 ctx["unanswered"].add("buying_power")
-        # AN EMPTY LIST WITH A BOOK HELD IS NOT "NOTHING TO SEND". The send used to write DONE: a plan saved
-        # before the backup slot was then never sent, and verify scored the day PASS without naming the book.
-        # Refused instead, so a later slot looks again. Books a person disarmed or halted are a choice, and stay so.
-        unplanned = [f"{n}: {r.why}" for n, r in reads.items() if arming[n] == "armed" and r.status != "decided"]
-        if not orders and unplanned:
-            record["refusals"].append({"gate": "no_plans", "detail": "there is no order to send, and an armed book "
-                                       "has no plan this send can copy: " + "; ".join(unplanned)})
         started = day is not None and (day / "STARTED").exists()
         pend = guard.pending_in_logs(state, deps.utcnow().astimezone(gt.ET))
         for g, d in guard.refusals(started=started, open_orders=open_o, open_orders_error=open_err,
@@ -1031,6 +1024,15 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
         if os.path.lexists(state / "HALT"):
             record["refusals"].append({"gate": "halt", "detail": f"{state / 'HALT'} exists"})
 
+        # AN EMPTY LIST WITH A BOOK HELD IS NOT "NOTHING TO SEND". The send used to write DONE: a plan saved
+        # before the backup slot was then never sent, and verify scored the day PASS without naming the book.
+        # Refused instead, so a later slot looks again. Books a person disarmed or halted are a choice, and stay so;
+        # so is a day the twin itself is dry or halted, which this must not turn into a failed one.
+        unplanned = [f"{n}: {r.why}" for n, r in reads.items() if arming[n] == "armed" and r.status != "decided"]
+        if not orders and unplanned and not BY_CHOICE & {r["gate"] for r in record["refusals"]}:
+            record["refusals"].append({"gate": "no_plans", "detail": "there is no order to send, and an armed book "
+                                       "has no plan this send can copy: " + "; ".join(unplanned)})
+
         _print_plan(out, F, now, reads, plans, orders, sha, record)
         if dry:
             print("DRY (--dry): nothing was transmitted, and nothing can be from this mode", file=out)
@@ -1043,7 +1045,7 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
             return _finish(deps, state, day, record, code, scheduled=True)
         if not orders:
             return _finish(deps, state, day, record, EXIT_NOTHING, scheduled=True)
-        return _transmit(deps, client, state, day, F, close, t, orders, sha, record, epoch_rec, led)
+        return _transmit(deps, client, state, day, F, close, t, orders, sha, record, epoch_rec, led, ctx)
     finally:
         client.disconnect()
 
@@ -1071,7 +1073,7 @@ def _print_plan(out, F, now, reads, plans, orders, sha, record) -> None:
         print(f"  REFUSED [{r['gate']}] {r['detail']}", file=out)
 
 
-def _transmit(deps, client, state, day, F, close, t, orders, sha, record, epoch_rec, led) -> int:
+def _transmit(deps, client, state, day, F, close, t, orders, sha, record, epoch_rec, led, ctx) -> int:
     """Steps 8-9. Holds the transmit lock from before STARTED to the process's end."""
     out = deps.out
     with guard.transmit_lock(state):
@@ -1085,6 +1087,8 @@ def _transmit(deps, client, state, day, F, close, t, orders, sha, record, epoch_
         own = own_unit_refusal(deps)                    # the last look before the set is on its way
         if own:
             record["refusals"].append({"gate": own[0], "detail": own[1]})
+            if own[2]:                                  # not read: asked again, as at the gates; nothing has started
+                ctx["unanswered"].add(own[0])
             return _finish(deps, state, day, record, EXIT_DRY if own[0] in DELIBERATE else EXIT_REFUSED, scheduled=True)
         started = {"plan_sha": sha, "session_date": F, "pid": os.getpid(), "written_utc": deps.utcnow(),
                    "ledger_sha": ledger_sha(led),

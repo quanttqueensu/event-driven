@@ -7275,6 +7275,7 @@ that adds it does not exist when it is written.
   - a page older than 45 minutes is a fault to its reader, so a machine that is down is not read as well [V]
   - the Caddyfile was served by Caddy 2.6.2 on a test machine: `/status/` and `/status/status.json` answer from beside the builds, every other path as before [V]
   - not run on the VM: what the user `quantt` can read there without sudo is from the code and the unit files [U]
+  - two independent reviews of `009aa87f`: the order path GO; the page could say "All well" above "Orders sent: No". Fixed with tests: the headline is now judged again from every word under it, a holiday refusal of the events send is routine, and the wrong-price check must be told the session it is for [V]
 - source: `ops/public_status.py` @ `f82d208f` (the base); the change on branch `claude/project-thread-aabniq`
 - supports: §5
 - status: current (branch `claude/project-thread-aabniq`), not installed
