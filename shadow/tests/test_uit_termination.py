@@ -366,6 +366,15 @@ def test_a_listed_lender_is_never_held_and_the_other_funds_are_as_if_it_were_not
     assert _w(DAYS[I], rows=[_row(sym="LEND")], px=px, kinds=kinds).empty
 
 
+def test_a_ticker_with_a_new_owner_or_none_is_not_held_and_the_known_ones_are_marked():
+    rows, px = [_row(sym="AAA"), _row(sym="BBB")], _px(syms=("AAA", "BBB"))
+    for d in (DAYS[I - 1], DAYS[I], DAYS[I + 1]):
+        for kind in (sig.REUSED, sig.DELISTED):
+            got = _w(d, rows=rows, px=px, kinds={"AAA": sig.FUND, "BBB": kind})
+            assert got.to_dict() == _w(d, rows=rows[:1], px=px).to_dict() == {"AAA": sig.CAP}
+    assert {s for s, k in sig.read_kinds(_stored("uit_funds_v1.csv")).items() if k == sig.REUSED} == {"BNY", "BTA", "HYB"}
+
+
 def test_a_symbol_nobody_has_classified_is_refused_by_name_not_assumed_to_be_a_fund():
     with pytest.raises(sig.CalendarError, match="AAA is not in uit_funds_v1.csv"):
         _w(DAYS[I], kinds={"BBB": sig.FUND})
@@ -420,3 +429,41 @@ def test_both_book_files_load_and_name_the_two_lines():
         assert bk.signal_fn() is fn and bk.fill == "next_close" and bk.enabled
         assert [p.name for p in bk.panels] == ["px"] and bk.panels[0].required_asof
         assert bk.panels[0].path == uit_px.PANEL
+
+
+# ------------------------------------------------------------------ the fixed-size line
+
+def _fixed(monkeypatch, asof, rows, px, notices, kinds={}):
+    files = {sig.CALENDAR: rows, sig.NOTICES: [{"built": asof.isoformat(), **n} for n in notices],
+             sig.FUNDS: [{"symbol": r["symbol"], "kind": kinds.get(r["symbol"], sig.FUND)} for r in {r["symbol"]: r for r in rows}.values()]}
+    monkeypatch.setattr(sig, "_csv", files.__getitem__)
+    return sig.big_sale_fixed(asof, {sig.PX: px[px["date"].dt.date <= asof]})
+
+
+def test_the_fixed_line_gives_each_trust_four_per_cent_and_leaves_the_rest_in_cash(monkeypatch):
+    big = [_notice(T - dt.timedelta(days=200), 9_000_000)]
+    px = _px(("AAA", "BBB"))
+    rows = [_row("AAA"), _row("BBB"), *(_row("BBB", trust=f"Beta {k}", acc=f"b{k}") for k in range(2))]
+    w = _fixed(monkeypatch, DAYS[I - 1], rows, px, big)
+    assert w.to_dict() == {"AAA": 0.04, "BBB": 0.10}                        # one trust 4%; three would be 12%, capped at 10%
+    # another date's funds arrive the next day: the holding is not resized (the other lines would halve it)
+    more = [_row("AAA"), _row("BBB", term=DAYS[I + 1])]
+    assert _fixed(monkeypatch, DAYS[I - 1], more, px, big).to_dict() == {"AAA": 0.04}
+    assert _fixed(monkeypatch, DAYS[I], more, px, big).to_dict() == {"AAA": 0.04, "BBB": 0.04}
+
+
+def test_the_fixed_line_never_passes_the_whole_book_and_keeps_the_size_filter(monkeypatch):
+    many = tuple("F" + chr(65 + k // 26) + chr(65 + k % 26) for k in range(30))
+    big = [_notice(T - dt.timedelta(days=200), 9_000_000)]
+    w = _fixed(monkeypatch, DAYS[I - 1], [_row(s) for s in many], _px(many), big)
+    assert len(w) == 30 and w.sum() == pytest.approx(1.0) and w.max() == pytest.approx(1 / 30)
+    small = [_notice(T - dt.timedelta(days=200), 1_000_000)]
+    assert _fixed(monkeypatch, DAYS[I - 1], [_row("AAA")], _px(), small).empty
+
+
+def test_the_fixed_line_bars_lenders_and_refuses_a_stale_notices_file(monkeypatch):
+    big = [_notice(T - dt.timedelta(days=200), 9_000_000)]
+    px, rows = _px(("AAA", "BBB")), [_row("AAA"), _row("BBB")]
+    assert _fixed(monkeypatch, DAYS[I - 1], rows, px, big, {"BBB": sig.LENDER}).to_dict() == {"AAA": 0.04}
+    with pytest.raises(sig.Unmeasured, match="rebuild"):
+        _fixed(monkeypatch, DAYS[I - 1], rows, px, [{**big[0], "built": (DAYS[I - 1] - dt.timedelta(days=76)).isoformat()}])

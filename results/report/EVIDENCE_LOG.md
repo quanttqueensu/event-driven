@@ -7369,3 +7369,16 @@ that adds it does not exist when it is written.
 - source: the team lead's answer on a decision card, 2026-12-24 20:30 ET; the study is private; `ops/sleeves/events_sleeves.json` @ `34ce11d3` (before the change)
 - supports: §5
 - status: current; not installed at the time of writing
+
+### E-2026-12-24-92 · Incident: the unit-trust sleeve bought Bank of New York Mellon in place of a fund that had given up its ticker
+- kind: incident
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - the calendar names BNY as BlackRock New York Municipal Income Trust; the ticker has been The Bank of New York Mellon's since 2026-05-21 [S]
+  - `events/uit_termination` bought it on paper on 2026-12-04 and had sold all of it by 2026-12-14; the P&L of record includes the small loss, by the twin's own session files [V]
+  - `shadow/universes/uit_funds_v1.csv` now marks 3 tickers `reused` and 47 `delisted`, and the signal holds only a `fund`; found by comparing every fund name with Nasdaq Trader's symbol directory of 2026-12-24 [S]
+  - none of the 124 names the sleeve held at a close in the twin's saved ledgers of December is marked `delisted`, and BNY is the only one marked `reused` [V]
+- source: `shadow/universes/uit_funds_v1.csv` @ `00e95319` (pull request 165, onto `shadow`), whose review found it by chance
+- supports: §5
+- status: current; the fix is not installed at the time of writing, and a check of names against the broker's asset list at plan time is proposed, not built
