@@ -7324,3 +7324,61 @@ that adds it does not exist when it is written.
 - source: `shasum -a 256` on the file, 2026-12-24: `registry.jsonl` @ `pull:964c17a077e6` (a private file)
 - supports: §4
 - status: current
+
+### E-2026-12-24-70 · Ruling: four event sleeves go back to simulation ("Move all four"): specdiv_wait, pead_small_long, units_exdate_after and units_exdate_before_after; not installed
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - `enabled` false for the four; their capital is 26,250 + 24,000 + 13,000 + 9,000 = 72,250 USD, and the four sleeves left on have 81,750 USD [V]
+  - the reason put to the team lead: the desk audit of 2026-12-24 puts these sleeves' expected profit below their commission; its confidence is medium and it is not independently reviewed; the live record is 16 sessions [S]
+  - `broker.capital_usd` stays at 170,500 USD, because the collector builds every row of the record on it [V]
+  - the closing orders are not known here: they come from the twin's preview on the VM and are shown to the team lead before a send [U]
+  - known gap: the public site counts strategies from the ledger's slugs, so it would go on saying eight (`dashboard/site.py` `event_strategies`) [V]
+  - independent review of be76c007 on 2026-12-24: GO WITH FIXES, no path found to a wrong order, a double order or a stranded hedge, on invented prices and holdings; its wording fixes are made here, and its order-count check before the go is in the file's note [V]
+- source: the team lead's answer on a decision card, 2026-12-24 14:31 ET; the desk audit is private, on the team lead's laptop (`quantt_research/desk_audit_2026-12-24`); `ops/sleeves/events_sleeves.json` @ `28c49b3b` (before the change)
+- supports: §5
+- status: current; not installed at the time of writing
+
+### E-2026-12-24-80 · Ruling: unit trusts to $59,500 without listed lenders, the two capped ex-date sleeves back to simulation; not installed
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - `uit_termination`: full size 73,000 to 119,000 USD (11,232 / 0.0944, one family's risk unit over the backtest volatility without lenders), capital 18,250 to 59,500 USD, half, ahead of the ladder by ruling (private research, `desk_audit_2026-12-24`) [S]
+  - the stored calendar holds no listed lender: 0 of 6,876 rows, 307 funds, against the 65 names in `shadow/universes/uit_funds_v1.csv` [V]; that list has not been checked against the SEC's register [U]
+  - `enabled` false for `cef_exdate_after_cap` and `cef_exdate_before_after_cap`, 57,250 USD; two event sleeves stay on with 65,750 USD [V]
+  - closing orders: 190 names were held on the twin's ledger of 2026-12-22 by the six sleeves that go back to simulation, against 105 for E-2026-12-24-70 alone; the count on the day will differ [V]
+  - independent order-safety review on 2026-12-24: GO WITH FIXES, on invented prices; no wrong, doubled or oversized order found; its fixes are the count above, and the two conditions now in the settings file's note (the bar on the `shadow` branch first; two releases, or a dry-run count of about 175 orders or fewer) [V]
+  - `broker.capital_usd` stays at 170,500 USD [V]
+- source: the team lead's answer on a decision card, 2026-12-24 15:07 ET; the study is private; `ops/sleeves/events_sleeves.json` @ `e13fb301` (before the change)
+- supports: §5
+- status: current; not installed at the time of writing
+
+### E-2026-12-24-90 · Ruling: the unit-trust sleeve buys only the big trust sales, at the same $59,500; not installed
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - `uit_termination` `enabled` false and `uit_termination_big_sale` added `enabled` true, both at full size 119,000 and capital 59,500 USD; two event sleeves stay on with 65,750 USD [V]
+  - `backtest_vol_annual` 0.0872, this rule's gross daily volatility annualised, 2013-06-25 to 2025-12-23, without listed lenders (private research) [S]
+  - the shadow book `uit_termination_big_sale` had 24 clean on-time sessions in a row to 2026-12-23, 12 of them with a position (another session's replay of its state; not re-read here) [S]
+  - the notices file was built 2026-11-18; the signal refuses it from 2027-02-02, over 75 days old, and it is due a monthly rebuild now [V]
+  - independent order-safety review on 2026-12-24: GO WITH FIXES, on invented prices; only the difference trades when both slugs are decided, and the two evenings when that fails are now a condition of the go in the file's note [V]
+  - on that build every calendar row ending in January 2027 has a trust size and 80% of February's do [V]
+- source: the team lead's answer on a decision card, 2026-12-24 20:30 ET; the study is private; `ops/sleeves/events_sleeves.json` @ `34ce11d3` (before the change)
+- supports: §5
+- status: current; not installed at the time of writing
+
+### E-2026-12-24-92 · Incident: the unit-trust sleeve bought Bank of New York Mellon in place of a fund that had given up its ticker
+- kind: incident
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - the calendar names BNY as BlackRock New York Municipal Income Trust; the ticker has been The Bank of New York Mellon's since 2026-05-21 [S]
+  - `events/uit_termination` bought it on paper on 2026-12-04 and had sold all of it by 2026-12-14; the P&L of record includes the small loss, by the twin's own session files [V]
+  - `shadow/universes/uit_funds_v1.csv` now marks 3 tickers `reused` and 47 `delisted`, and the signal holds only a `fund`; found by comparing every fund name with Nasdaq Trader's symbol directory of 2026-12-24 [S]
+  - none of the 124 names the sleeve held at a close in the twin's saved ledgers of December is marked `delisted`, and BNY is the only one marked `reused` [V]
+- source: `shadow/universes/uit_funds_v1.csv` @ `00e95319` (pull request 165, onto `shadow`), whose review found it by chance
+- supports: §5
+- status: current; the fix is not installed at the time of writing, and a check of names against the broker's asset list at plan time is proposed, not built

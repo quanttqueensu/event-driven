@@ -778,16 +778,27 @@ def test_the_released_book_file_loads_and_every_slug_is_a_shadow_book():
     # capped rule, by new slugs at the same dollars; the old two are disabled, which flattens them
     old = ["cef_exdate_after", "cef_exdate_before_after"]
     capped = {f"{s}_cap": s for s in old}
-    assert cfg.book == "events" and len(cfg.sleeves) == 10
-    assert sorted(s.slug for s in cfg.sleeves if not s.enabled) == sorted(old)
+    assert cfg.book == "events" and len(cfg.sleeves) == 11
+    # team lead, 2026-12-24 ("Move all four"): four more sleeves go back to their shadow books
+    simulated = ["specdiv_wait", "pead_small_long", "units_exdate_after", "units_exdate_before_after"]
+    # and the same day ("Raise unit trusts, simulate ex-dates") the two capped ex-date sleeves too
+    simulated += list(capped)
+    # team lead, 2026-12-24 ("Big sales only"): the unit-trust sleeve moves to its big-sale rule by
+    # slug, same dollars; the two are never on together, or the trade would be held twice
+    simulated += ["uit_termination"]
+    assert {s.slug for s in cfg.sleeves if s.enabled} == {"specdiv_wait_small", "uit_termination_big_sale"}
+    assert sorted(s.slug for s in cfg.sleeves if not s.enabled) == sorted(old + simulated)
+    assert all(read(sr.REPO / "shadow" / "books" / f"{s}.json")["enabled"] is True for s in simulated)
     full = {"cef_exdate_after": 132000, "cef_exdate_before_after": 97000, "units_exdate_after": 52000,
             "units_exdate_before_after": 36000, "specdiv_wait": 105000, "specdiv_wait_small": 25000,
             "pead_small_long": 96000,
             # team lead, 2026-11-19: the unit-trust termination book, a fifth family, at the same
-            # risk unit; re-derived 2026-12-23 (11,232 / 0.1539), was 139,000
-            "uit_termination": 73000}
+            # risk unit; re-derived without listed lenders 2026-12-24 (11,232 / 0.0944), was 73,000
+            "uit_termination": 119000, "uit_termination_big_sale": 119000}
     full.update({c: full[s] for c, s in capped.items()})
-    assert {s.slug: s.capital_usd for s in cfg.sleeves} == {k: v / 4 for k, v in full.items()}
+    # a quarter each, but unit trusts at half by the team lead's ruling of 2026-12-24
+    assert {s.slug: s.capital_usd for s in cfg.sleeves} == {k: v / (2 if k.startswith("uit_termination") else 4) for k, v in full.items()}
+    assert abs(11232 / 0.0944 - full["uit_termination"]) < 500
     # 2026-11-18: the full sizes and the four families are in the file itself, no longer only in
     # the prose of _note_sleeves; the ladder report (promote.py) reads them from here
     assert {s.slug: s.full_capital_usd for s in cfg.sleeves} == full
@@ -796,23 +807,24 @@ def test_the_released_book_file_loads_and_every_slug_is_a_shadow_book():
         "units_exdate_after": "units_exdate", "units_exdate_before_after": "units_exdate",
         "specdiv_wait": "special_dividends", "specdiv_wait_small": "special_dividends",
         "pead_small_long": "earnings_drift", "uit_termination": "unit_trust_terminations",
+        "uit_termination_big_sale": "unit_trust_terminations",
         **{c: s.rsplit("_exdate", 1)[0] + "_exdate" for c, s in capped.items()}}
     # 2026-11-18 (E-2026-11-18-24): the sigma of the 60-session test is each sleeve's backtest
     # volatility, the figures of E-2026-11-18-04; no modelled fill cost is set for any sleeve yet
     assert {s.slug: s.backtest_vol_annual for s in cfg.sleeves} == {
         "cef_exdate_after": 0.042, "cef_exdate_before_after": 0.057, "units_exdate_after": 0.107,
         "units_exdate_before_after": 0.154, "specdiv_wait": 0.053, "specdiv_wait_small": 0.053,
-        "pead_small_long": 0.117, "uit_termination": 0.154,
+        "pead_small_long": 0.117, "uit_termination": 0.0944, "uit_termination_big_sale": 0.0872,
         "cef_exdate_after_cap": 0.032, "cef_exdate_before_after_cap": 0.038}
     # team lead, 2026-11-19: the cards' measured half-spreads for the two special-dividend
     # books, 15bp as a labelled assumption for the other five (the file's _note says which)
     assert {s.slug: s.modelled_fill_cost_bp for s in cfg.sleeves} == {
         "specdiv_wait_small": 13.5, "specdiv_wait": 7.0, "cef_exdate_after": 15.0, "cef_exdate_before_after": 15.0,
         "units_exdate_after": 15.0, "units_exdate_before_after": 15.0, "pead_small_long": 15.0,
-        "uit_termination": 15.0, **{c: 15.0 for c in capped}}
+        "uit_termination": 15.0, "uit_termination_big_sale": 15.0, **{c: 15.0 for c in capped}}
     # team lead, 2026-11-19: the ten-session promotion rule is waived for the first eight, and for
     # no sleeve added since
-    assert {s.slug for s in cfg.sleeves if not s.promotion_waived} == set(capped)
+    assert {s.slug for s in cfg.sleeves if not s.promotion_waived} == set(capped) | {"uit_termination_big_sale"}
     assert (cfg.min_order_usd, cfg.max_gross_x_equity, cfg.max_name_usd, cfg.max_stale_sessions, cfg.max_orders,
             cfg.window_minutes_before_close) == (25, 1.8, 50000, 2, 300, (20, 2))
     # The cap must stay inside the overnight Reg T limit SEND enforces on live equity
@@ -827,10 +839,10 @@ def test_the_released_book_file_loads_and_every_slug_is_a_shadow_book():
         book = sr.REPO / "shadow" / "books" / f"{slug}.json"
         assert book.exists() and read(book)["slug"] == slug and read(book)["fill"] == "next_close"
     assert "PAPER ONLY" in read(sr.BOOK_PATH)["_note"]
-    # the eighth sleeve at its quarter: a long-only book capped at 10% a fund, so its largest
+    # the eighth sleeve at its half: a long-only book capped at 10% a fund, so its largest
     # name is far under max_name_usd, and the account's sleeves together are under its equity
-    assert 0.10 * c["uit_termination"] <= cfg.max_name_usd and sum(
-        s.capital_usd for s in cfg.sleeves if s.enabled) == 154000.0
+    assert 0.10 * c["uit_termination_big_sale"] <= cfg.max_name_usd and sum(
+        s.capital_usd for s in cfg.sleeves if s.enabled) == 65750.0
 
 
 def test_send_exposure_at_the_released_cap():

@@ -229,7 +229,7 @@ session of 2026-12-02 (§5, 2026-11-30 and 2026-12-01; `EVIDENCE_LOG` E-2026-12-
 
 - **The books decide on the VM and, from the session of 2026-12-02, trade on IBKR
   paper through the IBKR twin** (`docs/RUNBOOK.md` §8.16). Three paper books run:
-  the core (`cef`), C4 (`c4`) and the eight-sleeve events book (`events`). Each
+  the core (`cef`), C4 (`c4`) and the events book of several sleeves (`events`). Each
   decides from a prod clone of this repository at a release tag. The first armed
   session was 2026-09-29, on Alpaca paper from the laptop under launchd; on
   2026-10-08 prod moved to an Azure VM under systemd (§5, `docs/RUNBOOK.md` §8).
@@ -256,7 +256,9 @@ session of 2026-12-02 (§5, 2026-11-30 and 2026-12-01; `EVIDENCE_LOG` E-2026-12-
   one in their frozen specs; the events book's is `capital_usd` in
   `ops/sleeves/events_sleeves.json`, 170,500 USD at the team lead's ruling of
   2026-11-30, then the sum of its eight sleeves' own capital (§5); from the release for
-  2026-12-28 the sleeves use 154,000 of it, the unit-trust sleeve having been cut. The book's
+  2026-12-28 the sleeves use 154,000 of it, the unit-trust sleeve having been cut.
+  Once the four sleeves of the 2026-12-24 ruling go back to simulation (§5), they use 81,750;
+  with that day's second ruling (unit trusts raised, the ex-date pair off), 65,750. The book's
   Alpaca send stands down by itself every session (exit 7, `AT_IBKR`). The twin sends
   a book's set only while that book's own send unit is armed (`DRY_RUN=0` with
   `AUTO_ARMED`) and no halt names it, so arming, disarming and halting a book work
@@ -1341,6 +1343,34 @@ with the switch off.
 |---|---|
 | Whether to turn the hold rule on | **"set hold_one_name to true on the paper account once its order-safety review passes. Record it in docs/SYSTEM.md §5 and aim to have it installed before the 29 December session."** It covers the paper account only. It is not a go to arm: the installer writes `DRY_RUN=1` and the twin is then armed on `order-approver`'s recorded GO (the section above), while moving only the twin's clone to a new tag leaves it as it was, armed or not (`docs/RUNBOOK.md` §9.3). What the rule holds, its limits, and the way back: `docs/RUNBOOK.md` §9.7 |
 
+### Team lead, 2026-12-24 — four event sleeves back to simulation
+
+Asked on a decision card, after the desk audit of 2026-12-24 (one run, not independently reviewed)
+found small orders costly against what these sleeves are expected to earn (`EVIDENCE_LOG` E-2026-12-24-70).
+
+| question | ruling |
+|---|---|
+| Whether large special dividends (`specdiv_wait`), earnings drift (`pead_small_long`) and the two unit ex-date sleeves (`units_exdate_after`, `units_exdate_before_after`) go back to simulation; the other choices were to keep earnings drift, or to keep all eight | **"Move all four."** `enabled` is false in `ops/sleeves/events_sleeves.json`, which closes their positions on the first session after the install; their shadow books keep running. It goes through a normal release, with the closing orders shown to the team lead before anything is sent. The book's stated capital stays at $170,500 |
+
+### Team lead, 2026-12-24 — unit trusts raised, ex-date sleeves back to simulation
+
+Asked on a decision card later the same day (`EVIDENCE_LOG` E-2026-12-24-80). It changes the two
+rulings above it that touch these sleeves: the ex-date pair no longer stays on, and the
+unit-trust sleeve leaves the quarter size of 2026-11-19.
+
+| question | ruling |
+|---|---|
+| Which portfolio to prepare for the next paper release; the other choices were to raise unit trusts and keep the ex-date pair, or to keep the sizes of the release for 2026-12-28 | **"Raise unit trusts, simulate ex-dates."** `uit_termination` goes to $59,500, half of a full size of $119,000 that assumes it never holds a listed lender (business development company); `shadow/signals/uit_termination.py` bars them by name. `cef_exdate_after_cap` and `cef_exdate_before_after_cap` are `enabled` false and their shadow books keep running. Core and C4 stay at $100,000 each. Half is ahead of the ladder of 2026-11-18, by this ruling. It installs only after the team lead has seen the final release and its orders |
+
+### Team lead, 2026-12-24 — unit trusts buy only the big trust sales
+
+Asked on a decision card that evening (`EVIDENCE_LOG` E-2026-12-24-90), after a study of crash
+protection for the unit-trust sleeve. The study is private.
+
+| question | ruling |
+|---|---|
+| Whether to change the unit trusts before their larger size trades; the other choices were a volatility brake with the big-sales rule, the brake alone, and no change | **"Big sales only."** `uit_termination_big_sale` takes the place of `uit_termination` at the same $59,500: a fund is bought only when the trusts' estimated sale is 5% or more of its volume over nine sessions. No brake is built. The card showed the modelled loss in a repeat of March 2020 that stays without a brake; the study is private. `uit_termination` keeps running in simulation. The order list is shown before anything trades |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |
@@ -1413,3 +1443,6 @@ with the switch off.
 | 2026-12-23 | §5 records the team lead's go to hold TY's distribution paid in shares apart and install it before the 15:30 send, with TY held and every other name trading. | team lead, in the session |
 | 2026-12-24 | §5 records the team lead's ruling on the paper books: `order-approver` gives the go before a paper book is armed; real money is unchanged. | team lead, in the session |
 | 2026-12-24 | §5 records the team lead's ruling of 2026-12-24 to turn the hold rule (`hold_one_name`) on for the paper account once its order-safety review passes. | team lead, in the session |
+| 2026-12-24 | §5 records the team lead's ruling of 2026-12-24: four event sleeves go back to simulation ("Move all four"); §4 follows. | team lead, on a decision card |
+| 2026-12-24 | §5 records the team lead's second ruling of 2026-12-24 on the event sleeves: unit trusts to $59,500 without listed lenders, the ex-date pair back to simulation; §4 follows. | team lead, on a decision card |
+| 2026-12-24 | §5 records the ruling that unit trusts buy only the big trust sales, at the same $59,500. | team lead, on a decision card |

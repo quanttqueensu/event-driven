@@ -25,7 +25,7 @@
    "full_capital_usd": 105000.0,
    "backtest_vol_annual": 0.053,
    "capital_usd": 26250.0,
-   "enabled": true,
+   "enabled": false,
    "modelled_fill_cost_bp": 7.0,
    "promotion_waived": true
   },
@@ -45,7 +45,7 @@
    "full_capital_usd": 132000.0,
    "backtest_vol_annual": 0.032,
    "capital_usd": 33000.0,
-   "enabled": true,
+   "enabled": false,
    "modelled_fill_cost_bp": 15.0
   },
   {
@@ -64,7 +64,7 @@
    "full_capital_usd": 97000.0,
    "backtest_vol_annual": 0.038,
    "capital_usd": 24250.0,
-   "enabled": true,
+   "enabled": false,
    "modelled_fill_cost_bp": 15.0
   },
   {
@@ -73,7 +73,7 @@
    "full_capital_usd": 52000.0,
    "backtest_vol_annual": 0.107,
    "capital_usd": 13000.0,
-   "enabled": true,
+   "enabled": false,
    "modelled_fill_cost_bp": 15.0,
    "promotion_waived": true
   },
@@ -83,7 +83,7 @@
    "full_capital_usd": 36000.0,
    "backtest_vol_annual": 0.154,
    "capital_usd": 9000.0,
-   "enabled": true,
+   "enabled": false,
    "modelled_fill_cost_bp": 15.0,
    "promotion_waived": true
   },
@@ -93,19 +93,28 @@
    "full_capital_usd": 96000.0,
    "backtest_vol_annual": 0.117,
    "capital_usd": 24000.0,
-   "enabled": true,
+   "enabled": false,
    "modelled_fill_cost_bp": 15.0,
    "promotion_waived": true
   },
   {
    "slug": "uit_termination",
    "family": "unit_trust_terminations",
-   "full_capital_usd": 73000.0,
-   "backtest_vol_annual": 0.154,
-   "capital_usd": 18250.0,
-   "enabled": true,
+   "full_capital_usd": 119000.0,
+   "backtest_vol_annual": 0.0944,
+   "capital_usd": 59500.0,
+   "enabled": false,
    "modelled_fill_cost_bp": 15.0,
    "promotion_waived": true
+  },
+  {
+   "slug": "uit_termination_big_sale",
+   "family": "unit_trust_terminations",
+   "full_capital_usd": 119000.0,
+   "backtest_vol_annual": 0.0872,
+   "capital_usd": 59500.0,
+   "enabled": true,
+   "modelled_fill_cost_bp": 15.0
   }
  ],
  "_note_backtest_vol_annual": "Each sleeve's backtest_vol_annual is a BACKTEST figure, not a live one: its gross daily volatility annualised, 2000-06-01 to 2025-12-23, from the allocation run of 2026-11-18 (EVIDENCE_LOG E-2026-11-18-04; the scripts and series are outside the repository in ~/quantt_research/pm_alloc_2026-11-18/; one run, not independently re-derived, and the ex-date books' backtests are unreviewed). They are the figures quoted as percentages in _note_sleeves. The team lead ruled on 2026-11-18 that this is the sigma of the ladder's 60-session test, scaled to the capital the sleeve traded at. The runner does not read it.",
@@ -116,7 +125,7 @@
  "max_gross_x_equity": 1.8,
  "_note_max_gross_x_equity": "Team lead 2026-11-25, by question prompt: \"Cap 1.8x now + bigger account\". It supersedes 2026-11-24's \"Raise the cap to 1.6x instead\", which superseded the 1.5 of 2026-11-16. The book's gross after the plan, as a multiple of account equity. Above it every sleeve's targets are scaled by one factor at PLAN; SEND judges an adding set against the same multiple on the lower of planned and live equity (the core's stress rule). WHY: at a quarter of full size the book wants more gross than 1.5 allowed. The VM's events plans scaled every sleeve by gross_factor 0.9586 on 2026-11-24 (about 1.53x wanted) and by 0.9012 on 2026-11-25 (about 1.63x wanted), so 1.6 would still have scaled it (read from the VM's plan.json by the coordinating session, 2026-11-25; not re-read here). A larger events paper account comes later, before any sleeve reaches half size; its size is not decided. It has to be a new account: Alpaca's paper docs say a paper balance cannot be changed after the account is created (docs.alpaca.markets/docs/paper-trading, fetched 2026-11-24). WHAT SEND ALLOWS AT 1.8 (quantt/session/gate.py gate_exposure, called from quantt/sleeves/run.py): an adding set is refused above 1.8 x the lower of planned and live equity; Reg T initial margin, 50% of the gross after, must not exceed live equity, so a plan at the cap uses 90% of equity, and a set that does not add gross is refused by Reg T once live equity is below 90% of the planned equity (80% at 1.6, 75% at 1.5); maintenance at the account's own measured ratio (maintenance_margin / gross held) passes while that ratio is at most 1/1.8, 55.6%; the opening orders' notional, shorts x1.03, must not exceed Alpaca's live buying_power, which depends on the account's multiplier, not known here: with multiplier 2 it is 2 x (equity - initial margin) = (2 - the held gross multiple) x equity, so 20% of equity with 1.8x held and 35% with 1.65x; with multiplier 4 it is 4 x (equity - maintenance margin), about 1.8x equity at a 30% ratio. Until 2026-11-25 a set whose opening orders needed more buying power than that was REFUSED WHOLE, and the day was missed; since the team lead's ruling of 2026-11-25 (\"1.8x + send scales to buying power\", execution.bp_shortfall) SEND scales the opening orders to it instead and sends the closing ones in full (quantt/sleeves/run.py, BUYING POWER AT SEND). PLAN records what that fit would do as bp_scale, and the gates it would still refuse as would_refuse_at_send. max_name_usd is not moved by the cap. quantt/sleeves/tests/test_run.py pins 1.8 and runs these gates at the released cap. REVERT: set 1.6 (or 1.5), and only between a send and the next PLAN: a plan decided at the higher cap and sent under a lower one is refused at SEND if it adds gross above the lower cap x the lower of planned and live equity, so the day is missed. Raising the cap has no such trap.",
  "max_name_usd": 50000,
- "_note_max_name_usd": "DERIVED 2026-11-18, to confirm. IWM is the hedge of three sleeves: pead_small_long shorts 100% of its capital ($24,000 at a quarter), specdiv_wait up to 50% ($13,125) and specdiv_wait_small up to 50% ($3,125): $40,250 together. $50,000 leaves room for price drift; the largest other position is $2,625 (10% of specdiv_wait). At full size the same sum is $161,000 and this limit must rise with the ladder (it was $190,000 at $100,000 a book). Above it the whole plan is refused, naming the symbol.",
+ "_note_max_name_usd": "DERIVED 2026-11-18, to confirm. (Since the ruling of 2026-12-24 only specdiv_wait_small, of these three, is enabled; the limit is left as it was.) IWM is the hedge of three sleeves: pead_small_long shorts 100% of its capital ($24,000 at a quarter), specdiv_wait up to 50% ($13,125) and specdiv_wait_small up to 50% ($3,125): $40,250 together. $50,000 leaves room for price drift; the largest other position is $2,625 (10% of specdiv_wait). At full size the same sum is $161,000 and this limit must rise with the ladder (it was $190,000 at $100,000 a book). Above it the whole plan is refused, naming the symbol.",
  "max_stale_sessions": 2,
  "_note_max_stale_sessions": "PROPOSAL. A sleeve with no usable decision holds its shares for this many sessions in a row, then is flattened.",
  "max_orders": 300,
@@ -134,5 +143,8 @@
  "_note_execution": "The paper exception of 2026-09-29 (CLAUDE.md order-path rule 3): market day orders before the close. No other mode is built. DERIVED 2026-11-16, to confirm: the core's window is [8, 2]; its send budget (quantt/session/gate.py: 3 s an order plus 42 s) fits about 106 orders in those six minutes. [20, 2] is 18 minutes and fits 346. Paper fills at the quote, so an earlier send costs the score a little drift to the close and nothing else.",
  "_note_promotion_waived": "Team lead, 2026-11-19, by question prompt: the ten-clean-session promotion rule of 2026-11-18 is WAIVED for these seven sleeves. At the 2026-11-18 close their shadow books had 6, 6, 5, 5, 1, 1 and 1 sessions. Read by quantt/sleeves/promote.py only (it stops printing `enabled: false` as the edit due); the runner does not read it. The ladder stands: every sleeve is still at a quarter of full_capital_usd. A sleeve added later carries no waiver unless the team lead gives one. docs/SYSTEM.md section 5, 2026-11-19; EVIDENCE_LOG E-2026-11-19-04.",
  "_note_uit_termination": "EIGHTH SLEEVE, a fifth family (team lead, 2026-11-19, by question prompt in both sessions: \"Yes, at a quarter size\" and \"Yes, add it\"; EVIDENCE_LOG E-2026-11-19-20): buy closed-end funds at the close of a unit trust's mandatory termination date, long only, at most 10% a fund. Sized like the others, one family's risk unit of 11,232 USD a year (pead_small_long 96,000 x 0.117): 11,232 / 0.1539 = about 73,000 full, 18,250 at a quarter. RE-DERIVED 2026-12-23: until then backtest_vol_annual was 0.081, from 225 sessions, which gave 139,000 and 34,750. The basis is in the private research repository. The three figures change together. broker.capital_usd stays at 170,500, so 16,500 of it is not given to a sleeve: moving the base of the record would need its own ruling. The ten-session wait is waived as for the seven. Its sibling uit_termination_big_sale is NOT a sleeve: shadow only. It may hold funds the core book also holds: the IBKR twin nets them into one order a symbol.",
+ "_note_back_to_simulation": "FOUR SLEEVES GO BACK TO SIMULATION (team lead, 2026-12-24, on a decision card: \"Move all four\"): specdiv_wait, pead_small_long, units_exdate_after and units_exdate_before_after are `enabled`: false, which sets their targets to zero, so their positions close on the first session after the install; What can delay it: a held name without a close defers its whole sleeve (quantt/sleeves/net.py); a quarantined name holds the whole events book (quantt/session/switch.py); a name in ops/twin/residues.json, or whose net change is under min_order_usd, is held alone, and such a remnant has no expiry. BEFORE THE GO: compare the twin's dry-run order count, all books, with what each send slot can place, because the largest orders go first and a cut-off send leaves small longs whose hedge is already closed; and not on the session after a missed send. Their shadow books (shadow/books/) keep running, and are the simulation. Four sleeves stay on: specdiv_wait_small, cef_exdate_after_cap, cef_exdate_before_after_cap and uit_termination, 81,750 USD of capital. broker.capital_usd stays at 170,500: the collector builds every row of the record on it, so lowering it would restate the record, and that needs its own ruling. So max_gross_x_equity is still measured on 170,500 plus the ledger P&L, and is loose for four sleeves. The unit sleeves therefore do not move to their capped forms, as _note_exdate_cap planned, unless they are brought back. GOING BACK is a new release with `enabled`: true, never the previous tag.",
+ "_note_portfolio_2026_12_24": "UNIT TRUSTS RAISED, EX-DATES BACK TO SIMULATION (team lead, 2026-12-24, on a decision card: \"Raise unit trusts, simulate ex-dates\"; docs/SYSTEM.md section 5). uit_termination: full size 119,000 and capital 59,500, half of it. The size drops listed lenders (business development companies), which shadow/signals/uit_termination.py now bars by name: one family's risk unit of 11,232 USD a year / 0.0944, the backtest volatility without lenders, = about 119,000. The three figures change together, and the size must not be kept if that bar is removed. This supersedes the 73,000 and 18,250 in _note_uit_termination. HALF IS BY RULING, AHEAD OF THE LADDER: the sleeve has fewer than 20 position sessions, so quantt.sleeves.promote will report a quarter (29,750) as the edit due until 20 sessions whose fills track; do not make that edit on the report alone. cef_exdate_after_cap and cef_exdate_before_after_cap are `enabled`: false, which sets their targets to zero; their shadow books keep running. What can delay a close, and the order-count check before the go, are in _note_back_to_simulation. BEFORE THE GO, two conditions from the order-safety review: (1) the runner trades the decision files of the VM's shadow clone, which follows the branch `shadow` and not the release tag, so the lender bar (the signal, uit_funds_v1.csv and their test) must be on `shadow`, and the nightly's code line must show it, before this size is installed; (2) release the four sleeves of _note_back_to_simulation first and this change on a later session, because together they close about 190 names, which fit the 15:30 slot but not the later ones; in one release only if the twin's dry run shows about 175 orders or fewer, all books. Two sleeves stay on: specdiv_wait_small and uit_termination, 65,750 USD of capital. broker.capital_usd stays at 170,500. GOING BACK is a new release, never the previous tag.",
+ "_note_uit_big_sale": "UNIT TRUSTS ON THE BIG SALES ONLY (team lead, 2026-12-24, on a decision card: \"Big sales only\"; docs/SYSTEM.md section 5). uit_termination is `enabled`: false and uit_termination_big_sale opens in the same session at the same 59,500 USD: the rule is the same, but a fund is bought only when the trusts' estimated sale is 5% or more of its volume over nine sessions. Done by slug, as _note_exdate_cap was: with a usable decision for the new slug the twin nets the two, so only the difference trades, and a new slug starts the ladder's count at zero. It supersedes the last sentences of _note_uit_termination and, in _note_portfolio_2026_12_24, which slug carries the size; HALF BY RULING, AHEAD OF THE LADDER, still holds, so quantt.sleeves.promote will report a quarter as the edit due: do not make that edit on the report alone. The dollars were ruled, not re-derived: backtest_vol_annual is this rule's own (2013-06-25 to 2025-12-23, without lenders), at which one family's risk unit would be about 129,000 full. The two unit-trust slugs are never both `enabled`. No waiver of the ten-session rule is set: run the promote report before the go. uit_termination's shadow book stays enabled: it is the comparison. THREE CONDITIONS BEFORE THE GO (order-safety review, 2026-12-24): (1) on the switching session the plan must show uit_termination_big_sale `decided` and uit_termination `flatten`, not `hold`, and no fund in both slugs' targets; otherwise do not send the events book that session. Without the new slug's decision the whole old position would be sold; with an unpriced fund in the old slug its closing waits while the new slug opens in full, so both are held. (2) the lender bar is on the branch `shadow` (condition 1 of _note_portfolio_2026_12_24; this slug's signal reads it too), put there file by file, because that branch holds books this one does not. (3) shadow/universes/uit_notices_v1.csv is at most 75 days old, or the signal refuses. That file must be rebuilt every month (shadow/universes/README.md): without new notices a trust has no size and its funds are not bought. GOING BACK is a new release with the two `enabled` values swapped, never the previous tag: the old file does not list the new slug.",
  "_note_exdate_cap": "THE CAPPED EX-DATE RULE (team lead, 2026-12-02, \"Cap names, keep units\"): the live ex-date sleeves move to at most 10% of the sleeve in one fund, both sides balanced. This release moves the two closed-end-fund sleeves; the two units sleeves follow once units_exdate_after_cap has ten clean shadow sessions. Done by slug: the old two are `enabled`: false, which sets their targets to zero, and the two `_cap` sleeves open in the same session; the twin nets the two, so only the difference trades. A name whose net change is under min_order_usd is held, so a remnant can stay booked under the old slug for some sessions: the exposure is right, the split of P&L between old and new slug is not until it clears. A name recorded in ops/twin/residues.json is not traded: cef_exdate_after keeps its TY until that entry is settled. Dollars are unchanged. The capped books read the panels their uncapped shadow books fetch, so those must stay enabled in the shadow runner. No waiver of the ten-session rule is set or needed. A new slug starts the ladder's count at zero. RELEASE: not on the session after a missed send, when the order list is longest. GOING BACK, once a session has traded on the new slugs, is a NEW RELEASE with the four `enabled` values swapped, never the previous tag: the old file does not list the new slugs, so the plan would refuse (quantt/sleeves/net.py)."
 }

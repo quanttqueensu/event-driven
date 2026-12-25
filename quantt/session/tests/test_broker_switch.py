@@ -131,7 +131,9 @@ def test_the_released_settings_files_carry_the_team_leads_switch_and_the_paths_a
     """Shipped dormant until the team lead's ruling of 2026-11-30 ("Tue 1 Dec", moved to "Wed 2 Dec" on 2026-12-01): every book trades at the
     IBKR twin from the session of 2026-12-02, the events book at 170,500 USD (the sum of its enabled
     sleeves' own capital_usd at the switch). The unit-trust sleeve's smaller size (2026-12-23) leaves
-    16,500 of it with no sleeve: the base of the record does not move with a sleeve's size. A change
+    16,500 of it with no sleeve, and the four sleeves sent back to simulation (2026-12-24)
+    another 72,250; later that day the ex-date pair went back too and the unit-trust sleeve rose to
+    59,500, so two sleeves use 65,750: the base of the record does not move with a sleeve's size. A change
     to any of these is a new ruling and a new pin."""
     import datetime as dt
     for book in sw.BOOKS:
@@ -140,7 +142,7 @@ def test_the_released_settings_files_carry_the_team_leads_switch_and_the_paths_a
     assert sw.setting_for("cef").capital_usd is None and sw.setting_for("c4").capital_usd is None
     ev = json.loads(sw.BOOK_FILES["events"].read_text())
     assert sw.setting_for("events").capital_usd == 170500.0
-    assert sum(x["capital_usd"] for x in ev["sleeves"] if x["enabled"]) == 170500.0 - 16500.0
+    assert sum(x["capital_usd"] for x in ev["sleeves"] if x["enabled"]) == 6250.0 + 59500.0
     for name in ("cef", "c4"):
         assert sw.BOOK_FILES[name] == rn.BOOKS[name].book_path
         assert rn.broker_for(rn.BOOKS[name]) == sw.setting_for(name)
