@@ -7349,7 +7349,6 @@ that adds it does not exist when it is written.
   - the stored calendar holds no listed lender: 0 of 6,876 rows, 307 funds, against the 65 names in `shadow/universes/uit_funds_v1.csv` [V]; that list has not been checked against the SEC's register [U]
   - `enabled` false for `cef_exdate_after_cap` and `cef_exdate_before_after_cap`, 57,250 USD; two event sleeves stay on with 65,750 USD [V]
   - closing orders: 190 names were held on the twin's ledger of 2026-12-22 by the six sleeves that go back to simulation, against 105 for E-2026-12-24-70 alone; the count on the day will differ [V]
-  - unit trusts at 59,500 USD: about 3,300 orders and 3,900 USD a year on IBKR's fixed schedule, modelled; about 5,800 USD if scaled to the audit's live sends [U]
   - independent order-safety review on 2026-12-24: GO WITH FIXES, on invented prices; no wrong, doubled or oversized order found; its fixes are the count above, and the two conditions now in the settings file's note (the bar on the `shadow` branch first; two releases, or a dry-run count of about 175 orders or fewer) [V]
   - `broker.capital_usd` stays at 170,500 USD [V]
 - source: the team lead's answer on a decision card, 2026-12-24 15:07 ET; the study is private; `ops/sleeves/events_sleeves.json` @ `e13fb301` (before the change)
