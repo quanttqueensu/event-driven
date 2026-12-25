@@ -93,7 +93,8 @@ checks the committed calendar and the mistake is met in the pull request that re
 A TICKER WITH A NEW OWNER. A prospectus prints a ticker about two years before the date, and the exchange can
 give it to another company in between. BNY was BlackRock New York Municipal Income Trust when these trusts were
 sold; since 2026-05-21 it is The Bank of New York Mellon, whose price and volume pass every floor above. Such a
-symbol is marked `reused` in the same file and never held.
+symbol is marked `reused` in the same file and never held. A fund ticker that no longer trades is marked
+`delisted` and never held, so that giving it to another company later cannot bring that company in.
 
 THE AWKWARD DAYS
   Half day       T on an early-close day (the day after Thanksgiving, Christmas Eve): the fill
@@ -132,7 +133,8 @@ UNIVERSES = Path(__file__).resolve().parents[1] / "universes"
 CALENDAR = UNIVERSES / "uit_terminations_v1.csv"
 NOTICES = UNIVERSES / "uit_notices_v1.csv"
 FUNDS = UNIVERSES / "uit_funds_v1.csv"
-FUND, LENDER, REUSED = "fund", "lender", "reused"
+FUND, LENDER, REUSED, DELISTED = "fund", "lender", "reused", "delisted"
+KINDS = (FUND, LENDER, REUSED, DELISTED)
 PX = "px"
 MIN_PRICE, MIN_ADV, ADV_WINDOW, MIN_ADV_DAYS = 2.0, 100_000.0, 21, 10     # the card's floors
 ELIGIBLE_AT = 10          # sessions before T
@@ -196,12 +198,12 @@ def read_notices(rows) -> list[dict]:
 
 
 def read_kinds(rows) -> dict:
-    """{symbol: "fund", "lender" or "reused"}. Raises on any other word and on a symbol listed twice."""
+    """{symbol: one of KINDS}. Raises on any other word and on a symbol listed twice."""
     out: dict = {}
     for r in rows:
         sym, kind = (r.get("symbol") or "").strip(), (r.get("kind") or "").strip()
-        if not _SYMBOL.fullmatch(sym) or kind not in (FUND, LENDER, REUSED):
-            raise CalendarError(f"{FUNDS.name}: symbol {sym!r} has kind {kind!r}; it must be {FUND!r}, {LENDER!r} or {REUSED!r}")
+        if not _SYMBOL.fullmatch(sym) or kind not in KINDS:
+            raise CalendarError(f"{FUNDS.name}: symbol {sym!r} has kind {kind!r}; it must be one of {KINDS}")
         if sym in out:
             raise CalendarError(f"{FUNDS.name}: {sym} is listed twice")
         out[sym] = kind
