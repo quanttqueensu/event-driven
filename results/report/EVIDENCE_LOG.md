@@ -7283,6 +7283,48 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current (in the release for 2026-12-28; the second review said GO on the fixes, and the full suite passed; the commits named here other than `c7f25023` were local drafts)
 
+### E-2026-12-24-20 · Ruling: the hold rule goes on for the paper account once its order-safety review passes
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - the team lead's words: "set hold_one_name to true on the paper account once its order-safety review passes. Record it in docs/SYSTEM.md §5 and aim to have it installed before the 29 December session." [V]
+  - the condition was open when the ruling was made: the rule had passed an order-safety review with the switch off only, and one test set for turning it on had failed (an order filled twice and a payment in shares that nearly cancel would have let a book trade); a stricter measure built to answer it is in the commit under this one, and was not yet reviewed when this was written [S]
+  - the change: `hold_one_name` from false to true in `ops/twin/ibkr_twin.json`, and the texts and tests that stated its value; no limit of the rule is changed [V]
+  - what stays as it was with the switch on: whole shares that no announced payment explains, a difference of 35% or more of the holding, or a second difference in a name already recorded in `ops/twin/residues.json`, still stops every book [V]
+  - it is not installed by this entry, and it arms nothing [V]
+- source: the team lead, in the session, 2026-12-24; `ops/twin/ibkr_twin.json` @ `57471f53` and `quantt/twin/hold_one.py` @ `57471f53` (each before the change)
+- supports: §5
+- status: current; the review's verdict and the install get their own entry
+
+### E-2026-12-24-52 · Release: release-20261228-1 (PR 160) on the twin's, the books' and the site's clones, 2026-12-24 19:43 to 19:45 ET, the twin's send left off
+- kind: release
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - before it: the verify of the 2026-12-24 session said PASS and booked it, 146 MOC orders, 138 symbols, 168 bookings, reconciled with IBKR on every symbol; P&L by book at the official close: core -$323.43, C4 +$297.84, events -$30.55 [V]
+  - `main` 9575e373 has the tree of 28c49b3b, the commit both reviews and the full suite passed on; the tag is on it, and all three clones read back at the tag, clean [V]
+  - the twin's send unit reads `DRY_RUN=1` from systemd after the install, as the team lead asked ("Leave the send off"); the switches of the three books were kept as they were, and nothing leaves without the twin [V]
+  - the timers read back: sends at 12:30, 12:34, 12:40, 15:30, 15:34 and 15:40; the Gateway's watchdog at 03:23, 04:23, 08:43, 11:41 and 14:53 on weekdays and 18:23 on Sunday [V]
+  - the Gateway: a full login at 19:43:49, "Auto logoff time set to 03:05 AM", shutdown planned for 03:03; the login check answered OK, and the probe ended with exit 0 [V]
+  - the install waited for the 19:05 market-data job, which ran until 19:43; the installers refuse while a job runs [V]
+  - not shown yet: the first night's close at 03:03 and login at 03:08, and a session on the new send times [U]
+  - the shadow run of 18:50 on 29b92fc4 decided both capped ex-date sleeves for the 2026-12-24 close; 6 min 5 s, peak memory 300 MB [V]
+- source: `python3 -m ops.health_board` and `python3 -m ops.orient`, 2026-12-24; the installers' output and systemd on the VM, 2026-12-24; `quantt/deploy/install_twin_vm.sh` @ `9575e373`
+- supports: §5
+- status: current
+
+### E-2026-12-24-53 · Record: a private research registry was written on 2026-12-24; this is its fingerprint
+- kind: method
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - sha256 of the file: 964c17a077e67f90721a0747533b6e6e4240f88163ef0698b135ad62276e1ff7 [V]
+  - why it is here: the file fixes in advance which simulated variants are compared and by which rule; its content is private, and a public commit shows that it existed before the first session it counts (2026-12-28) [V]
+- source: `shasum -a 256` on the file, 2026-12-24: `registry.jsonl` @ `pull:964c17a077e6` (a private file)
+- supports: §4
+- status: current
+
 ### E-2026-12-24-85 · Ruling: Core's volume floor goes from $3m to $2m a day (`cef_discount.v10.20261224`); C4 keeps $3m
 - kind: ruling
 - era: ALPACA
