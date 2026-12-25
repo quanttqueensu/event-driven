@@ -7282,3 +7282,17 @@ that adds it does not exist when it is written.
 - source: `quantt/deploy/ibc_config.py` @ `c7f25023`; `quantt/deploy/vm/ibgw_watchdog.sh` @ `c7f25023`; `quantt/broker/ibkr.py` @ `c7f25023` (each before the change)
 - supports: §5
 - status: current (in the release for 2026-12-28; the second review said GO on the fixes, and the full suite passed; the commits named here other than `c7f25023` were local drafts)
+
+### E-2026-12-24-85 · Ruling: Core's volume floor goes from $3m to $2m a day (`cef_discount.v10.20261224`); C4 keeps $3m
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - the team lead's choice on a decision card asking "Lower Core's volume floor from $3m to $2m a day?": "Lower it to $2m" [V]
+  - the change is `min_adv_usd` 3000000 to 2000000 in the core's spec; no derivation of $3m was found, and $2m is a round number chosen by the ruling, not a derived optimum [V]
+  - `sizing_multiplier`, `max_gross_stress` and the raise's stops were derived at $3m and are not re-derived [V]
+  - the C4 benchmark read the core's floor and now reads C4's own, still 3000000 [V]
+  - not installed on prod, and no order has been sent under it [V]
+- source: `ops/specs/cef_discount.frozen.json` @ `342b5498` (the commit before the change); `src/deploy/tests/test_core_volume_floor.py`
+- supports: §5
+- status: current

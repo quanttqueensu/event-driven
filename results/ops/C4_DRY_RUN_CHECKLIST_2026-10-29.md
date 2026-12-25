@@ -13,7 +13,7 @@
 > lead's. C4 spends no trial; the CEF counter is 53 because of trial 53, not C4.
 > **Updated 2026-11-03:** release-20261103-1 is 336df9d (`git rev-parse release-20261103-1^{commit}`;
 > merged to main as f27ef81; *corrected 2026-11-03: this line first said f27ef81 was the release*),
-> with the core at **`cef_discount.v9.20261102`, ×1.30**. That release was GO for the core only.
+> with the core at v9, ×1.30 (the core's spec is now **`cef_discount.v10.20261224`**, still ×1.30). That release was GO for the core only.
 > **release-20261103-2 is de75da4** (branch `c4-arm-prep`, merged as f7f7be5): QR1's probe read and
 > step 6's opening-session check, QR3's specs named everywhere, ET1's C4 install scan of every
 > book's units. Branch `c4-arm-gate` makes QR1 a CODE gate (step 6 below); `--book c4 --armed`

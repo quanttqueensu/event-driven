@@ -3,7 +3,7 @@ ops/specs/cef_discount.frozen.json,capital_usd,ruling,,docs/SYSTEM.md,one paper 
 ops/specs/cef_discount.frozen.json,frozen.z_window,evidence,,private:number-audit-2026-12-25,a shorter window was tried on the core and failed the holdout; range checked again 2026-12-25
 ops/specs/cef_discount.frozen.json,frozen.rebalance_days,plumbing,,ops/specs/cef_discount.frozen.json,inert while band_width is set
 ops/specs/cef_discount.frozen.json,frozen.vol_target_annual,ruling,,docs/SYSTEM.md,stays in force; sizing_multiplier carries the raise
-ops/specs/cef_discount.frozen.json,frozen.min_adv_usd,unsupported,,,no derivation found; carried from the book when its capital was five times larger
+ops/specs/cef_discount.frozen.json,frozen.min_adv_usd,ruling,,docs/SYSTEM.md,ruled 2026-12-24; a round number and not a derived one
 ops/specs/cef_discount.frozen.json,frozen.max_nav_age_bd,unsupported,,,no derivation found; the missing-NAV rules act first
 ops/specs/cef_discount.frozen.json,frozen.min_names,evidence,,private:number-audit-2026-12-25,range checked 2026-12-25; no better value held up in both periods
 ops/specs/cef_discount.frozen.json,frozen.min_abs_weight,unsupported,,,a dust filter with no derivation; small effect
@@ -20,7 +20,7 @@ ops/specs/c4_families.frozen.json,capital_usd,ruling,,docs/SYSTEM.md,one paper a
 ops/specs/c4_families.frozen.json,frozen.z_window,evidence,,private:number-audit-2026-12-25,a shorter window was tried on the core and failed the holdout; range checked again 2026-12-25; inherited from the core
 ops/specs/c4_families.frozen.json,frozen.rebalance_days,plumbing,,ops/specs/c4_families.frozen.json,inert while band_width is set
 ops/specs/c4_families.frozen.json,frozen.vol_target_annual,ruling,,docs/SYSTEM.md,stays in force; sizing_multiplier carries the raise
-ops/specs/c4_families.frozen.json,frozen.min_adv_usd,unsupported,,,no derivation found; inherited from the core
+ops/specs/c4_families.frozen.json,frozen.min_adv_usd,unsupported,,,no derivation found; inherited from the core before the core's moved; left at $3m on 2026-12-24
 ops/specs/c4_families.frozen.json,frozen.max_nav_age_bd,unsupported,,,no derivation found; the missing-NAV rules act first
 ops/specs/c4_families.frozen.json,frozen.min_names,evidence,,private:number-audit-2026-12-25,range checked 2026-12-25; no better value held up in both periods
 ops/specs/c4_families.frozen.json,frozen.min_abs_weight,unsupported,,,a dust filter with no derivation; small effect

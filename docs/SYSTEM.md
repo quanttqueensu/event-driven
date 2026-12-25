@@ -1327,6 +1327,15 @@ Said in the session, after the plan still had the team lead read the order list 
 | Who gives the go before a paper book is armed or sends | **"Make a agent to do that, i dont want to be in the loop, i only want to see progress and good outputs"**, and later the same day, about the session of 2026-12-28: **"no manuel approve, full systamtoc"**. The agent `order-approver` (`.claude/agents/order-approver.md`) checks the exact order list and gives or refuses the go, in writing, before anything is armed. It has built, reviewed and released none of it, and a refusal stands. Once armed, the daily sends run by themselves until the next install |
 | What stays the team lead's | Real money, new accounts and credentials, spending, a source's terms, what is made public, and any change to this ruling, to the approver's checks or to a limit it reads |
 
+### Team lead, 2026-12-24 — Core's volume floor
+
+Asked on a decision card, after the check of every number the books run on
+(`ops/number_sources.csv`) found no derivation of the floor.
+
+| question | ruling |
+|---|---|
+| Whether to lower the dollar volume a fund needs before Core can hold it (`min_adv_usd`, 63-session mean) from $3m to $2m a day | **"Lower it to $2m"** (spec `cef_discount.v10.20261224`). C4 keeps its own $3m. Approved as a pull request; it reaches prod by the usual release, with `order-approver`'s go |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |
@@ -1398,3 +1407,4 @@ Said in the session, after the plan still had the team lead read the order list 
 | 2026-12-23 | §5 records the team lead's rulings of 2026-12-23: a session with no ledger value gives the next row a change across it (two-day change, logged), shipped tonight if the release check passes, with every book kept armed through the installs. | team lead, in the session |
 | 2026-12-23 | §5 records the team lead's go to hold TY's distribution paid in shares apart and install it before the 15:30 send, with TY held and every other name trading. | team lead, in the session |
 | 2026-12-24 | §5 records the team lead's ruling on the paper books: `order-approver` gives the go before a paper book is armed; real money is unchanged. | team lead, in the session |
+| 2026-12-24 | §5 records the team lead's ruling to lower Core's volume floor from $3m to $2m a day (`cef_discount.v10.20261224`); C4 keeps $3m. | team lead, on a decision card |
