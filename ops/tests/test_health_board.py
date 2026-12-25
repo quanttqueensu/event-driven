@@ -263,6 +263,30 @@ def test_the_events_backup_slot_refusal_is_routine_only_after_a_sent_set():
     assert board(t(D1, 9), units=u)["jobs"]["quantt-events-send.service"]["verdict"] == hb.FAIL
 
 
+def test_a_day_with_nothing_to_send_owes_no_booking_and_a_day_not_sent_does():
+    plans = {k: plan(orders=0) for k in ALL_PLANS}
+    v = {"ok": True, "started": False, "recorded": True, "ledger_applied": False, "slug_pnl": {}, "reason": "nothing to send"}
+    b = board(t(D1, 9), plans=plans, twin_verify=json.dumps(v), started=False)
+    assert {b["books"][x]["steps"]["booked"]["verdict"] for x in hb.BOOKS} == {hb.PASS}
+    for other in ({"reason": "not sent by choice (dry_run)"}, {"ok": False}, {"started": True}):
+        b = board(t(D1, 9), plans=plans, twin_verify=json.dumps({**v, **other}), started=False)
+        assert {b["books"][x]["steps"]["booked"]["verdict"] for x in hb.BOOKS} == {hb.FAIL}
+
+
+@pytest.mark.parametrize("score, verdict", [({"scored_usd": 990.0}, hb.WATCH), ({"scored_usd": 0, "unscored": []}, hb.FAIL)])
+def test_an_order_filled_in_part_is_a_look_and_one_not_filled_a_failure(score, verdict):
+    v = json.loads(verify())
+    v["scores"]["cef"] = {"full": 0, "orders": 1, "bp": None, **score}
+    assert board(t(D1, 9), twin_verify=json.dumps(v))["books"]["cef"]["steps"]["sent"]["verdict"] == verdict
+
+
+def test_a_stale_nav_wait_just_after_midnight_into_a_holiday_is_the_wait():
+    u = [unit_line("quantt-cef-session.service", "exit-code", hb.SESSION_EXIT_REFUSED, "Fri 2026-12-25 00:30:05 EST", "failed")]
+    now, d0, d1 = t(dt.date(2026, 12, 25), 0, 40), dt.date(2026, 12, 24), dt.date(2026, 12, 28)
+    raw = reply(now=now, units=u, extra=[section(f"plan_cef_{d1}", plan("refused", refusals=WAIT, deferred=True))])
+    assert hb.build(raw, now, d0, d1)["jobs"]["quantt-cef-session.service"]["verdict"] == hb.ROUTINE
+
+
 def test_the_events_send_refusing_on_a_holiday_is_routine():
     """Christmas and New Year fall on weekdays: the timer fires and the send refuses, which is no fault."""
     u = [unit_line("quantt-events-send.service", "exit-code", 11, "Fri 2026-12-25 15:47:17 EST", "failed")]

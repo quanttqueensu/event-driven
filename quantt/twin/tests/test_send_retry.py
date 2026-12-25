@@ -232,12 +232,13 @@ def test_a_unit_not_read_at_the_last_look_is_asked_again(tmp_path, monkeypatch):
     assert syms and len(syms) == len(set(syms)), "one set, once"
 
 
+@pytest.mark.parametrize("bad", [{"notes": ["x"]}, {"notes": {"ZZZ": None}}, {"notes": {"ZZZ": [5]}}, {"closes": {"ZZZ": 10 ** 400}}])
 @pytest.mark.parametrize("book", ["c4", "events"])
-def test_notes_that_are_not_a_table_hold_that_book_alone(tmp_path, book):
+def test_a_plan_with_unreadable_notes_or_closes_holds_that_book_alone(tmp_path, book, bad):
     st, w, mk, d, out = world_and_books(tmp_path)
     armed(st)
     p = st[book] / DAY / "plan.json"
-    plan = {**json.loads(p.read_text()), "notes": ["x"]}
+    plan = {**json.loads(p.read_text()), **bad}
     if "record_sha" in plan:
         from quantt.sleeves import run as srun
         plan["record_sha"] = srun._record_sha(plan)

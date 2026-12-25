@@ -13,10 +13,10 @@ the same day: its count, not re-read here, is six firings since 2013, all on bad
 the largest genuine move.
 
 It needs nothing installed: python reads it from standard input, imports pandas only, and writes nothing.
-A fund whose newest close or NAV is missing is named as NOT CHECKED, never passed over; a panel that is
+A fund with a day in the window that has no usable close or NAV is named as NOT CHECKED, never passed over; a panel that is
 not there or is behind the other fails the check. Exit 0 no jump, 1 a jump, 2 not measured.
 """
-import re
+import datetime as dt
 import sys
 from pathlib import Path
 
@@ -35,6 +35,8 @@ def check(folder: Path, session: str) -> tuple:
         return 2, [f"NOT MEASURED: {folder.name}: {type(e).__name__}"]
     m["date"] = pd.to_datetime(m["date"])
     ends = {n: m.loc[m[n].notna(), "date"].max() for n in ("close", "nav")}
+    if m.empty or any(pd.isna(end) for end in ends.values()):
+        return 2, [f"NOT MEASURED: {folder.name}: a panel with no close or no asset value at all"]
     if any(end != pd.Timestamp(session) for end in ends.values()):
         return 2, [f"NOT MEASURED: {folder.name}: closes end {ends['close']:%Y-%m-%d}, asset values {ends['nav']:%Y-%m-%d}, "
                    f"and the session asked for is {session}"]
@@ -44,16 +46,17 @@ def check(folder: Path, session: str) -> tuple:
     ok = m[(m["close"] > 0) & (m["nav"] > 0)].assign(discount=lambda x: x["close"] / x["nav"] - 1).sort_values(["ticker", "date"])
     ok["change"] = ok.groupby("ticker")["discount"].diff()
     live = m.loc[m["date"].isin(days), "ticker"].unique()          # a fund with no row in the window has left the panel
-    unread = sorted(set(live) - set(ok.loc[ok["date"] == days[-1], "ticker"]))
-    zero = m[m["date"].isin(days) & ((m["close"] <= 0) | (m["nav"] <= 0))]
+    # No change on the newest day: no close, no NAV, or nothing earlier to compare with.
+    unread = sorted(set(live) - set(ok.loc[(ok["date"] == days[-1]) & ok["change"].notna(), "ticker"]))
+    half = m[m["date"].isin(days[:-1]) & ~((m["close"] > 0) & (m["nav"] > 0))]
     hits = ok[ok["date"].isin(days) & (ok["change"].abs() > LIMIT)]
     out = [f"{folder.name}: {len(live)} funds, sessions {days[0]:%Y-%m-%d} to {days[-1]:%Y-%m-%d}, "
            f"largest move {ok.loc[ok['date'].isin(days), 'change'].abs().max() * 100:.1f} points"]
     out += [f"  JUMP {r.ticker} {r.date:%Y-%m-%d}: discount moved {r.change * 100:+.1f} points" for r in hits.itertuples()]
     if unread:
-        out.append(f"  NOT CHECKED on {days[-1]:%Y-%m-%d} (no close or no NAV): {', '.join(unread)}")
-    out += [f"  NOT CHECKED {r.ticker} {r.date:%Y-%m-%d}: a close or asset value that is not positive" for r in zero.itertuples()]
-    return (1 if len(hits) else 2 if unread or len(zero) else 0), out
+        out.append(f"  NOT CHECKED on {days[-1]:%Y-%m-%d} (no close, no NAV, or no earlier day): {', '.join(unread)}")
+    out += [f"  NOT CHECKED {r.ticker} {r.date:%Y-%m-%d}: no close above zero, or no asset value above zero" for r in half.itertuples()]
+    return (1 if len(hits) else 2 if unread or len(half) else 0), out
 
 
 def main(session: str, root: Path = ROOT) -> int:
@@ -67,6 +70,9 @@ def main(session: str, root: Path = ROOT) -> int:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", sys.argv[1]):
-        sys.exit("RESULT: not measured. Name the last session that traded, as YYYY-MM-DD")
+    try:
+        dt.datetime.strptime("".join(sys.argv[1:]), "%Y-%m-%d")
+    except ValueError:                                   # exit 2: 1 is the word for a jump
+        print("RESULT: not measured. Name the last session that traded, as YYYY-MM-DD")
+        sys.exit(2)
     sys.exit(main(sys.argv[1]))

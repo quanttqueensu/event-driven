@@ -34,9 +34,11 @@ def panels(root, book, close=None, nav=None, drop_nav=()):
     ({"nav": {(7, "BBB"): 5.0}}, 1, "JUMP BBB 2026-12-24"),                                # a one-day NAV error
     ({"close": {(4, "AAA"): 28.5}}, 1, "JUMP AAA 2026-12-21"),                             # earlier in the window
     ({"close": {(7, "AAA"): 12.0}}, 0, "largest move 25.0"),                               # the largest genuine move
-    ({"drop_nav": [(7, "AAA")]}, 2, "NOT CHECKED on 2026-12-24 (no close or no NAV): AAA"),
+    ({"drop_nav": [(7, "AAA")]}, 2, "NOT CHECKED on 2026-12-24 (no close, no NAV, or no earlier day): AAA"),
     ({"close": {(7, "AAA"): float("nan")}}, 2, "NOT CHECKED"),
-    ({"nav": {(5, "AAA"): 0.0}}, 2, "NOT CHECKED AAA 2026-12-22: a close or asset value that is not positive"),
+    ({"nav": {(5, "AAA"): 0.0}}, 2, "NOT CHECKED AAA 2026-12-22: no close above zero"),
+    ({"close": {(5, "AAA"): 95.0}, "drop_nav": [(5, "AAA")]}, 2, "NOT CHECKED AAA 2026-12-22"),   # a wrong close hidden by a missing NAV
+    ({"drop_nav": [(i, "AAA") for i in range(7)]}, 2, "NOT CHECKED on 2026-12-24"),                # nothing earlier to compare with
     ({"drop_nav": [(7, "AAA"), (7, "BBB")]}, 2, "closes end 2026-12-24, asset values 2026-12-23"),
 ])
 def test_what_it_says(tmp_path, capsys, c4, code, words):
@@ -58,9 +60,16 @@ def test_an_old_panel_is_not_a_check_of_the_session_asked_for(tmp_path, capsys):
     assert dj.main("2026-12-28", tmp_path) == 2 and "the session asked for is 2026-12-28" in capsys.readouterr().out
 
 
+def test_empty_panels_are_not_measured(tmp_path):
+    for b in ("cef_c4", "cef"):
+        panels(tmp_path, b, drop_nav=[(i, tk) for i in range(8) for tk in ("AAA", "BBB")])
+    assert dj.main(LAST, tmp_path) == 2
+
+
 def test_it_runs_from_standard_input_without_the_repository(tmp_path):
     src = Path(dj.__file__).read_text()
     r = subprocess.run([sys.executable, "-B", "-I", "-", LAST], input=src, capture_output=True, text=True, cwd=tmp_path)
     assert r.returncode == 2 and "NOT MEASURED" in r.stdout and not r.stderr
-    assert subprocess.run([sys.executable, "-B", "-I", "-"], input=src, capture_output=True, text=True, cwd=tmp_path).returncode
+    for args in ([], ["2026-02-30"], ["2026-12-24", "x"]):         # 2, never 1: 1 is the word for a jump
+        assert subprocess.run([sys.executable, "-B", "-I", "-", *args], input=src, capture_output=True, text=True, cwd=tmp_path).returncode == 2
     assert "to_parquet" not in src and "open(" not in src

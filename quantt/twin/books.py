@@ -143,11 +143,24 @@ def _closes(plan: dict, where: str) -> dict:
     return {s: float(p) for s, p in out.items()}
 
 
+def _notes(plan: dict) -> dict:
+    """The plan's notes, {name: [text]}, checked here so a malformed one holds its own book: `record` reads
+    them for every book at once, and a bad one there ended the send (review of 465c3cbc)."""
+    notes = dict(plan.get("notes") or {})
+    for sym, ns in notes.items():
+        if not isinstance(ns, (list, tuple)) or not all(isinstance(x, str) for x in ns):
+            raise TwinRefused(f"the notes for {sym} are not a list of texts")
+    return notes
+
+
 def _equity(plan: dict) -> float | None:
     """The equity the plan says it was sized on, or None when it states no finite number above zero:
     the one reader (quantt/twin/hold_one.py) holds the book on None."""
     v = plan.get("equity")
-    ok = not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v) and v > 0
+    try:
+        ok = not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v) and v > 0
+    except OverflowError:                # a whole number too long to be a float states no equity either
+        return None
     return float(v) if ok else None
 
 
@@ -244,8 +257,8 @@ def read_session_book(name: str, state: Path, F: dt.date, asof: dt.date) -> Book
     try:
         bad = target_integrity(plan)
         t = _whole_targets(plan["targets"], str(path))
-        closes, notes = _closes(plan, str(path)), dict(plan.get("notes") or {})
-    except (KeyError, TypeError, AttributeError, ValueError, TwinRefused) as e:
+        closes, notes = _closes(plan, str(path)), _notes(plan)
+    except (KeyError, TypeError, AttributeError, ValueError, OverflowError, TwinRefused) as e:
         return hold(name, f"the plan's targets cannot be read ({type(e).__name__}: {e})")
     if bad:
         return hold(name, "the plan's orders and targets disagree: " + "; ".join(bad[:8]))
@@ -276,8 +289,8 @@ def read_events_book(state: Path, F: dt.date, asof: dt.date) -> BookRead:
     # core's and C4's orders as well.
     try:
         slugs, book_t, closes = _split_events(plan, f"{F}/plan.json")   # short: the health board shows 200 characters
-        notes = dict(plan.get("notes") or {})
-    except (KeyError, TypeError, AttributeError, ValueError, TwinRefused) as e:
+        notes = _notes(plan)
+    except (KeyError, TypeError, AttributeError, ValueError, OverflowError, TwinRefused) as e:
         return hold("events", f"the plan cannot be split between its strategies ({type(e).__name__}: {e})")
     return BookRead(book="events", status="decided", why="", plan_sha=plan["plan_sha"],
                     record_sha=plan["record_sha"], asof=plan["asof"], slugs=tuple(slugs),

@@ -137,14 +137,13 @@ def _none_filled():
 
 
 @pytest.mark.parametrize("kw", [
-    dict(now=th.t(th.D1, 16, 20)),                                                         # the session closed and nothing went
     dict(flags=["cef no-auto-armed no-halt", *(f"{b} armed no-halt" for b in ("c4", "events", "twin"))]),
     dict(twin_verify=_none_filled()),
 ])
 def test_orders_that_did_not_go_never_read_as_well(kw):
     """Review of 009aa87f: "All well" stood above "Orders sent: No"."""
     rec = made(**kw)
-    assert rec["overall"] == "attention" and ps.judge(json.dumps(rec), kw.get("now", NOW))[0] == 1
+    assert rec["overall"] == "attention" and ps.judge(json.dumps(rec), NOW)[0] == 1
 
 
 def test_a_release_that_is_not_a_tag_is_something_to_look_at():

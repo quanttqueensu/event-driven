@@ -436,13 +436,17 @@ def book_chain(book: str, d0: dt.date, got: dict, missing: dict, now: dt.datetim
                     steps["sent"] = _step(WATCH, f"the plan had {n} order(s) and the twin sent none of its own: crossed "
                                                  "inside the account, or held")
                 else:
-                    steps["sent"] = _step(PASS if full == orders else WATCH if full else FAIL,
+                    # Nothing filled at all is a failure; a part of an order is a look (`full` counts whole orders only).
+                    some = full or sc.get("scored_usd") or sc.get("unscored")
+                    steps["sent"] = _step(PASS if full == orders else WATCH if some else FAIL,
                                           f"{full}/{orders} full at IBKR, fill vs close {sc.get('bp'):+.1f}bp"
                                           if isinstance(sc.get("bp"), (int, float)) else f"{full}/{orders} full at IBKR")
             sp = v.get("slug_pnl") or {}
             mine = _slugs(book, sp)
             null = [s for s in mine if not isinstance(sp.get(s), (int, float)) or isinstance(sp.get(s), bool)]
-            if not v.get("ok") or not v.get("ledger_applied"):
+            if v.get("ok") and v.get("recorded") and not v.get("started") and v.get("reason") == "nothing to send":
+                steps["booked"] = _step(PASS, "no book had anything to change: no order went and none is owed a booking")
+            elif not v.get("ok") or not v.get("ledger_applied"):
                 steps["booked"] = _step(FAIL, f"twin verify ok={v.get('ok')} ledger_applied={v.get('ledger_applied')}: "
                                               f"{str(v.get('reason'))[:200]}")
             elif not mine:
@@ -538,7 +542,8 @@ def explain(name: str, u: dict, chains: dict, got: dict, missing: dict, d0: dt.d
     m = re.fullmatch(r"quantt-(cef|c4)-session\.service", name)
     if m and u.get("status") == SESSION_EXIT_REFUSED and u.get("exited"):
         t = u["exited"]
-        day = next_trading_day(t.date()) if t.time() >= dt.time(17, 0) else t.date()
+        closed = not is_trading_day(t.date())          # a run just after midnight into a weekend or a holiday
+        day = next_trading_day(t.date()) if closed or t.time() >= dt.time(17, 0) else t.date()
         plan, why = _json(got, missing, f"plan_{m.group(1)}_{day}")
         if plan is not None and plan.get("status") == "refused" and waiting(plan) and t < at(day, MORNING_FROM):
             if now < at(day, MORNING_FROM):
