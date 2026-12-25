@@ -7308,6 +7308,6 @@ that adds it does not exist when it is written.
   - the second review (go, with fixes) found an error just past the limit clearing itself, and a ruling that passed any value on its date; a jump now closes only within half the limit, and a ruling names the close and the NAV it accepts [V]
   - the key absent is the runner before it, byte for byte on the pinned sessions [V]
   - not installed by this entry, and it arms nothing [V]
-- source: `quantt/session/discount_jump.py`; `quantt/session/tests/test_discount_jump.py`; `docs/RUNNER.md` "As built (2026-12-25)"
+- source: `quantt/session/discount_jump.py` @ `32e8ccca`; `quantt/session/tests/test_discount_jump.py` @ `32e8ccca`; `docs/RUNNER.md` "As built (2026-12-25)" @ `32e8ccca`
 - supports: §5
 - status: proposed; an install gets its own entry, after `python3 -m quantt.session.discount_jump` has run on that machine's own panels
