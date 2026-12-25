@@ -1,0 +1,19 @@
+{
+ "slug": "uit_termination_big_sale_fixed",
+ "card": "private: simonjarviss/quantt-research, desk/ (team lead, 2026-11-24: new research is private)",
+ "signal": "shadow.signals.uit_termination:big_sale_fixed",
+ "panels": {
+  "px": {
+   "path": "uit_terminations_v1_px.parquet",
+   "date_col": "date",
+   "required_asof": true
+  }
+ },
+ "refresh": [],
+ "fill": "next_close",
+ "notional_usd": 1000000,
+ "started": "2026-12-28",
+ "enabled": true,
+ "public": false,
+ "compare_to": "uit_termination"
+}

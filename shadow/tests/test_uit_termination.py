@@ -364,3 +364,38 @@ def test_both_book_files_load_and_name_the_two_lines():
         assert bk.signal_fn() is fn and bk.fill == "next_close" and bk.enabled
         assert [p.name for p in bk.panels] == ["px"] and bk.panels[0].required_asof
         assert bk.panels[0].path == uit_px.PANEL
+
+
+# ------------------------------------------------------------------ the fixed-size line
+
+def _fixed(monkeypatch, asof, rows, px, notices):
+    monkeypatch.setattr(sig, "_csv", lambda path: rows if path == sig.CALENDAR else notices)
+    return sig.big_sale_fixed(asof, {sig.PX: px[px["date"].dt.date <= asof]})
+
+
+def test_the_fixed_line_gives_each_trust_four_per_cent_and_leaves_the_rest_in_cash(monkeypatch):
+    big = [_notice(T - dt.timedelta(days=200), 9_000_000)]
+    px = _px(("AAA", "BBB"))
+    rows = [_row("AAA"), _row("BBB"), *(_row("BBB", trust=f"Beta {k}", acc=f"b{k}") for k in range(2))]
+    w = _fixed(monkeypatch, DAYS[I - 1], rows, px, big)
+    assert w.to_dict() == {"AAA": 0.04, "BBB": 0.10}                        # one trust 4%; three would be 12%, capped at 10%
+    # another date's funds arrive the next day: the holding is not resized (the other lines would halve it)
+    more = [_row("AAA"), _row("BBB", term=DAYS[I + 1])]
+    assert _fixed(monkeypatch, DAYS[I - 1], more, px, big).to_dict() == {"AAA": 0.04}
+    assert _fixed(monkeypatch, DAYS[I], more, px, big).to_dict() == {"AAA": 0.04, "BBB": 0.04}
+
+
+def test_the_fixed_line_never_passes_the_whole_book_and_keeps_the_size_filter(monkeypatch):
+    many = tuple("F" + chr(65 + k // 26) + chr(65 + k % 26) for k in range(30))
+    big = [_notice(T - dt.timedelta(days=200), 9_000_000)]
+    w = _fixed(monkeypatch, DAYS[I - 1], [_row(s) for s in many], _px(many), big)
+    assert len(w) == 30 and w.sum() == pytest.approx(1.0) and w.max() == pytest.approx(1 / 30)
+    small = [_notice(T - dt.timedelta(days=200), 1_000_000)]
+    assert _fixed(monkeypatch, DAYS[I - 1], [_row("AAA")], _px(), small).empty
+
+
+def test_the_fixed_line_book_file_is_paired_with_the_first_line():
+    bk = book_mod.load(ROOT / "books" / "uit_termination_big_sale_fixed.json")
+    assert bk.signal_fn() is sig.big_sale_fixed and bk.fill == "next_close" and bk.enabled
+    assert bk.compare_to == "uit_termination" and not bk.public
+    assert bk.panels[0].path == uit_px.PANEL and bk.panels[0].required_asof

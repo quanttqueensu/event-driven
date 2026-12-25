@@ -18,7 +18,9 @@ LATER = ("cef_exdate_after_cap", "cef_exdate_before_after_cap", "units_exdate_af
          # 2026-12-05, the CEF after-ex variants: pinned in test_cef_exdate_variants.py
          "cef_exdate_after_yield", "cef_exdate_after_cap_yield", "cef_exdate_after_cap_risk", "cef_exdate_after_pcef",
          # 2026-12-24, three more unit-trust sponsors: pinned in test_uit_termination_other.py
-         "uit_termination_other")
+         "uit_termination_other",
+         # 2026-12-25, the fixed-size unit-trust line: pinned in test_uit_termination.py
+         "uit_termination_big_sale_fixed")
 BASE = {"slug": "t1", "card": "none", "signal": "shadow.tests._signals:last_return", "fill": "next_close",
         "panels": {}, "refresh": [], "notional_usd": 1_000_000, "started": "2026-01-05", "enabled": True}
 

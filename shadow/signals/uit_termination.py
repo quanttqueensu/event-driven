@@ -119,6 +119,7 @@ MIN_PRICE, MIN_ADV, ADV_WINDOW, MIN_ADV_DAYS = 2.0, 100_000.0, 21, 10     # the 
 ELIGIBLE_AT = 10          # sessions before T
 HOLD_SESSIONS = 3         # earn T+1..T+3
 CAP = 0.10                # per fund; the remainder is cash (docstring: WHY 10%)
+FIXED = 0.04              # of the book for each trust selling the fund, in `big_sale_fixed` only
 MIN_NOTICE_DAYS = 30      # a prospectus, and a notice used for size, must be older than this at T
 SALE_FROM, SALE_TO = 18, 10                                                # dollar volume over T-18..T-10
 MIN_SALE_SHARE = 0.05
@@ -224,7 +225,8 @@ def trust_size(cik: str, k: int, t: dt.date, notices: list[dict]) -> float | Non
     return max(sum(n["sold"] - n["redeemed"] for n in last.values()), 0.0) / k
 
 
-def _targets(asof: dt.date, px: pd.DataFrame, calendar: list[dict], notices: list[dict] | None) -> pd.Series:
+def _counts(asof: dt.date, px: pd.DataFrame, calendar: list[dict], notices: list[dict] | None) -> dict:
+    """{fund: number of trusts} over the eligible events this decision holds; `notices` applies the size filter."""
     if not is_trading_day(asof):
         raise ValueError(f"{asof} is not a trading day; the engine decides on sessions only")
     px = px.copy()
@@ -254,6 +256,11 @@ def _targets(asof: dt.date, px: pd.DataFrame, calendar: list[dict], notices: lis
             if not sized or vol <= 0 or sum(sized) / vol < MIN_SALE_SHARE:
                 continue
         raw[sym] = raw.get(sym, 0.0) + float(len(rows))     # n_series; summed if the fund is in two windows
+    return raw
+
+
+def _targets(asof: dt.date, px: pd.DataFrame, calendar: list[dict], notices: list[dict] | None) -> pd.Series:
+    raw = _counts(asof, px, calendar, notices)
     if not raw:
         return pd.Series(dtype=float)
     total = sum(raw.values())
@@ -268,3 +275,15 @@ def all_events(asof: dt.date, panels: dict) -> pd.Series:
 def big_sale(asof: dt.date, panels: dict) -> pd.Series:
     """The second line: events whose estimated sale is 5% or more of nine sessions' volume."""
     return _targets(asof, panels[PX], read_calendar(_csv(CALENDAR)), read_notices(_csv(NOTICES)))
+
+
+def big_sale_fixed(asof: dt.date, panels: dict) -> pd.Series:
+    """`big_sale`'s events at a fixed size: FIXED of the book for each trust selling the fund, no fund above CAP, all
+    scaled down together only when they would pass the whole book, the rest cash. The two lines above always fill the
+    book, so every holding is resized whenever another date's funds come or go, and a date with few funds puts a tenth
+    of the book in each. A fixed size leaves a holding alone and holds cash when little is being sold."""
+    raw = _counts(asof, panels[PX], read_calendar(_csv(CALENDAR)), read_notices(_csv(NOTICES)))
+    if not raw:
+        return pd.Series(dtype=float)
+    w = pd.Series({s: min(FIXED * v, CAP) for s, v in sorted(raw.items())})
+    return w / max(1.0, w.sum())
