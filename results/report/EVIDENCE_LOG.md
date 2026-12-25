@@ -7245,6 +7245,41 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current
 
+### E-2026-12-24-22 · Build: the twin's send asks an unanswered read again, one bad book no longer refuses the others, and PR #151's three slots are brought onto main; the health board reports MISSED jobs; a private operator page; the public site states its P&L basis
+- kind: release
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - PR #151 (release-20261208-1, ruled 2026-12-08) had never been merged to main, and neither release-20261223-1 nor -2 holds it, so the twin's clone at release-20261223-2 has two send slots, not three [V]
+  - before this change, replayed offline on the twin's test fakes: one timed-out startup request ended the slot; a zero close in the events plan refused the core and C4; a run with no plan wrote DONE and verify said PASS; an Alpaca clock that did not answer left no send record [V]
+  - after it: the tests in `quantt/twin/tests/test_send_retry.py` pin each case, and that no attempt follows a STARTED or an answer such as a halt, a ledger break or the wrong account [V]
+  - `ops/health_board.py` called a job that had never run, or last ran ten days before, OK; it now reads the timers and says MISSED, FAIL or UNMEASURED [V]
+  - run once against the VM from the laptop, 2026-12-24 13:36 ET, with five of the new reads left out (they need the team lead's go): 36 of 36 jobs read OK with none UNMEASURED; it called one enabled timer "off" while its job was running, fixed with a test [V]
+  - two independent reviews of 10c2b4e9: GO on the order path (no sequence found that sends two sets or passes a gate) with four defects, and NO-GO on the operator page for one; all seven defects fixed, each with a test [V]
+  - two more independent reviews, of cc3d85d9: GO for both the order path and the install. One ran 2,996 randomised days on the test fakes, 697 of which sent: no order placed twice, none after STARTED. They found that a waiting send did not see DRY_RUN=1 set in its unit, that a held book on a quiet day read PASS "nothing to send", and that the board and the operator page could read a held order as sent; each fixed with a test, and not reviewed again yet [V]
+  - ruling (team lead, 2026-12-24 14:37 ET, decision card): "VS Code's release only" for Monday 2026-12-28. PR #160 is that release; this branch waits for the next one and is to be rebuilt on it [V]
+  - rebuilt on main after PR #160 (release-20261228-1): the largest-first order, the nightly login and this branch's retry pass the twin's tests together; the public site counts the event strategies that are switched on in the settings, not the slugs in the ledger [V]
+  - rebuilt again on main after PR #164 (`hold_one_name` on): with that switch off, the send's and the verify's records differ from commit 9c2f176d's only by the verify's new empty `held_books`; the twin's tests pass on the merged code [V]
+  - nothing is installed: the VM's code, units and arming are unchanged [V]
+- source: `quantt/twin/run.py` @ `9c2f176` (the base); the change on branch `claude/project-thread-aabniq`
+- supports: §5
+- status: current (branch `claude/project-thread-aabniq`)
+
+### E-2026-12-24-21 · Build: a public status page the trading machine writes about itself, so its health can be read without the laptop
+- kind: release
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - ruling (team lead, 2026-12-24 18:46 ET, decision card): "Yes, build the page", for a page with no positions, amounts or account details; the later steps (releases that install themselves) are not approved [V]
+  - `ops/public_status.py` runs the health board on the VM and publishes a closed list of words, dates and release tags; tests put free text, an amount and a number in every field, and an extra field at three depths, and each is refused with the old page left in place [V]
+  - a page older than 45 minutes is a fault to its reader, so a machine that is down is not read as well [V]
+  - the Caddyfile was served by Caddy 2.6.2 on a test machine: `/status/` and `/status/status.json` answer from beside the builds, every other path as before [V]
+  - not run on the VM: what the user `quantt` can read there without sudo is from the code and the unit files [U]
+  - two independent reviews of `009aa87f`: the order path GO; the page could say "All well" above "Orders sent: No". Fixed with tests: the headline is now judged again from every word under it, a holiday refusal of the events send is routine, and the wrong-price check must be told the session it is for [V]
+- source: `ops/public_status.py` @ `f82d208f` (the base); the change on branch `claude/project-thread-aabniq`
+- supports: §5
+- status: current (branch `claude/project-thread-aabniq`), not installed
+
 ### E-2026-12-24-51 · Release check: the release for 2026-12-28, both reviews GO, their findings fixed or recorded
 - kind: release
 - era: ALPACA

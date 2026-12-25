@@ -75,6 +75,15 @@
     var rows = Array.prototype.slice.call(document.querySelectorAll(".lib-row"));
     var groups = Array.prototype.slice.call(document.querySelectorAll(".lib-group"));
     var count = document.getElementById("lib-count");
+    var wasOpen = null;          // which topics were open before the search began, put back when it is cleared
+    // A topic link opens its topic: browsers that do not open a closed <details> for a target inside it.
+    var openTarget = function () {
+      var t = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+      var d = t && t.closest("details");
+      if (d && !d.open) { d.open = true; t.scrollIntoView(); }
+    };
+    window.addEventListener("hashchange", openTarget);
+    openTarget();
     q.hidden = false;
     q.addEventListener("input", function () {
       var words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -85,7 +94,13 @@
         r.hidden = !hit;
         if (hit) shown++;
       });
-      groups.forEach(function (g) { g.hidden = !g.querySelector(".lib-row:not([hidden])"); });
+      if (words.length && !wasOpen) wasOpen = groups.map(function (g) { return g.open; });
+      groups.forEach(function (g, i) {
+        g.hidden = !g.querySelector(".lib-row:not([hidden])");
+        if (words.length) g.open = !g.hidden;
+        else if (wasOpen) g.open = wasOpen[i];
+      });
+      if (!words.length) wasOpen = null;
       count.textContent = words.length ? shown + " of " + rows.length + " sources" : "";
     });
   }

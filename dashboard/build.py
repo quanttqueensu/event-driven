@@ -1,4 +1,4 @@
-"""The live performance page: every book, from one snapshot (dashboard/snapshot.py 0.2).
+"""The performance page (paper-trading results): every book, from one snapshot (dashboard/snapshot.py 0.2).
 
     python3 -m dashboard.build dashboard/fixtures/sample_snapshot.json -o /tmp/perf.html
 
@@ -30,11 +30,22 @@ def fig(n: str, label: str, cls: str = "") -> str:
     return f'<div class="fig"><div class="n {cls}">{n}</div><div class="l">{label}</div></div>'
 
 
-def tbl(head: list, rows: list, right: tuple = ()) -> str:
+def wrap_table(table: str, label: str = "") -> str:
+    """A table in its scroll box. One given a `label` is wider than a phone: its first column stays in place
+    while the rest scrolls, it takes keyboard focus, and a line above it says that it scrolls (site.css shows
+    that line only where the table does not fit). WHY (2026-12-24): on a phone the books' columns were cut
+    off with nothing to say they were there."""
+    if not label:
+        return f'<div class="tbl-wrap">{table}</div>'
+    return (f'<p class="scroll-cue" aria-hidden="true">Swipe the table sideways for more columns</p>'
+            f'<div class="tbl-wrap wide-tbl" role="region" aria-label="{escape(label)}" tabindex="0">{table}</div>')
+
+
+def tbl(head: list, rows: list, right: tuple = (), label: str = "") -> str:
     th = "".join(f'<th class="{"r" if i in right else ""}">{escape(h)}</th>' for i, h in enumerate(head))
     body = "".join("<tr>" + "".join(f'<td class="{"r" if i in right else ""}">{c}</td>' for i, c in enumerate(row))
                    + "</tr>" for row in rows)
-    return f'<div class="tbl-wrap"><table><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>'
+    return wrap_table(f'<table><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table>', label)
 
 
 PORTFOLIO_COLOUR = COMBINED_COLOUR
@@ -310,11 +321,21 @@ def stats_table(cols: list, first: str) -> str:
                  for n, c, _, d in cols)
     body = []
     for group, rows in STAT_GROUPS:
-        body.append(f'<tr class="grp"><td colspan="{len(cols) + 1}">{escape(group)}</td></tr>')
+        body.append(f'<tr class="grp"><td>{escape(group)}</td><td colspan="{len(cols)}"></td></tr>')
         body += [f'<tr><td>{escape(label)}</td>' + "".join(f'<td class="r">{f(p)}</td>' for _, _, p, _ in cols) + "</tr>"
                  for label, f in rows]
-    return (f'<div class="tbl-wrap"><table class="matrix stats"><thead><tr><th>Measure</th>{th}</tr></thead>'
-            f'<tbody>{"".join(body)}</tbody></table></div>')
+    return wrap_table(f'<table class="matrix stats"><thead><tr><th>Measure</th>{th}</tr></thead>'
+                      f'<tbody>{"".join(body)}</tbody></table>', "Key figures by book")
+
+
+# What the P&L of record leaves out, printed beside the headline figures. Read from the code on 2026-12-24:
+# each book's value is cash plus shares at the official close (quantt/twin/verify.py `slug_pnl`), and
+# that cash moves only by shares times price at each fill or internal cross (quantt/sleeves/ledger.py `apply`). Commissions
+# are recorded beside it (verify.json `commissions`) and never taken off; no dividend, distribution (paid in
+# cash or in shares), borrow fee or interest is booked. It matters: one special distribution owed on a short made
+# a loss read as a gain (E-2026-12-23-12). If the ledger ever books one of these, change this sentence with it.
+BASIS_NOTE = ("These results are price-only and are not total returns: dividends and distributions (received on long "
+              "positions, owed on short positions), borrow fees, interest and commissions are not included.")
 
 
 def newest_row(b: dict) -> tuple:
@@ -520,7 +541,7 @@ def positioning_table(snap: dict, ps: dict) -> str:
             cells = [""] * 5
         rows.append(["<b>Portfolio</b>", usd(t["equity"]), *cells, "", ""])
     return tbl(["Book", "Capital", "Positions", "Long", "Short", "Gross", "Net", "Largest position", "Top 3"],
-               rows, right=(1, 2, 3, 4, 5, 6, 7, 8))
+               rows, right=(1, 2, 3, 4, 5, 6, 7, 8), label="Positioning by book")
 
 
 def span_notes(ps: dict) -> str:
@@ -568,12 +589,14 @@ def positioning_section(snap: dict, pf: dict) -> str:
             net.append((b["title"], colour(b), [(p["net_x"], 1.0)], _x(p["net_x"], True)))
         held.append((b["title"], colour(b), [(p["n_long"], 1.0), (-p["n_short"], 0.45)],
                      f'{p["n_long"]} long · {p["n_short"]} short'))
-    cell = lambda title, rows, label: (f'<div><h3 class="chart-title">{title}</h3>'                    # noqa: E731
-                                        + charts.hbar_chart(rows, label) + '</div>')
+    cell = lambda title, rows, label, domain=None: (                                       # noqa: E731
+        f'<div><h3 class="chart-title">{title}</h3>' + charts.hbar_chart(rows, label, domain) + '</div>')
+    # Gross and net share one scale, so a small net reads as small beside its gross.
+    exposure = charts.hbar_domain(gross, net)
     cells = [cell("P&amp;L of the latest session", pnl, "P&L of the latest session by book"),
              cell("Positions, long and short", held, "Long and short positions by book"),
-             cell("Gross exposure, x equity", gross, "Gross exposure by book"),
-             cell("Net exposure, x equity", net, "Net exposure by book")]
+             cell("Gross exposure, x equity", gross, "Gross exposure by book", exposure),
+             cell("Net exposure, x equity", net, "Net exposure by book", exposure)]
     conc = []
     for b in snap["books"]:
         risk = b.get("risk", {}).get("value")
@@ -666,7 +689,7 @@ def portfolio_section(snap: dict, pf: dict) -> str:
     # Return and P&L are shown apart and the return is named time-weighted: on 2026-11-24 the portfolio
     # read +0.06% beside -$472, both right, because its losses fell when three books were trading and
     # its gains when one was. A reader shown "+0.06% (-$472)" would read an error.
-    kpis = [fig(usd(pf["aum"][1]), "AUM"),
+    kpis = [fig(usd(pf["aum"][1]), "Paper capital"),
             fig(pct(p["cum_return"], True), "Return, time-weighted"),
             fig(usd(p["pnl"], True), "Total P&amp;L"),
             fig(_ratio_s(p["sharpe"]) if p["sharpe"] is not None else "n/a", f"Sharpe ratio ({p['n']} {'session' if p['n'] == 1 else 'sessions'})"),
@@ -685,6 +708,7 @@ def portfolio_section(snap: dict, pf: dict) -> str:
                                                               for x in pf["books"]]
     return (f'<section class="section"><div class="wrap"><h2>Portfolio</h2>'
             f'{record_note(snap)}{warn}{notes}<div class="figures kpis">{"".join(kpis)}</div>'
+            f'<p class="basis">{escape(BASIS_NOTE)}</p>'
             f'<div class="chart-head"><h3 class="chart-title">Returns: cumulative</h3>{switch}</div>'
             + charts.line_chart(growth, "Cumulative return of the portfolio and of each book", fmt="pct")
             + '<h3 class="chart-title">Returns: P&amp;L by session</h3>'
@@ -698,15 +722,18 @@ def render_body(snap: dict) -> str:
     exported = snap["exported_at_utc"]
     banner = ('<div class="wrap"><p class="gap" style="margin-top:20px">Synthetic data: every number on this page is '
               'invented for testing and is not the book.</p></div>') if snap["synthetic"] else ""
-    head = page_head("Performance", "Performance", "Live results of our three paper-trading books.",
-                     f'<p class="meta" style="color:rgba(255,255,255,0.7);margin-top:14px">Updated {escape(when(exported))}</p>')
     pf = portfolio(snap)               # one computation feeds every figure on the page
+    # The newest session the portfolio counts, apart from the time the page was built: a page rebuilt every
+    # 30 minutes says "Updated" today while its figures can be a session or more behind.
+    asof = f'Data as of {fmt_short(pf["dated"][-1][0])}' if pf["dated"] else "No session counted yet"
+    head = page_head("Performance", "Paper-trading results", "Results of our three books, trading on paper.",
+                     f'<p class="meta stamps"><span>{asof}</span><span>Updated {escape(when(exported))}</span></p>')
     return head + banner + portfolio_section(snap, pf) + positioning_section(snap, pf)
 
 
 def render(snap: dict) -> str:
-    return page("performance", "Live performance", render_body(snap),
-                "Live paper-trading results of the Event Driven Trading team's three books.")
+    return page("performance", "Paper-trading results", render_body(snap),
+                "Paper-trading results of the Event Driven Trading team's three books.")
 
 
 def check(snap: dict) -> list:

@@ -88,6 +88,7 @@ class Deps:
     own_clone: Path = config.REPO                    # the clone the twin runs from (its own halts)
     unit_env: Callable[[str], str] = None            # unit -> its loaded Environment (books' arming)
     firewall_status: Path = config.FIREWALL_STATUS   # root's record of the port filter (read only)
+    sleep: Callable[[float], None] = time.sleep       # the pause between a send's attempts
 
     def __post_init__(self):
         if self.cfg is None:
@@ -431,7 +432,7 @@ def with_fx_bar(deps, client, summary: dict) -> dict:
         # own bound (FX_BAR_TIMEOUT_S) is below REQUEST_TIMEOUT_S, so a slow bar normally returns empty
         # without dropping the session; this is read last, so no other read depends on the session after it.
         fx.update(why=f"FX UNMEASURED: {fx.get('why')}; and the USD{summary['base_currency']} bar: "
-                      f"{type(e).__name__}: {e}")
+                      f"{type(e).__name__}: {e}", unanswered=True)
         return {**summary, "fx": fx}
     fx.update(source=bar["source"], bar_date=bar["bar_date"], bar_value=bar["value"])
     today = deps.market.clock()["timestamp"].astimezone(gt.ET).date()
@@ -454,6 +455,27 @@ def with_fx_bar(deps, client, summary: dict) -> dict:
     return {**summary, "usd_per_base": 1.0 / v, "fx": fx}
 
 
+OWN_SEND_UNIT = "quantt-twin-send.service"
+
+
+def own_unit_refusal(deps) -> tuple:
+    """(gate, detail, the read failed) when this machine's loaded send unit is not exactly DRY_RUN=0, else None.
+
+    WHY. A process keeps the environment it started with. Since `send` waits and asks again, a person can
+    set DRY_RUN=1 in the unit while a run is waiting: systemd then shows the halt, and the run would still
+    send (release check, 2026-12-24). DRY_RUN=1 always wins (CLAUDE.md order-path rule 4), so the unit is
+    read again on every attempt, and once more just before STARTED. It can only refuse, never arm: this
+    process's own DRY_RUN is judged first, by `gate_dry_run`."""
+    try:
+        env = deps.unit_env(OWN_SEND_UNIT)
+    except Exception as e:  # noqa: BLE001 -- refused by name; an unread setting is never taken as armed
+        return "own_unit", f"{OWN_SEND_UNIT} could not be read ({type(e).__name__}: {e})", True
+    dry = [w for w in str(env or "").split() if w.startswith("DRY_RUN=")]
+    if dry == ["DRY_RUN=0"]:
+        return None
+    return "dry_run", f"{OWN_SEND_UNIT} is now loaded with {' '.join(dry) or 'no DRY_RUN'}; only exactly DRY_RUN=0 transmits", False
+
+
 def bp_check(orders, positions: dict, summary: dict, fraction: float) -> tuple:
     """(record, refusal or None). The events book's rule (team lead 2026-11-25, "Keep 3% spare"):
     the openings' buying-power need (`gate.buying_power_needed`: shorts at 1.03x, reductions zero)
@@ -465,6 +487,8 @@ def bp_check(orders, positions: dict, summary: dict, fraction: float) -> tuple:
          "usd_per_base": summary["usd_per_base"], "fit_fraction": fraction, "need_usd": round(need, 2),
          "fx": {k: fx.get(k) for k in ("tag", "currency", "base_per_usd", "source", "bar_date", "direction_check",
                                        "why", "row_evidence")}}
+    if summary["usd_per_base"] is None and need == 0:
+        return r, None                           # reductions only: no buying power is asked for in any currency
     if summary["usd_per_base"] is None:
         return r, (f"buying power is in {summary['base_currency']} and IBKR gave no usable USD exchange rate "
                    f"({fx.get('why') or 'none'}); the "
@@ -482,10 +506,76 @@ def bp_check(orders, positions: dict, summary: dict, fraction: float) -> tuple:
 
 # -------------------------------------------------------------------- the send
 
+RETRY_PAUSE_S = 10.0         # between two attempts of one run: a Gateway that answered late is asked again at once
+SLOT_JITTER = dt.timedelta(seconds=5)   # a timer's run whose clock reads just before its slot is that slot's
+RETRY_STOP_S = 60.0          # no new attempt starts this close to the next slot, or to the refuse time
+
+
 def send(deps, *, dry: bool = False, session: dt.date | None = None, approve: str | None = None) -> int:
-    ctx: dict = {}
-    return _guarded(lambda: _send(deps, dry=dry, session=session, approve=approve, ctx=ctx), deps,
-                    "dry" if dry else "send", on_error=lambda e, code: _record_unfinished(deps, ctx, e, code))
+    """One slot's send. A real send whose only trouble was an UNANSWERED READ, before any order, is run
+    again from the top until just before the next slot (the last slot: before the refuse time).
+
+    WHY. On 2026-12-07 the Gateway did not answer one startup request within 30 s. That ended the 15:30
+    run, and four of the day's 112 orders were lost to the late backup (E-2026-12-07-01).
+
+    WHY IT CANNOT SEND TWICE. A new attempt is the whole of `_send`: a fresh clock, fresh positions, and
+    every gate, rule 2 among them. None starts once STARTED exists, which is written before the first
+    order, and STARTED itself refuses an attempt that did start. Only `_retryable` causes repeat: a
+    refusal that says something about the book, the account or a person's choice is final at once."""
+    while True:
+        ctx: dict = {}
+        code = _guarded(lambda: _send(deps, dry=dry, session=session, approve=approve, ctx=ctx), deps,
+                        "dry" if dry else "send", on_error=lambda e, c: _record_unfinished(deps, ctx, e, c))
+        if dry or not _retryable(ctx) or not _time_to_retry(deps, ctx):
+            return code
+        print(f"  an unanswered read refused this attempt, before any order; trying again in "
+              f"{RETRY_PAUSE_S:.0f} s", file=deps.out)
+        deps.sleep(RETRY_PAUSE_S)
+
+
+def _unanswered(e: BaseException) -> bool:
+    """A request that got no answer, as opposed to an answer this send must refuse on."""
+    from quantt.broker.alpaca import AlpacaHTTPError
+    from quantt.broker.ibkr import NotConnected
+    if isinstance(e, AlpacaHTTPError):
+        return e.status is None or e.status == 429 or e.status >= 500
+    return isinstance(e, (NotConnected, ConnectionError, TimeoutError))
+
+
+def _retryable(ctx: dict) -> bool:
+    """True only when nothing was started and EVERY refusal came from an unanswered read. One refusal of
+    any other kind makes the attempt final: asking again would not change it."""
+    record, F, state = ctx.get("record"), ctx.get("F"), ctx.get("state")
+    if record is None or F is None or state is None or record.get("wrote_started") \
+            or os.path.lexists(Path(state) / F.isoformat() / "STARTED"):
+        return False
+    gates = {r["gate"] for r in record["refusals"]}
+    return bool(gates) and gates <= set(ctx.get("unanswered") or ())
+
+
+def _time_to_retry(deps, ctx: dict) -> bool:
+    """Is there room for another attempt in this run's own slot? The next slot's timer starts a fresh
+    process, so a run gives way to it rather than holding it back until it is too late to send."""
+    slots, refuse_from = ctx["record"].get("slots"), ctx["record"].get("refuse_from")
+    began = ctx["record"]["clock"]
+    if not slots:                                # the calendar did not answer: the repo's own close, for this alone
+        try:
+            close = config.close_et(ctx["F"], config.expected_close(ctx["F"]))
+        except (LookupError, ValueError):
+            return False
+        if config.slot_state(began, close) != "slot":
+            return False
+        slots, refuse_from = config.times(close)["slots"], config.times(close)["refuse_from"]
+    # The machine's clock corrected to Alpaca's, as the batch's own deadline is (`_transmit`).
+    now = deps.utcnow() + ctx["skew"]
+    ends = min([s for s in slots if s > began + SLOT_JITTER] + [refuse_from])
+    return now + dt.timedelta(seconds=RETRY_PAUSE_S + RETRY_STOP_S) < ends
+
+
+def _day_over(day: Path, env) -> bool:
+    """The session needs no further run: its set went or there was nothing to send, or it ran dry and this
+    run is dry too. The same two tests `_send` idles on."""
+    return (day / "DONE").exists() or ((day / "DRY_DONE").exists() and env.get("DRY_RUN") != "0")
 
 
 def _record_unfinished(deps, ctx: dict, e: BaseException, code: int) -> int | None:
@@ -496,10 +586,13 @@ def _record_unfinished(deps, ctx: dict, e: BaseException, code: int) -> int | No
     none, is the truth), or for one whose record was already finished. Returns the exit code, or None."""
     record, state, F = ctx.get("record"), ctx.get("state"), ctx.get("F")
     if record is None or state is None or F is None or record.get("mode") != "send" \
-            or record.get("wrote_started") or record.get("finished"):
+            or record.get("wrote_started") or record.get("finished") \
+            or _day_over(rec.day_dir(state, F), deps.env):    # a finished day: a later slot's failed read changes nothing
         return None
-    record["refusals"].append({"gate": "refused" if code == EXIT_REFUSED else "error",
-                               "detail": f"{type(e).__name__}: {e}"[:600]})
+    gate = "refused" if code == EXIT_REFUSED else "error"
+    record["refusals"].append({"gate": gate, "detail": f"{type(e).__name__}: {e}"[:600]})
+    if _unanswered(e):
+        ctx["unanswered"].add(gate)
     return _finish(deps, state, rec.day_dir(state, F), record, code, scheduled=True)
 
 
@@ -587,7 +680,9 @@ def started_send_record(day: Path) -> dict | None:
 def latest_send_record(day: Path) -> dict | None:
     """With no STARTED: the newest run's own record (`send_<HHMM>.json`). A `send.json` without STARTED
     is a record in the format before 2026-11-26 (every run rewrote it); it is read when no newer one exists."""
-    runs = sorted(p.name for p in day.iterdir() if _SEND_RUN_RE.fullmatch(p.name)) if day.exists() else []
+    # By slot, then by number: a run that asks again can write more than ten, and "_9" sorts after "_10".
+    runs = sorted((p.name for p in day.iterdir() if _SEND_RUN_RE.fullmatch(p.name)),
+                  key=lambda n: [int(x) for x in re.findall(r"\d+", n)]) if day.exists() else []
     if runs:
         return json.loads((day / runs[-1]).read_text())
     return started_send_record(day)
@@ -604,6 +699,30 @@ def _gateway_down(deps, state, e) -> None:
                   deps.utcnow().isoformat())
 
 
+def _clock_unread(deps, ctx: dict, state: Path) -> None:
+    """Alpaca's clock did not answer, so this run cannot know the session and will not send. Inside what
+    this machine's clock and the repo's calendar call a send slot, the run still leaves its record, and
+    `send` may ask again: before 2026-12-24 it left none and verify could say only that no send ran.
+    The machine's clock is used for that record alone; no order is ever judged by it."""
+    from ops.schedule.nyse_calendar import is_trading_day
+    now = deps.utcnow().astimezone(gt.ET)
+    F = now.date()
+    if not is_trading_day(F):
+        return
+    try:
+        close = config.close_et(F, config.expected_close(F))
+    except LookupError:                          # no early-close list for this year: the send refuses by name
+        return
+    if config.slot_state(now, close) != "slot" or _day_over(state / F.isoformat(), deps.env):
+        return
+    t = config.times(close)
+    rec.day_dir(state, F).mkdir(exist_ok=True)
+    ctx.update(state=state, F=F, skew=dt.timedelta(0), unanswered=set(),
+               record={"mode": "send", "session_date": F, "clock": now, "clock_source": "this machine's (Alpaca's "
+                       "clock could not be read)", "staging": staging(deps.env), "refusals": [],
+                       "slots": t["slots"], "refuse_from": t["refuse_from"]})
+
+
 def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx: dict | None = None) -> int:
     from quantt.broker.ibkr import IBKRError, NotConnected, OpenOrdersUnknown, UnexpectedReply, WrongAccount
     out, env = deps.out, deps.env
@@ -612,13 +731,25 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
     ctx["state"] = state
     states = books.book_states(env)
     mode = "dry" if dry else "send"
-    clk = deps.market.clock()
+    try:
+        clk = deps.market.clock()
+    except Exception:
+        if not dry:
+            _clock_unread(deps, ctx, state)
+        raise
     now = clk["timestamp"].astimezone(gt.ET)
     F = session if (dry and session is not None) else now.date()
     if not dry and session is not None:
         raise TwinRefused("--session is for --dry only: a real send is always for today's session")
     record = {"mode": mode, "session_date": F, "clock": now, "staging": staging(env), "refusals": []}
-    ctx.update(record=record, F=F)               # a raise from here on still leaves a send record
+    ctx.update(record=record, F=F,               # a raise from here on still leaves a send record
+               skew=clk["timestamp"] - deps.utcnow(), unanswered=set())
+
+    def refuse(gate: str, detail: str, e: BaseException) -> None:
+        """Record a refusal, and whether it was an unanswered read (`send` asks those again)."""
+        record["refusals"].append({"gate": gate, "detail": detail})
+        if _unanswered(e):
+            ctx["unanswered"].add(gate)
     row, asof = session_for(deps.market, F)
     if row is None:
         print(f"twin {mode}: {F} is not a trading day; nothing to send", file=out)
@@ -677,7 +808,7 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
         client.connect()
     except (NotConnected, WrongAccount) as e:
         _gateway_down(deps, state, e)
-        record["refusals"].append({"gate": "gateway", "detail": str(e)})
+        refuse("gateway", str(e), e)
         print(f"  REFUSED [gateway] {e}", file=out)
         return _finish(deps, state, day, record, EXIT_REFUSED, scheduled=not dry)
     try:
@@ -705,7 +836,7 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
             return _finish(deps, state, day, record, EXIT_REFUSED, scheduled=not dry)
         except IBKRError as e:
             # Review finding 13: a failed read still leaves a send record saying why.
-            record["refusals"].append({"gate": "ibkr_read", "detail": f"{type(e).__name__}: {e}"})
+            refuse("ibkr_read", f"{type(e).__name__}: {e}", e)
             print(f"  REFUSED [ibkr_read] {type(e).__name__}: {e}", file=out)
             return _finish(deps, state, day, record, EXIT_REFUSED, scheduled=not dry)
         try:
@@ -721,7 +852,7 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
         except IBKRError as e:
             # A hung Gateway (RequestTimedOut: the session is dropped, the lock released) or a lost
             # session: the send stops here and still writes its record (review finding 13).
-            record["refusals"].append({"gate": "ibkr_read", "detail": f"{type(e).__name__}: {e}"})
+            refuse("ibkr_read", f"{type(e).__name__}: {e}", e)
             print(f"  REFUSED [ibkr_read] {type(e).__name__}: {e}", file=out)
             return _finish(deps, state, day, record, EXIT_REFUSED, scheduled=not dry)
         # CORPORATE-ACTION RESIDUES (quantt/twin/residues.py, 2026-12-02 PBT.ESC): out of IBKR's
@@ -850,7 +981,7 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
         try:
             client.qualify([o.symbol for o in orders])
         except IBKRError as e:
-            record["refusals"].append({"gate": "contracts", "detail": f"{type(e).__name__}: {e}"})
+            refuse("contracts", f"{type(e).__name__}: {e}", e)
         record.update(books={n: r.record() for n, r in reads.items()},
                       slugs=[dataclasses.asdict(p) for p in plans], targets=tgt,
                       orders=[o.to_dict() for o in orders], plan_sha=sha,
@@ -861,6 +992,8 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
         record["buying_power"] = bp_rec
         if bp_refusal:
             record["refusals"].append({"gate": "buying_power", "detail": bp_refusal})
+            if summary["usd_per_base"] is None and (summary.get("fx") or {}).get("unanswered"):
+                ctx["unanswered"].add("buying_power")
         started = day is not None and (day / "STARTED").exists()
         pend = guard.pending_in_logs(state, deps.utcnow().astimezone(gt.ET))
         for g, d in guard.refusals(started=started, open_orders=open_o, open_orders_error=open_err,
@@ -868,6 +1001,11 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
             record["refusals"].append({"gate": g, "detail": d})
         for r in gt.gate_dry_run(env.get("DRY_RUN")):
             record["refusals"].append({"gate": r.gate, "detail": r.detail})
+        own = own_unit_refusal(deps) if can_transmit else None
+        if own:
+            record["refusals"].append({"gate": own[0], "detail": own[1]})
+            if own[2]:
+                ctx["unanswered"].add(own[0])
         if staging(env):
             record["refusals"].append({"gate": "staging", "detail": f"{config.ENV_STAGING} is set: a staging "
                                        "install never transmits"})
@@ -886,6 +1024,15 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
         if os.path.lexists(state / "HALT"):
             record["refusals"].append({"gate": "halt", "detail": f"{state / 'HALT'} exists"})
 
+        # AN EMPTY LIST WITH A BOOK HELD IS NOT "NOTHING TO SEND". The send used to write DONE: a plan saved
+        # before the backup slot was then never sent, and verify scored the day PASS without naming the book.
+        # Refused instead, so a later slot looks again. Books a person disarmed or halted are a choice, and stay so;
+        # so is a day the twin itself is dry or halted, which this must not turn into a failed one.
+        unplanned = [f"{n}: {r.why}" for n, r in reads.items() if arming[n] == "armed" and r.status != "decided"]
+        if not orders and unplanned and not BY_CHOICE & {r["gate"] for r in record["refusals"]}:
+            record["refusals"].append({"gate": "no_plans", "detail": "there is no order to send, and an armed book "
+                                       "has no plan this send can copy: " + "; ".join(unplanned)})
+
         _print_plan(out, F, now, reads, plans, orders, sha, record)
         if dry:
             print("DRY (--dry): nothing was transmitted, and nothing can be from this mode", file=out)
@@ -898,7 +1045,7 @@ def _send(deps, *, dry: bool, session: dt.date | None, approve: str | None, ctx:
             return _finish(deps, state, day, record, code, scheduled=True)
         if not orders:
             return _finish(deps, state, day, record, EXIT_NOTHING, scheduled=True)
-        return _transmit(deps, client, state, day, F, close, t, orders, sha, record, epoch_rec, led)
+        return _transmit(deps, client, state, day, F, close, t, orders, sha, record, epoch_rec, led, ctx)
     finally:
         client.disconnect()
 
@@ -926,7 +1073,7 @@ def _print_plan(out, F, now, reads, plans, orders, sha, record) -> None:
         print(f"  REFUSED [{r['gate']}] {r['detail']}", file=out)
 
 
-def _transmit(deps, client, state, day, F, close, t, orders, sha, record, epoch_rec, led) -> int:
+def _transmit(deps, client, state, day, F, close, t, orders, sha, record, epoch_rec, led, ctx) -> int:
     """Steps 8-9. Holds the transmit lock from before STARTED to the process's end."""
     out = deps.out
     with guard.transmit_lock(state):
@@ -937,6 +1084,12 @@ def _transmit(deps, client, state, day, F, close, t, orders, sha, record, epoch_
         clk = deps.market.clock()
         skew = clk["timestamp"] - deps.utcnow()
         from quantt.sleeves.run import ledger_sha
+        own = own_unit_refusal(deps)                    # the last look before the set is on its way
+        if own:
+            record["refusals"].append({"gate": own[0], "detail": own[1]})
+            if own[2]:                                  # not read: asked again, as at the gates; nothing has started
+                ctx["unanswered"].add(own[0])
+            return _finish(deps, state, day, record, EXIT_DRY if own[0] in DELIBERATE else EXIT_REFUSED, scheduled=True)
         started = {"plan_sha": sha, "session_date": F, "pid": os.getpid(), "written_utc": deps.utcnow(),
                    "ledger_sha": ledger_sha(led),
                    "order_refs": [o.order_ref for o in orders], "close_et": close,

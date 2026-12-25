@@ -933,6 +933,20 @@ a fault with a dated open item in its `KNOWN` list, printed and counted; anythin
 It exits 0 on CLEAR, 1 on ATTENTION, 2 when the VM cannot be read. Read it before
 `systemctl --failed`, whose list is mostly normal outcomes.
 
+It also judges every timer: **MISSED** is a firing that was due and whose job has not run since;
+FAIL a timer that is disabled, stopped or gone; UNMEASURED one nobody can judge, which after a
+reboot is every job until its next firing. `TWIN ARMED BUT DRY`, at the top, means AUTO_ARMED is
+there and the loaded send unit has DRY_RUN other than 0: no book's orders go, though verify passes.
+A timer turned off with a book that is disarmed (halting step 4) is WATCH. A unit removed for good
+goes in the board's `RETIRED` list, or it reads FAIL.
+
+**The operator page:** `python3 -m ops.operator_page` (read-only, two ssh calls) writes one private
+HTML page to `~/quantt_state_view/operator.html` and prints its path: today's sends per book,
+judged from the last send slot (12:40 on a 13:00 close), open breaks, reconciliation, P&L, every
+job's last and next run, releases and arming. It exits 0 only when the verdict is OK. It does not
+refresh itself, so read its "Measured" time. It refuses to write inside a git worktree, under
+`/srv`, or into a directory other users can open. Never copy it to the site.
+
 **Tonight's plan:** `python3 -m ops.orient` PROD prints the VM's `newest plan`:
 its date, status, order count, whether it was sent, and its evening pre-flight.
 `PRE-FLIGHT WARNING` means a day as bad as the worst of the last year would get
@@ -1583,6 +1597,22 @@ systemctl status quantt-site.timer caddy --no-pager
 journalctl -u quantt-site.service -n 20 --no-pager      # "published .../builds/<stamp>"
 readlink /srv/quantt-site/current
 ```
+
+**The status page, `/status/` (team lead, 2026-12-24, "Yes, build the page").** The same unit first runs
+`python3 -m ops.public_status write`, which runs the morning health board on the VM itself and
+publishes its verdicts as a page and as `/status/status.json`. It is public, so it holds only a
+closed list of words, dates and release tags: never a position, an order count, an amount, an account
+or an error text (`ops/public_status.py`; a record with anything else is refused). It is the way to
+read the machine without the laptop, from anywhere:
+
+```bash
+python3 -m ops.public_status check --url https://event-driven.quantt.ca/status/status.json
+# exit 0 well; 1 needs attention, naming what; 2 older than 45 minutes, unreachable or not in the agreed form
+```
+
+An old page means the machine, the unit or this step stopped: `journalctl -u quantt-site.service`
+names which. The page needs the Caddyfile this installer renders, so re-run the installer (above) on
+the release that carries it; moving the clone alone is not enough.
 
 A failed build leaves the last good site in place and marks only `quantt-site.service`
 failed. The usual causes are a record format change in a runner (the exporter names the file

@@ -139,11 +139,11 @@ def test_events_sleeves_become_their_own_slugs(tmp_path):
                                                     "events/pead_small_long": {"IWM": -5}}
 
 
-def test_events_sleeves_that_do_not_sum_to_the_book_refuse_naming_the_symbol(tmp_path):
+def test_events_sleeves_that_do_not_sum_to_the_book_hold_it_naming_the_symbol(tmp_path):
     st = F.make_states(tmp_path)
     F.write_events_plan(st["events"], S, A, {"a": {"IWM": -10}}, {}, {"IWM": 229.0}, break_sum="IWM")
-    with pytest.raises(TwinRefused, match=r"\['IWM'\]"):
-        books.read_events_book(st["events"], S, A)
+    r = books.read_events_book(st["events"], S, A)          # raised until 2026-12-24, which stopped every book
+    assert r.status == "hold" and "['IWM']" in r.why
 
 
 def test_a_non_decided_events_sleeve_keeps_the_targets_its_plan_gives(tmp_path):

@@ -30,6 +30,21 @@ another user's). No broker call, no key, no write anywhere, and no code path fro
 changes or cancels an order (CLAUDE.md: any monitor is read-only). It prints counts, verdicts and
 refusal texts, never a position list.
 
+A TIMER THAT DID NOT FIRE IS MISSED (docs/STANDARD.md A5.1, docs/ROADMAP.md 7.11). Until 2026-12-24
+this board listed services only and called every `Result=success` OK. systemd says "success" of a
+unit that has not run since boot and of one whose last run is a week old, and a disabled timer is
+not in `list-units` at all, so the failure a desk with no alerts most needs to see read as OK. Now
+each timer's own calendar says when it was last due and the unit must have run since:
+  * MISSED: a firing was due and the job has not run since it;
+  * FAIL: a timer an installer writes (quantt/deploy/install_vm.py's lists) is disabled, stopped or gone;
+  * UNMEASURED, never OK: it cannot be told. Every timer is Persistent=false, so a reboot forgets
+    LastTrigger and replays nothing: until the next firing nobody can say the last one ran.
+The timers follow the weekday, not the exchange: on a holiday they fire and the jobs idle, so a
+holiday is judged like any day. The VM's clock is used, because it is the one systemd fires on.
+Only the NEWEST due firing is judged: a slot missed before one that ran is not seen here. Two
+absences are choices, not faults: RETIRED units are not judged, and a book measured as disarmed
+with its own timers off (docs/RUNBOOK.md 8.6, halting step 4) is WATCH, as its arming line is.
+
 NO FALLBACKS. A file that is not there is named (MISSING) and the step that needed it is FAIL or
 PENDING by the clock, never assumed fine. The exit codes and the wait cutoff below are copies of
 the live code's constants, each pinned to its source by ops/tests/test_health_board.py, so a
@@ -47,6 +62,7 @@ from zoneinfo import ZoneInfo
 
 from ops import daily_page as dp
 from ops import prod_state as ps
+from quantt.deploy import install_vm as iv
 from ops.schedule.nyse_calendar import is_trading_day, next_trading_day, previous_trading_day
 
 ET = ZoneInfo("America/New_York")
@@ -92,14 +108,27 @@ RETIRED = {
                                       "\"we dont need it\""),
 }
 
+# A firing is judged this long after it was due: the timers are AccuracySec=1s, so this is only for a
+# job to be started and its state to settle, never a tolerance for a late one.
+GRACE = dt.timedelta(minutes=5)
+LOOKBACK_DAYS = 8                   # one full week and a day: the longest any weekly calendar can go
+# Every timer the desk's installers write. A list in this file would drift from the installers'.
+EXPECTED_TIMERS = tuple(sorted({f for t in (
+    *(b.unit_files for b in iv.VM_BOOKS.values()), iv.REPORT_UNIT_FILES, iv.SHADOW_UNIT_FILES, iv.EVENTS_UNIT_FILES,
+    iv.SITE_UNIT_FILES, iv.C4_FEED_UNIT_FILES, iv.TWIN_UNIT_FILES) for f in t if f.endswith(".timer")}))
+ON_DEMAND = ("quantt-ibgw-vnc.service",)          # started by a person, never by a timer or at boot
+ALWAYS_ON = ("quantt-ibgw.service", "quantt-ibgw-firewall.service")     # down is a fault, however cleanly it stopped
+# The jobs a person stops with a book (docs/RUNBOOK.md 8.6, halting step 4); its reports and feeds are not its runner.
+RUNNER_JOBS = ("session", "plan", "send", "verify", "collect")
+
 ISO = re.compile(r"\d{4}-\d{2}-\d{2}")
-TS = re.compile(r"(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})")
+TS = re.compile(r"(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})(?: (\S+))?")
 RELEASE = re.compile(r"\(.*?(release-[0-9]{8}-[0-9]+)\)")
 VERDICT = re.compile(r"^(\d{4}-\d{2}-\d{2}) (PASS|WATCH|FAIL) (\S+) (.*)$")
 
-PASS, WATCH, FAIL, PENDING, ROUTINE, KNOWN_V, OK, UNMEASURED = (
-    "PASS", "WATCH", "FAIL", "PENDING", "ROUTINE", "KNOWN", "OK", "UNMEASURED")
-BAD = (FAIL, UNMEASURED)
+PASS, WATCH, FAIL, PENDING, ROUTINE, KNOWN_V, OK, UNMEASURED, MISSED = (
+    "PASS", "WATCH", "FAIL", "PENDING", "ROUTINE", "KNOWN", "OK", "UNMEASURED", "MISSED")
+BAD = (FAIL, MISSED, UNMEASURED)
 
 
 class BoardError(RuntimeError):
@@ -129,6 +158,12 @@ def at(day: dt.date, t: dt.time) -> dt.datetime:
 
 # ------------------------------------------------------------------ the read
 
+def _names(kind: str) -> str:
+    """Shell: every quantt unit of one kind, loaded or only installed."""
+    return ("{ systemctl list-units --all --no-legend --plain 'quantt*.%s'; systemctl list-unit-files --no-legend "
+            "--plain 'quantt*.%s'; } | awk '{print $1}' | sort -u" % (kind, kind))
+
+
 def remote_script(d0: dt.date, d1: dt.date) -> str:
     """The one read-only script. The dates are checked before they are put into it."""
     for d in (d0, d1):
@@ -137,14 +172,29 @@ def remote_script(d0: dt.date, d1: dt.date) -> str:
     B, E, M, DONE = dp.BEGIN, dp.END, dp.MISSING, dp.DONE
     lines = [f"""emit() {{ if sudo -n test -r "$2"; then echo "{B}$1"; sudo -n cat "$2"; echo; echo "{E}$1"; else echo "{M}$1 $2"; fi; }}""",
              f'echo "{B}units"',
-             "for u in $(systemctl list-units --all --no-legend --plain 'quantt*.service' | awk '{print $1}'); do "
-             "printf '%s\\t%s\\t%s\\n' \"$u\" \"$(systemctl show -p Result -p ExecMainStatus -p ExecMainExitTimestamp "
-             "-p ActiveState -p Description \"$u\" | tr '\\n' '\\t')\" "
+             # list-units alone leaves out a unit nothing keeps loaded, such as a disabled timer's service.
+             f"for u in $({_names('service')}); do "
+             "printf '%s\\t%s\\t%s\\n' \"$u\" \"$(systemctl show -p Result -p ExecMainStatus -p ExecMainStartTimestamp "
+             "-p ExecMainExitTimestamp -p ActiveState -p LoadState -p WorkingDirectory -p Description \"$u\" | tr '\\n' '\\t')\" "
              "\"$(systemctl show -p Environment \"$u\" | tr ' ' '\\n' | grep -o 'DRY_RUN=[^ ]*' | head -1)\"; done",
              f'echo "{E}units"',
+             f'echo "{B}timers"',
+             "systemctl show -p Id -p Unit -p LoadState -p UnitFileState -p ActiveState -p ActiveEnterTimestamp "
+             f"-p LastTriggerUSec -p NextElapseUSecRealtime -p TimersCalendar $({_names('timer')})",
+             f'echo "{E}timers"',
+             f'echo "{B}boot"', "awk '/^btime/ {print $2}' /proc/stat", f'echo "{E}boot"',
+             # Each clone a unit runs from, and its tag, asked as the clone's owner (git refuses another's).
+             f'echo "{B}clones"',
+             f"for d in $(systemctl show -p WorkingDirectory --value $({_names('service')}) | sort -u); do "
+             'if sudo -n test -e "$d/.git"; then printf "%s\\t%s\\n" "$d" '
+             '"$(sudo -n -u "$(sudo -n stat -c %U "$d")" git -C "$d" describe --tags 2>&1 | head -1)"; fi; done',
+             f'echo "{E}clones"',
              f'echo "{B}flags"',
-             *[f'printf "%s %s %s\\n" {b} "$(sudo -n test -e {STATE_ROOT}/{b}/AUTO_ARMED && echo armed || echo no-auto-armed)" '
-               f'"$(sudo -n test -e {STATE_ROOT}/{b}/HALT && echo HALT || echo no-halt)"' for b in (*BOOKS, "twin")],
+             # Read inside one sudo that must list the directory first: a sudo that fails prints nothing, so
+             # the flags are "not read", never "absent".
+             *[f"""sudo -n sh -c 'cd {STATE_ROOT}/{b} && ls >/dev/null && printf "%s %s %s\\n" {b} """
+               """"$(test -e AUTO_ARMED && echo armed || echo no-auto-armed)" "$(test -e HALT && echo HALT || echo no-halt)"'"""
+               for b in (*BOOKS, "twin")],
              f'echo "{E}flags"',
              f'echo "{B}now"', "date -u +%Y-%m-%dT%H:%M:%SZ", f'echo "{E}now"']
     for b in BOOKS:
@@ -156,13 +206,25 @@ def remote_script(d0: dt.date, d1: dt.date) -> str:
         lines.append(f"""if sudo -n test -r {dp.LOG_ROOT}/{b}/{dp.VERIFY_LOG}; then echo "{B}verdict_{b}"; sudo -n grep -E '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}} (PASS|WATCH|FAIL) {b} ' {dp.LOG_ROOT}/{b}/{dp.VERIFY_LOG} | tail -n 5; echo; echo "{E}verdict_{b}"; else echo "{M}verdict_{b} {dp.LOG_ROOT}/{b}/{dp.VERIFY_LOG}"; fi""")
     lines.append(f"emit events_send_{d0} {STATE_ROOT}/events/{d0}/send.json")
     lines.append(f"emit twin_verify_{d0} {TWIN_ROOT}/{d0}/verify.json")
-    lines.append(f'if sudo -n test -e {TWIN_ROOT}/{d0}/STARTED; then echo "{B}twin_started_{d0}"; echo yes; '
-                 f'echo "{E}twin_started_{d0}"; else echo "{M}twin_started_{d0} {TWIN_ROOT}/{d0}/STARTED"; fi')
+    for d in (d0, d1):
+        lines.append(f'if sudo -n test -e {TWIN_ROOT}/{d}/STARTED; then echo "{B}twin_started_{d}"; echo yes; '
+                     f'echo "{E}twin_started_{d}"; else echo "{M}twin_started_{d} {TWIN_ROOT}/{d}/STARTED"; fi')
+        lines.append(f"emit twin_send_{d} {TWIN_ROOT}/{d}/send.json")
+        # DONE without STARTED: the send looked, every book had its plan, and there was nothing to change.
+        lines.append(f'if sudo -n test -e {TWIN_ROOT}/{d}/DONE; then echo "{B}twin_done_{d}"; echo yes; '
+                     f'echo "{E}twin_done_{d}"; else echo "{M}twin_done_{d} {TWIN_ROOT}/{d}/DONE"; fi')
+    # Every session whose set went and that no verify has booked (the send's own rule, quantt/twin/run.py unbooked).
+    lines.append(f"""if sudo -n test -d {TWIN_ROOT}; then echo "{B}twin_unbooked"; sudo -n sh -c 'for s in {TWIN_ROOT}/20*/STARTED; do """
+                 """[ -e "$s" ] || continue; d=${s%/STARTED}; grep -q "\\"ledger_applied\\": true" "$d/verify.json" 2>/dev/null """
+                 f"""|| echo "${{d##*/}}"; done; echo {LISTED}'; echo "{E}twin_unbooked"; else echo "{M}twin_unbooked {TWIN_ROOT}"; fi""")
     lines.append(f"emit twin_status {dp.TWIN_STATUS}")
     lines.append(f"emit twin_settings {TWIN_SETTINGS}")
     lines.append(f"emit twin_announced {TWIN_ANNOUNCED}")
     lines += [f"echo {DONE}", ""]
     return "\n".join(lines)
+
+
+LISTED = "listed"
 
 
 def fetch(script: str, run=None, alias: str = ps.VM_ALIAS, timeout: float = 30) -> str:
@@ -199,11 +261,21 @@ def _json(got: dict, missing: dict, name: str):
         return None, f"{name} is not JSON ({e.msg})"
 
 
+def _iso(text):
+    """An ISO time with its zone, or None when it is not one."""
+    try:
+        t = dt.datetime.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
+    return t if t.tzinfo else None
+
+
 def _ts(text: str):
     m = TS.search(text or "")
     if not m:
         return None
-    return dt.datetime.fromisoformat(f"{m.group(1)}T{m.group(2)}").replace(tzinfo=ET)
+    # EST names the second pass of the repeated hour in November; anywhere else fold changes nothing.
+    return dt.datetime.fromisoformat(f"{m.group(1)}T{m.group(2)}").replace(tzinfo=ET, fold=int(m.group(3) == "EST"))
 
 
 def units(text: str) -> dict:
@@ -218,8 +290,70 @@ def units(text: str) -> dict:
         m = RELEASE.search(kv.get("Description", ""))
         out[parts[0]] = {"result": kv.get("Result"), "status": int(st) if st.lstrip("-").isdigit() else None,
                          "exited": _ts(kv.get("ExecMainExitTimestamp", "")), "active": kv.get("ActiveState"),
+                         "started": _ts(kv.get("ExecMainStartTimestamp", "")), "load": kv.get("LoadState"),
+                         "dir": kv.get("WorkingDirectory"),
                          "release": m.group(1) if m else None, "dry_run": kv.get("DRY_RUN")}
     return out
+
+
+def _utc(text: str):
+    """A timer's timestamp in UTC, or None where systemd has none. The zone must be New York's: the
+    calendars carry none, so on a VM in another zone every due time worked out here would be wrong."""
+    if text in ("", "n/a"):
+        return None
+    m = TS.search(text)
+    if not m or m.group(3) not in ("EST", "EDT"):
+        raise ValueError(f"timestamp {text!r} is not in New York time")
+    return _ts(text).astimezone(dt.timezone.utc)
+
+
+def timers(text: str) -> dict:
+    """{timer: its systemd properties, `calendar` a list} from the timers section (one block per unit)."""
+    out = {}
+    for block in re.split(r"\n\s*\n", text or ""):
+        kv = dict(x.split("=", 1) for x in block.splitlines() if "=" in x)
+        if kv.get("Id", "").endswith(".timer"):
+            kv["calendar"] = re.findall(r"OnCalendar=(.*?) ;", block)
+            out[kv["Id"]] = kv
+    return out
+
+
+DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+
+def _set(text: str, top: int, names=None) -> set:
+    """One systemd calendar field (`*`, `20,50`, `17..23`, `Mon..Fri`, `0/15`) as the values it matches."""
+    num = (lambda x: names.index(x)) if names else int
+    out = set()
+    for part in text.split(","):
+        part, _, step = part.partition("/")
+        a, dots, b = part.partition("..")
+        lo, hi = (0, top) if part == "*" else (num(a), num(b) if dots else top if step else num(a))
+        if not 0 <= lo <= hi <= top:
+            raise ValueError(f"calendar field {text!r}")
+        out |= set(range(lo, hi + 1, int(step) if step else 1))
+    return out
+
+
+def firings(specs: list, until: dt.datetime):
+    """The calendars' firing times up to `until`, newest first, in UTC, over LOOKBACK_DAYS. Only the
+    forms the installers write are read; any other raises, so a new form is a named gap on the board
+    and never a timer that silently has no due time."""
+    parsed = []
+    for spec in specs:
+        m = re.fullmatch(r"(?:([A-Z]\S+) )?\*-\*-\* ([^\s:]+):([^\s:]+):00", spec)
+        if not m:
+            raise ValueError(f"calendar {spec!r} is not a form this board reads")
+        parsed.append((_set(m.group(1) or "*", 6, DAYS), _set(m.group(2), 23), _set(m.group(3), 59)))
+    today = until.astimezone(ET).date()
+    for back in range(LOOKBACK_DAYS):
+        day = today - dt.timedelta(days=back)
+        times = {dt.time(h, mi) for d, hs, ms in parsed if day.weekday() in d for h in hs for mi in ms}
+        for x in sorted(times, reverse=True):
+            u = at(day, x).astimezone(dt.timezone.utc)
+            # The hour March skips does not exist, so nothing was due in it.
+            if u <= until and u.astimezone(ET).time() == x:
+                yield u
 
 
 def flags(text: str) -> dict:
@@ -294,13 +428,25 @@ def book_chain(book: str, d0: dt.date, got: dict, missing: dict, now: dt.datetim
                                       "no order for this book" if n == 0 else f"the plan had {n} order(s) and the twin scored none")
             else:
                 full, orders = sc.get("full"), sc.get("orders")
-                steps["sent"] = _step(PASS if full == orders else WATCH,
-                                      f"{full}/{orders} full at IBKR, fill vs close {sc.get('bp'):+.1f}bp"
-                                      if isinstance(sc.get("bp"), (int, float)) else f"{full}/{orders} full at IBKR")
+                held = (v.get("held_books") or {}).get(book)
+                if held:
+                    # 0 of 0 orders is "full" too: a held book's plan must never read as sent.
+                    steps["sent"] = _step(FAIL, f"HELD by the twin, none of its {n} planned order(s) sent: {str(held)[:200]}")
+                elif n and not orders:
+                    steps["sent"] = _step(WATCH, f"the plan had {n} order(s) and the twin sent none of its own: crossed "
+                                                 "inside the account, or held")
+                else:
+                    # Nothing filled at all is a failure; a part of an order is a look (`full` counts whole orders only).
+                    some = full or sc.get("scored_usd") or sc.get("unscored")
+                    steps["sent"] = _step(PASS if full == orders else WATCH if some else FAIL,
+                                          f"{full}/{orders} full at IBKR, fill vs close {sc.get('bp'):+.1f}bp"
+                                          if isinstance(sc.get("bp"), (int, float)) else f"{full}/{orders} full at IBKR")
             sp = v.get("slug_pnl") or {}
             mine = _slugs(book, sp)
             null = [s for s in mine if not isinstance(sp.get(s), (int, float)) or isinstance(sp.get(s), bool)]
-            if not v.get("ok") or not v.get("ledger_applied"):
+            if v.get("ok") and v.get("recorded") and not v.get("started") and v.get("reason") == "nothing to send":
+                steps["booked"] = _step(PASS, "no book had anything to change: no order went and none is owed a booking")
+            elif not v.get("ok") or not v.get("ledger_applied"):
                 steps["booked"] = _step(FAIL, f"twin verify ok={v.get('ok')} ledger_applied={v.get('ledger_applied')}: "
                                               f"{str(v.get('reason'))[:200]}")
             elif not mine:
@@ -352,7 +498,7 @@ def eod_step(book: str, d0: dt.date, got: dict, missing: dict, now: dt.datetime)
 
 
 def worst(verdicts) -> str:
-    order = [FAIL, UNMEASURED, WATCH, PENDING, ROUTINE, KNOWN_V, PASS, OK]
+    order = [FAIL, MISSED, UNMEASURED, WATCH, PENDING, ROUTINE, KNOWN_V, PASS, OK]
     vs = list(verdicts)
     return min(vs, key=order.index) if vs else UNMEASURED
 
@@ -381,7 +527,11 @@ def explain(name: str, u: dict, chains: dict, got: dict, missing: dict, d0: dt.d
             now: dt.datetime) -> dict:
     """One job's last run: OK, or a non-success judged ROUTINE only by a rule that names why."""
     when = f"{u['exited']:%m-%d %H:%M}" if u.get("exited") else "no run since boot"
-    base = f"exit {u.get('status')} at {when}"
+    base = f"exit {u.get('status')} at {when}" if u.get("exited") else when
+    if u.get("load") == "not-found":
+        return _step(WATCH, "another unit names it and its file is not on the VM")
+    if name in ALWAYS_ON and u.get("active") != "active":
+        return _step(FAIL, f"{base}; it must always run and is {u.get('active')}")
     if u.get("active") in ("active", "activating", "reloading") or u.get("result") == "success":
         return _step(OK, base)
     if name in KNOWN:
@@ -392,7 +542,8 @@ def explain(name: str, u: dict, chains: dict, got: dict, missing: dict, d0: dt.d
     m = re.fullmatch(r"quantt-(cef|c4)-session\.service", name)
     if m and u.get("status") == SESSION_EXIT_REFUSED and u.get("exited"):
         t = u["exited"]
-        day = next_trading_day(t.date()) if t.time() >= dt.time(17, 0) else t.date()
+        closed = not is_trading_day(t.date())          # a run just after midnight into a weekend or a holiday
+        day = next_trading_day(t.date()) if closed or t.time() >= dt.time(17, 0) else t.date()
         plan, why = _json(got, missing, f"plan_{m.group(1)}_{day}")
         if plan is not None and plan.get("status") == "refused" and waiting(plan) and t < at(day, MORNING_FROM):
             if now < at(day, MORNING_FROM):
@@ -411,6 +562,9 @@ def explain(name: str, u: dict, chains: dict, got: dict, missing: dict, d0: dt.d
         return _step(FAIL, f"{base}; DATA INCOMPLETE and the book's EOD step is {eod.get('verdict')}: {eod.get('text')}")
     if name == SEND_UNIT["events"] and u.get("status") == SLEEVES_EXIT_REFUSED and u.get("exited"):
         t = u["exited"]
+        if not is_trading_day(t.date()):
+            # The timer follows the weekday and the send refuses on a holiday (quantt/sleeves/run.py `_send`).
+            return _step(ROUTINE, f"{base}; {t.date()} is not a trading day, so the send refused")
         send, why = _json(got, missing, f"events_send_{t.date()}") if t.date() == d0 else (None, f"not {d0}")
         sent_at = dt.datetime.fromisoformat(send["at"]).astimezone(ET) if send and isinstance(send.get("at"), str) else None
         if send and send.get("exit") == "SENT" and sent_at and sent_at < t:
@@ -418,6 +572,113 @@ def explain(name: str, u: dict, chains: dict, got: dict, missing: dict, d0: dt.d
                                   f"order(s) were sent at {sent_at:%H:%M} (rule 2's guard)")
         return _step(FAIL, f"{base}; REFUSED with no earlier SENT record for that day ({why or 'see send.out.log'})")
     return _step(FAIL, f"{base}; result {u.get('result')}; no rule explains it")
+
+
+def _et(u: dt.datetime) -> str:
+    return f"{u.astimezone(ET):%a %m-%d %H:%M} ET"
+
+
+def timer_step(name: str, tm: dict | None, u: dict, vm_now, boot, disarmed: bool, read: bool) -> dict:
+    """Did the job whose timer is `name` run when it was last due? (module docstring, MISSED). `read` is
+    whether the reply listed the timers at all: a list that is missing says nothing about one timer."""
+    if not read:
+        return _step(UNMEASURED, "the reply has no list of timers, so whether it ran when due is not known")
+    if tm is None or tm.get("LoadState") == "not-found":
+        return _step(FAIL, f"{name} is not on the VM" + ("" if u else " and neither is its service")
+                     + ": nothing starts this job (removed on purpose: list it in RETIRED)")
+    enabled, active = tm.get("UnitFileState"), tm.get("ActiveState")
+    if not enabled or not active:
+        return _step(UNMEASURED, f"{name}: systemd gave no enabled or active state")
+    if enabled not in ps._ENABLED_WORDS or active != "active":
+        both = enabled in ps._NOT_ENABLED_WORDS and active == "inactive"
+        return _step(WATCH if both and disarmed else FAIL, f"{name} is {enabled} and {active}: "
+                     + ("off with its disarmed book (docs/RUNBOOK.md 8.6)" if both and disarmed else "it will not fire" if active != "active"
+                        else "it will not start after a reboot"))
+    if vm_now is None:
+        return _step(UNMEASURED, "the VM's clock could not be read")
+    try:
+        last, since = _utc(tm.get("LastTriggerUSec", "")), _utc(tm.get("ActiveEnterTimestamp", ""))
+        if not tm["calendar"]:
+            raise ValueError("no calendar read")
+        dues = list(firings(tm["calendar"], vm_now - GRACE))
+    except ValueError as e:
+        return _step(UNMEASURED, f"{name}: {e}")
+    if not dues:
+        return _step(UNMEASURED, f"{name}: no firing was due in the last {LOOKBACK_DAYS} days")
+    due = dues[0]
+    if u.get("active") in ("active", "activating", "reloading"):
+        # systemd starts the job again when a running one exits past a firing (docs/RUNBOOK.md 8.3), so
+        # one firing behind a running job is normal. A second behind it is a job that hangs.
+        behind = [d for d in dues if u.get("started") is None or d > u["started"]]
+        if u.get("started") is None or len(behind) >= 2:
+            return _step(WATCH, "running, start time not read" if u.get("started") is None else
+                         f"still running since {_et(u['started'])}, with {len(behind)} firings due since")
+        return _step(OK, f"running since {_et(u['started'])}")
+    ran = max((x for x in (u.get("started"), u.get("exited")) if x), default=None)
+    if ran is not None and ran >= due:
+        if last is None or last < due:
+            return _step(WATCH, f"due {_et(due)}: it ran at {_et(ran)}, started by something other than its timer")
+        return _step(OK, f"ran when due ({_et(due)})")
+    if last is not None and last >= due:
+        return _step(MISSED, f"due {_et(due)}: the timer fired at {_et(last)} and the job did not run")
+    if last is not None:
+        return _step(MISSED, f"due {_et(due)} and did not fire; last fired {_et(last)}")
+    if boot is None:
+        return _step(UNMEASURED, "no firing on record and the VM's boot time could not be read")
+    if due < boot:
+        return _step(UNMEASURED, f"no history since the reboot of {_et(boot)}: whether the firing due {_et(due)} "
+                                 "ran is not known, and it is not replayed")
+    if since is None or since > due:
+        return _step(UNMEASURED, f"no firing on record; the timer was started after the one due {_et(due)}")
+    return _step(MISSED, f"due {_et(due)} and never fired since the boot of {_et(boot)}")
+
+
+def job_steps(got: dict, us: dict, arming: dict, explained: dict, vm_now) -> dict:
+    """{service: its verdict, text, last run and next firing}: how the last run ended and whether it ran when due."""
+    tms = timers(got.get("timers", ""))
+    b = got.get("boot", "").strip()
+    boot = dt.datetime.fromtimestamp(int(b), dt.timezone.utc) if b.isdigit() else None
+    by_service = {t[:-len(".timer")] + ".service": t for t in {*EXPECTED_TIMERS, *tms}}
+    out = {}
+    for n in sorted({*us, *by_service} - set(RETIRED)):
+        u, s = us.get(n) or {}, explained.get(n)
+        t = by_service.get(n)
+        nxt = None
+        if t is not None:
+            m = re.fullmatch(r"quantt-(cef|c4|events|twin)-(\w+)\.service", n)
+            off = bool(m and m.group(2) in RUNNER_JOBS and arming[m.group(1)].get("disarmed"))
+            w = timer_step(t, tms.get(t), u, vm_now, boot, off, "timers" in got)
+            v = worst([w["verdict"], s["verdict"]] if s else [w["verdict"]])
+            # An explained ending (ROUTINE, KNOWN) keeps its own word when the job did run on time.
+            s = _step(v, "; ".join(x["text"] for x in (w, s) if x and (x is w or u.get("exited"))))
+            try:
+                nxt = _utc(tms[t]["NextElapseUSecRealtime"]) or (
+                    # systemd leaves it blank while the timer's own job is running, and gives it when that ends
+                    # (read on the VM, 2026-12-24: the after-close feed). Blank otherwise: none is scheduled.
+                    "after this run" if u.get("active") in ("active", "activating", "reloading") else "none")
+            except (KeyError, ValueError):
+                nxt = None              # shown as UNMEASURED by the readers, never as "none due"
+        elif s["verdict"] == OK and n not in ON_DEMAND and not u.get("exited") and u.get("active") != "active":
+            s = _step(UNMEASURED, "no run since boot, and no timer says when one was due")
+        ran = u.get("started") or u.get("exited")
+        out[n] = {**s, "last": ran.isoformat() if ran else None, "next": nxt if nxt is None or isinstance(nxt, str) else nxt.astimezone(ET).isoformat(),
+                  "timed": t is not None}
+    return out
+
+
+def clones(got: dict, us: dict) -> dict:
+    """{clone path: its tag as git reads it, and the releases its units were installed from}."""
+    tags = dict(x.split("\t", 1) for x in got.get("clones", "").splitlines() if "\t" in x)
+    return {d: {"tag": g if g and " " not in g else None,        # git's errors are sentences, a tag is one word
+                "units": sorted({u["release"] for u in us.values() if u.get("dir") == d and u.get("release")})}
+            for d, g in sorted(tags.items())}
+
+
+def vm_clock(got: dict):
+    try:
+        return dt.datetime.strptime(got.get("now", "").strip(), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return None
 
 
 PROBE_COMPARED = dt.time(9, 10)          # the 09:00 probe has compared every position with the ledger
@@ -454,27 +715,42 @@ def build(raw: str, now: dt.datetime, d0: dt.date, d1: dt.date) -> dict:
     fl = flags(got.get("flags", ""))
     chains = {b: book_chain(b, d0, got, missing, now) for b in BOOKS}
     nxt = {b: next_step(b, d1, got, missing, now) for b in BOOKS}
-    arming = {}
+    arming, alerts = {}, []
     for b in (*BOOKS, "twin"):
         u, f = us.get(SEND_UNIT[b]) or {}, fl.get(b) or {}
         dry, auto, halt = u.get("dry_run"), f.get("auto_armed"), f.get("halt")
         if halt:
             v, t = FAIL, "HALT file present"
+        elif b not in fl:
+            v, t = UNMEASURED, "whether AUTO_ARMED and HALT are there could not be read"
+        elif b == "twin" and auto and dry != "0":
+            # The one contradiction the records cannot show: AUTO_ARMED says every plan is sent, the loaded
+            # unit sends nothing, and verify books that day PASS "by choice" (quantt/twin/run.py DELIBERATE).
+            v, t = (FAIL if u else UNMEASURED), (
+                f"AUTO_ARMED but its loaded unit has DRY_RUN={dry if dry is not None else 'not set' if u else 'not read'}, not 0: "
+                "NO BOOK'S ORDERS GO, and verify calls the day PASS by choice (meant: remove AUTO_ARMED)")
+            alerts.append(f"TWIN ARMED BUT DRY: {t}")
         elif dry == "0" and auto:
             v, t = PASS, "armed (DRY_RUN=0, AUTO_ARMED, no HALT)"
         else:
             v, t = WATCH, (f"not armed (DRY_RUN={dry if dry is not None else 'not read'}, "
                            f"AUTO_ARMED {'present' if auto else 'absent'})")
-        arming[b] = _step(v, f"{SEND_UNIT[b]}: {t}")
+        arming[b] = {**_step(v, f"{SEND_UNIT[b]}: {t}"),
+                     "disarmed": auto is False or (dry is not None and dry != "0")}     # measured, never assumed
     tw, twhy = _json(got, missing, "twin_status")
     twin = {}
     if tw is None:
         twin["gateway"] = _step(UNMEASURED, twhy)
     else:
         g = tw.get("gateway") or {}
-        twin["gateway"] = _step(PASS if g.get("logged_in") else FAIL,
-                                f"{'logged in' if g.get('logged_in') else 'NOT logged in'} at {g.get('at')}"
-                                + ("" if g.get("logged_in") else f" ({g.get('why')})"))
+        seen = _iso(g.get("at"))
+        if g.get("logged_in") and (seen is None or seen < at(d0, dt.time(0))):
+            # The probe, the send and the verify each stamp this: none since D0 began says nothing about now.
+            twin["gateway"] = _step(UNMEASURED, f"last seen logged in at {g.get('at')}, before {d0}")
+        else:
+            twin["gateway"] = _step(PASS if g.get("logged_in") else FAIL,
+                                    f"{'logged in' if g.get('logged_in') else 'NOT logged in'} at {g.get('at')}"
+                                    + ("" if g.get("logged_in") else f" ({g.get('why')})"))
         lv = tw.get("last_verify") or {}
         lvd = lv.get("session_date")
         if lvd == d0.isoformat():
@@ -559,7 +835,18 @@ def build(raw: str, now: dt.datetime, d0: dt.date, d1: dt.date) -> dict:
             twin["announced"] = _step(FAIL, f"the twin refuses its file of announced payments: {e}")
     else:
         twin["announced"] = _step(UNMEASURED, missing.get("twin_announced", "not in the VM's reply"))
-    jobs = {n: explain(n, u, chains, got, missing, d0, d1, now) for n, u in sorted(us.items()) if n not in RETIRED}
+    vm_now = vm_clock(got)
+    # The list ends with LISTED, or the shell that wrote it did not finish and an empty list means nothing.
+    listed = got.get("twin_unbooked", "").split()
+    if listed[-1:] != [LISTED]:
+        twin["unbooked"] = _step(UNMEASURED, "the list of sessions sent and not booked could not be read")
+    else:
+        # Today's set is booked by the evening's verify, so it is not late before that verify is due.
+        days = [x for x in listed[:-1] if now >= at(dt.date.fromisoformat(x), DUE["verify"])]
+        twin["unbooked"] = _step(FAIL if days else PASS, f"sent and not booked: {', '.join(days)}" if days
+                                 else "every session whose set went is booked")
+    jobs = job_steps(got, us, arming, {n: explain(n, u, chains, got, missing, d0, d1, now) for n, u in us.items()
+                                       if n not in RETIRED}, vm_now)
     releases = {}
     for u in us.values():
         if u.get("release"):
@@ -567,10 +854,11 @@ def build(raw: str, now: dt.datetime, d0: dt.date, d1: dt.date) -> dict:
     every = [c["verdict"] for c in chains.values()] + [s["verdict"] for s in nxt.values()] \
         + [s["verdict"] for s in arming.values()] + [s["verdict"] for s in twin.values()] \
         + [s["verdict"] for s in jobs.values()]
-    counts = {v: every.count(v) for v in (FAIL, UNMEASURED, WATCH, PENDING, KNOWN_V, ROUTINE)}
+    counts = {v: every.count(v) for v in (FAIL, MISSED, UNMEASURED, WATCH, PENDING, KNOWN_V, ROUTINE)}
     return {"now": now.isoformat(), "vm_now": got.get("now", "").strip(), "d0": d0.isoformat(), "d1": d1.isoformat(),
             "books": chains, "next": nxt, "arming": arming, "twin": twin, "jobs": jobs, "releases": releases,
-            "counts": counts, "verdict": "CLEAR" if not (counts[FAIL] or counts[UNMEASURED]) else "ATTENTION"}
+            "clones": clones(got, us), "alerts": alerts, "counts": counts,
+            "verdict": "ATTENTION" if any(counts[v] for v in BAD) else "CLEAR"}
 
 
 def render(b: dict) -> str:
@@ -578,8 +866,9 @@ def render(b: dict) -> str:
            "units by the release they were installed from: "
            + (", ".join(f"{r} ({n})" for r, n in sorted(b["releases"].items())) or "none read"), ""]
     c = b["counts"]
-    out.append(f"VERDICT  {b['verdict']}: {c[FAIL]} FAIL, {c[UNMEASURED]} UNMEASURED, {c[WATCH]} WATCH, "
+    out.append(f"VERDICT  {b['verdict']}: {c[FAIL]} FAIL, {c[MISSED]} MISSED, {c[UNMEASURED]} UNMEASURED, {c[WATCH]} WATCH, "
                f"{c[PENDING]} PENDING, {c[KNOWN_V]} KNOWN, {c[ROUTINE]} ROUTINE (explained, not faults)")
+    out += [f"!!!!!!!!  {a}" for a in b["alerts"]]
     out += ["", f"SESSION {b['d0']} (the last one)"]
     for book, ch in b["books"].items():
         out.append(f"  {ch['verdict']:<8} {book:<7} at {ch['at']}")
@@ -594,7 +883,7 @@ def render(b: dict) -> str:
     out += ["", "IBKR TWIN"]
     for k, s in b["twin"].items():
         out.append(f"  {s['verdict']:<8} {k:<7} {s['text']}")
-    out += ["", "JOBS (last run; OK ones counted, not listed)"]
+    out += ["", "JOBS (last run, and whether it ran when its timer was due; OK ones counted, not listed)"]
     ok = 0
     for n, s in b["jobs"].items():
         if s["verdict"] == OK:
