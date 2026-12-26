@@ -28,7 +28,7 @@ def test_noise_passes_about_as_often_as_promised_where_the_usual_t_fails():
     g, hit, plain = np.random.default_rng(0), 0, 0
     for _ in range(300):
         E = trades(g)
-        hit += ev.test_events(E, declared=1, reps=399).p.iloc[0] <= 0.05
+        hit += ev.test_events(E, declared=1, crash_loss=0.2, reps=399).p.iloc[0] <= 0.05
         plain += E.ret.mean() / E.ret.std() * np.sqrt(len(E)) > 1.645
     assert hit / 300 <= 0.085 and plain / 300 > 0.12
 
@@ -36,24 +36,24 @@ def test_noise_passes_about_as_often_as_promised_where_the_usual_t_fails():
 def test_the_best_of_many_versions_is_corrected_and_a_real_edge_is_found():
     g, any_, found = np.random.default_rng(1), 0, 0
     for _ in range(100):
-        any_ += (ev.test_events(trades(g, versions=10), declared=10, reps=399).p <= 0.05).any()
-        found += ev.test_events(trades(g, edge=ev.detectable(25, 6, 0.03, 0.5, declared=1)), declared=1, reps=399).p.iloc[0] <= 0.05
+        any_ += (ev.test_events(trades(g, versions=10), declared=10, crash_loss=0.2, reps=399).p <= 0.05).any()
+        found += ev.test_events(trades(g, edge=ev.detectable(25, 6, 0.03, 0.5, declared=1)), declared=1, crash_loss=0.2, reps=399).p.iloc[0] <= 0.05
     assert any_ <= 11 and found >= 65
 
 
 def test_versions_not_sent_are_still_charged_and_five_lucky_trades_show():
     g = np.random.default_rng(2)
     E = trades(g, edge=0.02)
-    a, b = ev.test_events(E, declared=1), ev.test_events(E, declared=30)
+    a, b = ev.test_events(E, declared=1, crash_loss=0.2), ev.test_events(E, declared=30, crash_loss=0.2)
     assert b.p.iloc[0] == pytest.approx(min(1, a.p.iloc[0] + 29 * a.p_alone.iloc[0]))
     E = trades(g, C=60, per=1, sd=0.001)
     E.loc[:4, "ret"] = 0.5
-    r = ev.test_events(E, declared=1).iloc[0]
+    r = ev.test_events(E, declared=1, crash_loss=0.2).iloc[0]
     assert r["mean"] > 0.03 and abs(r.without_best5) < 0.001
 
 
 def test_too_few_dates_cannot_be_judged_however_many_trades():
-    r = ev.test_events(trades(np.random.default_rng(3), C=8, per=50, edge=0.05), declared=1).iloc[0]
+    r = ev.test_events(trades(np.random.default_rng(3), C=8, per=50, edge=0.05), declared=1, crash_loss=0.2).iloc[0]
     assert np.isnan(r.p) and r.events == 400 and ev.detectable(8, 50, 0.03, 0.5, declared=1) == float("inf")
 
 
@@ -62,7 +62,17 @@ def test_missing_returns_and_split_dates_raise():
     F = E.copy()
     F.loc[3, "ret"] = np.nan
     with pytest.raises(ValueError, match="no return"):
-        ev.test_events(F, declared=1)
+        ev.test_events(F, declared=1, crash_loss=0.2)
     E.loc[0, "cluster"] = 99
     with pytest.raises(ValueError, match="two clusters"):
-        ev.test_events(E, declared=1)
+        ev.test_events(E, declared=1, crash_loss=0.2)
+
+
+def test_small_gains_that_hide_a_rare_crash_pass_on_p_and_are_stopped_by_the_crash_line():
+    g, p, both = np.random.default_rng(5), 0, 0
+    for _ in range(200):
+        c = np.arange(30)
+        y = np.where(g.random(30) < 0.05, -0.19, 0.01) + 0.01 * g.standard_normal(30)        # worth nothing on average
+        r = ev.test_events(pd.DataFrame(dict(version=0, date=CAL[c * 20], cluster=c, ret=y)), declared=1, crash_loss=0.2, reps=199).iloc[0]
+        p, both = p + (r.p <= 0.05), both + (r.p <= 0.05 and r.after_crash > 0)
+    assert p > 40 and both <= 4

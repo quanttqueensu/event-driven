@@ -5,14 +5,15 @@ them all. A t-value that treats them as fifty finds winners in noise. Here the u
 p-value comes from turning whole clusters round at random (wild cluster bootstrap with the null imposed), which needs no long daily
 record and no bell curve, and the same turns are used for every version, so versions built from the same trades are not counted as strangers.
 
-WHAT IT CANNOT DO. With few clusters no method finds a modest edge: `detectable` says how large it must be, and it should be read BEFORE any return is. One rare large
-loss that never happened in the sample is invisible here too, so the largest loss an event can bring is argued, not tested.
+WHAT IT CANNOT DO. With few clusters no method finds a modest edge: `detectable` says how large it must be, and it should be read BEFORE any return is. A rare
+large loss that the sample happens to miss fools the p-value badly: with a 20% loss on one date in twenty, worthless trades passed at 5% in 50% of samples of 15 dates
+and 25% of 60 (2026-12-26). So `crash_loss` is asked for, argued from what the trade is, and `after_crash` is the number to believe.
 """
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from scipy.stats import norm
+from scipy.stats import chi2, norm
 
 MIN_CLUSTERS = 12
 
@@ -40,13 +41,17 @@ def _t(S, n):
     return m, np.divide(m * N, np.sqrt(v), out=np.zeros_like(m), where=v > 0)
 
 
-def test_events(E: pd.DataFrame, *, declared: int, reps: int = 4999, seed: int = 0) -> pd.DataFrame:
+def test_events(E: pd.DataFrame, *, declared: int, crash_loss: float, reps: int = 4999, seed: int = 0) -> pd.DataFrame:
     """One row a version. `E` has version, date, cluster, ret: one row an event, `ret` its return after costs and less its matched benchmark, higher = we made money.
 
     p_alone  chance of a mean this good if the event did nothing, for this version read by itself
     p        corrected for everything declared; versions declared but not sent here are charged one by one
     without_best5  the mean without the five best events: an edge that lives in five trades is a story about five trades
+    after_crash  the mean if a loss of `crash_loss` an event (a positive fraction, the worst this trade can plausibly do) struck as often as 95% confidence allows,
+                 given how often half of it or more was seen: 3 more clusters if never, 3.7 more if once. At or below zero, the sample is too short to call the trade profitable, whatever p says
     A version with fewer than 12 clusters gets p = NaN: not a fail, it cannot be judged."""
+    if not 0 < crash_loss <= 10:
+        raise ValueError("crash_loss is a positive fraction of the position, such as 0.2 for a 20% loss")
     need = {"version", "date", "cluster", "ret"}
     if need - set(E):
         raise ValueError(f"missing columns {sorted(need - set(E))}")
@@ -65,12 +70,14 @@ def test_events(E: pd.DataFrame, *, declared: int, reps: int = 4999, seed: int =
         s = g.groupby("cluster")["ret"].agg(["sum", "size"])
         S, n = s["sum"].to_numpy(), s["size"].to_numpy(float)
         judged = len(n) >= MIN_CLUSTERS
+        k = int((S / n <= -crash_loss / 2).sum())                               # crashes already in the sample
         m, t = _t(S[None], n) if len(n) > 1 else (np.array([S.sum() / n.sum()]), np.array([np.nan]))
         star = _t(flip[:, np.searchsorted(ids, s.index.to_numpy())] * S, n)[1] if judged else None
         if judged:
             best = np.maximum(best, star)
         o = np.sort(g.ret.to_numpy())
         rows.append(dict(version=v, events=len(g), clusters=len(n), mean=m[0], t=t[0], without_best5=o[:-5].mean() if len(o) > 5 else np.nan, worst=o[0],
+                         after_crash=m[0] - min(1.0, (chi2.ppf(0.95, 2 * k + 2) / 2 - k) / len(n)) * (crash_loss + m[0]),
                          p_alone=(1 + (star >= t[0]).sum()) / (reps + 1) if judged else np.nan))
     R = pd.DataFrame(rows).set_index("version")
     joint = np.array([(1 + (best >= t).sum()) / (reps + 1) for t in R.t])
