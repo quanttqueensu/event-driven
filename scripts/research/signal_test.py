@@ -12,7 +12,7 @@ THE COUNT. Every version any team declares goes in one folder, one file each, BE
 never sent back included. A direction is part of the declaration: a version that fails cannot be sold the other way round without counting again.
 
 SEVERAL MODEST INPUTS. `combine` joins them with weights set from the past only. The combination of everything declared is one test, not many, so it needs no correction
-for the number of inputs. That holds only while nobody drops an input after seeing its return.
+for the number of inputs. That holds only while nobody drops an input after seeing its return. Ask it for a p of 1%, not 5%: worthless inputs joined this way passed 5% in 8% to 11% of 320 groups on real returns, and 1% in 2% to 3% (2026-12-26).
 
 TIMING. Row t of a signal is known at t's close. The book it asks for fills at t+1 and earns t+2 (`harness.EXEC_LAG`).
 """
@@ -42,11 +42,12 @@ def _centred_rank(x):
     return (r - r.mean()) / max(len(r) - 1, 1)
 
 
-def _shapes(v):
+def _shapes(v, vol):
     """Today's signal as its rank, value, squared rank and cubed rank. Removing the rank alone leaves its curve behind, and today's signal is so strong that
-    a made-up input holding a little of it passed as new: on real returns the average null t was +0.39 with the rank alone and +0.03 with all four (2026-12-26)."""
+    a made-up input holding a little of it passed as new: on real returns the average null t was +0.39 with the rank alone and +0.03 with all four (2026-12-26).
+    The fifth is the signal times each fund's own volatility: without it, an input that was only that passed as new every time returns grew with volatility (review of 2026-12-26)."""
     c, s = _centred_rank(v), v.std()
-    return c, np.clip((v - v.mean()) / s, -3, 3) if s > 0 else 0 * c, c * c - (c * c).mean(), c ** 3
+    return c, np.clip((v - v.mean()) / s, -3, 3) if s > 0 else 0 * c, c * c - (c * c).mean(), c ** 3, c * vol / vol.mean()
 
 
 def increment(x, base, R, eligible, family, *, start=0, vol_look: int = 63, min_family: int = 3, min_names: int = 8, risk: float = 0.10) -> dict:
@@ -72,8 +73,9 @@ def increment(x, base, R, eligible, family, *, start=0, vol_look: int = 63, min_
             continue
         i, H = np.flatnonzero(k), r0[t - vol_look + 1:t + 1][:, k]
         sd = H.std(0, ddof=1)
+        raw = sd                                                                # what the fund's own moves are, for the shape that scales with them
         sd = np.maximum(sd, np.quantile(sd, 0.2))                               # a fund that hardly moves must not carry the bet
-        D = np.column_stack([*(1.0 * (fam[i] == f) for f in np.unique(fam[i])), *(c for b in B for c in _shapes(b[t, i]))]) / sd[:, None]
+        D = np.column_stack([*(1.0 * (fam[i] == f) for f in np.unique(fam[i])), *(c for b in B for c in _shapes(b[t, i], raw))]) / sd[:, None]
         if len(i) < D.shape[1] + 4:                                             # too few funds left once all of that is removed
             continue
         y = _centred_rank(x[t, i]) / sd

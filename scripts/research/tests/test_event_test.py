@@ -37,7 +37,7 @@ def test_the_best_of_many_versions_is_corrected_and_a_real_edge_is_found():
     g, any_, found = np.random.default_rng(1), 0, 0
     for _ in range(100):
         any_ += (ev.test_events(trades(g, versions=10), declared=10, crash_loss=0.2, reps=399).p <= 0.05).any()
-        found += ev.test_events(trades(g, edge=ev.detectable(25, 6, 0.03, 0.5, declared=1)), declared=1, crash_loss=0.2, reps=399).p.iloc[0] <= 0.05
+        found += ev.test_events(trades(g, edge=ev.detectable(25, 6, 0.03, 0.5, declared=1, crash_loss=0.2)), declared=1, crash_loss=0.2, reps=399).verdict.iloc[0] == "pass"
     assert any_ <= 11 and found >= 65
 
 
@@ -54,7 +54,7 @@ def test_versions_not_sent_are_still_charged_and_five_lucky_trades_show():
 
 def test_too_few_dates_cannot_be_judged_however_many_trades():
     r = ev.test_events(trades(np.random.default_rng(3), C=8, per=50, edge=0.05), declared=1, crash_loss=0.2).iloc[0]
-    assert np.isnan(r.p) and r.events == 400 and ev.detectable(8, 50, 0.03, 0.5, declared=1) == float("inf")
+    assert np.isnan(r.p) and r.events == 400 and ev.detectable(8, 50, 0.03, 0.5, declared=1, crash_loss=0.2) == float("inf")
 
 
 def test_missing_returns_and_split_dates_raise():
@@ -76,3 +76,25 @@ def test_small_gains_that_hide_a_rare_crash_pass_on_p_and_are_stopped_by_the_cra
         r = ev.test_events(pd.DataFrame(dict(version=0, date=CAL[c * 20], cluster=c, ret=y)), declared=1, crash_loss=0.2, reps=199).iloc[0]
         p, both = p + (r.p <= 0.05), both + (r.p <= 0.05 and r.after_crash > 0)
     assert p > 40 and both <= 4
+
+
+def test_a_short_sample_is_never_called_no_edge_and_the_crash_line_sets_the_dates_needed():
+    g = np.random.default_rng(6)
+    small = trades(g, C=30, per=4, edge=0.0, sd=0.005)
+    small["ret"] += 0.01 - small.ret.mean()
+    r = ev.test_events(small, declared=1, crash_loss=0.2).iloc[0]
+    assert r.p < 0.01 and r.verdict == "cannot tell: too few dates to rule out the crash" and r.dates_needed == 63      # 3.0 x (20% + 1%) / 1%
+    assert ev.test_events(trades(g, C=70, per=4, edge=0.012, sd=0.005), declared=1, crash_loss=0.2).verdict.iloc[0] == "pass"
+    bad = ev.test_events(trades(g, C=60, per=4, edge=-0.02, sd=0.01), declared=1, crash_loss=0.2).iloc[0]
+    assert bad.verdict == "no edge" and bad.best_case < 0 and np.isinf(bad.dates_needed)
+    flat = trades(g, C=200, per=4, sd=0.01)
+    flat["ret"] -= flat.ret.mean()
+    assert ev.test_events(flat, declared=1, crash_loss=0.2).verdict.iloc[0] == "cannot tell: could be luck"
+    assert ev.test_events(flat, declared=1, crash_loss=0.2, worth=0.005).verdict.iloc[0] == "no edge"
+
+
+def test_one_date_that_holds_most_events_is_not_sixty_dates():
+    g = np.random.default_rng(7)
+    E = pd.concat([trades(g, C=60, per=2, edge=0.05), trades(g, C=1, per=100, edge=0.05)])
+    r = ev.test_events(E, declared=1, crash_loss=0.2).iloc[0]
+    assert r.clusters == 60 and r.even_clusters < 12 and r.verdict == "cannot tell: a few dates hold most of the events"

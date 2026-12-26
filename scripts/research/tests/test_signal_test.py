@@ -40,6 +40,18 @@ def test_a_new_edge_is_seen_and_a_copy_of_todays_signal_is_not():
     assert not st.increment(np.exp(z), [z], R, OK, FAM)["W"].any()
 
 
+@pytest.mark.parametrize("power", [1, -1])
+def test_todays_signal_scaled_by_each_funds_volatility_is_not_new(power):
+    """Returns that grow with volatility pay signal x volatility; it knows nothing the signal does not."""
+    ts = []
+    for seed in range(6):
+        _, z, R = made_up(seed)
+        vol = np.exp(0.6 * np.random.default_rng(100 + seed).standard_normal(N))
+        R[2:] += 0.001 * z[:-2]
+        ts.append(t_of(st.increment(z * vol ** power, [z], R * vol, OK, FAM)))
+    assert abs(np.mean(ts)) < 1.2
+
+
 def test_nothing_after_the_decision_is_read_and_it_earns_two_sessions_later():
     x, z, R = made_up(2)
     a = st.increment(x, [z], R, OK, FAM)
