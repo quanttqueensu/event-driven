@@ -10,7 +10,8 @@ large loss that the sample happens to miss fools the p-value badly: with a 20% l
 and 25% of 60 (2026-12-26). So `crash_loss` is asked for, argued from what the trade is, and `after_crash` is the number to believe.
 
 READ `verdict`. The crash allowance, not the p-value, decides most small samples: with a possible 20% loss never seen, 30 dates need a mean of 2.2% an event and
-150 need 0.41%. So a version that misses is "cannot tell" unless even its best case is not worth having. It is never "no edge" just because the sample was short.
+150 need 0.41%. So a version that misses is "cannot tell" unless even its best case is not worth having. It is never "no edge" just because the sample was short: a trade that wins big once in twenty
+looks worthless until the win comes, so "no edge" also needs `big_win`, the most one event could make (review of 2026-12-26: 47% of such samples of 15 dates were called "no edge").
 """
 from __future__ import annotations
 
@@ -55,6 +56,13 @@ def _se(S, n):
     return np.sqrt(((S - n * S.sum() / n.sum()) ** 2).sum() * len(n) / (len(n) - 1)) / n.sum()
 
 
+def _best_case(S, n, win) -> float:
+    """The crash line turned round: the top of the mean's range, plus the wins that a sample this short could have missed."""
+    k = int((S / n >= win / 2).sum())
+    top = S.sum() / n.sum() + norm.isf(ALPHA) * _se(S, n)
+    return float(top + max(0.0, _unseen(len(n), k) - k / len(n)) * max(0.0, win - top))
+
+
 def _verdict(r, worth) -> str:
     if r.clusters < MIN_CLUSTERS:
         return "cannot tell: too few dates"
@@ -69,7 +77,7 @@ def _verdict(r, worth) -> str:
     return "pass" if r.without_best5 > 0 else "cannot tell: five trades made it"
 
 
-def test_events(E: pd.DataFrame, *, declared: int, crash_loss: float, worth: float = 0.0, reps: int = 4999, seed: int = 0) -> pd.DataFrame:
+def test_events(E: pd.DataFrame, *, declared: int, crash_loss: float, worth: float = 0.0, big_win: float | None = None, reps: int = 4999, seed: int = 0) -> pd.DataFrame:
     """One row a version. `E` has version, date, cluster, ret: one row an event, `ret` its return after costs and less its matched benchmark, higher = we made money.
 
     p_alone  chance of a mean this good if the event did nothing, for this version read by itself
@@ -79,12 +87,14 @@ def test_events(E: pd.DataFrame, *, declared: int, crash_loss: float, worth: flo
                  given how often half of it or more was seen: 3 more clusters if never, 3.7 more if once. At or below zero, the sample is too short to call the trade profitable, whatever p says
     dates_needed  clusters at which this same mean would clear the crash line, had no crash been seen; infinite when the mean is not positive
     even_clusters  how many equal clusters the sample is worth. One date holding a third of all events makes 60 clusters worth about 9, and then the p-value is too kind
-    best_case  the highest mean the sample still allows, at 95% confidence
+    best_case  the highest mean the sample still allows, at 95% confidence, if wins of `big_win` struck as often as `after_crash` lets losses strike. NaN without `big_win`
     verdict  "pass" needs p, after_crash and without_best5 together, on at least 12 even clusters. "no edge" needs best_case at or below `worth`, the smallest mean an event
-             you would trade for (0 unless you say). Everything else is "cannot tell", with the reason
+             you would trade for (0 unless you say). Without `big_win` it is never said. Everything else is "cannot tell", with the reason
     A version with fewer than 12 clusters gets p = NaN: not a fail, it cannot be judged."""
     if not np.isfinite(worth) or worth < 0:
         raise ValueError("worth is the smallest mean return an event you would trade for, 0 or more")
+    if big_win is not None and not (np.isfinite(big_win) and big_win > 0):
+        raise ValueError("big_win is the most one event could make, a positive fraction of the position")
     if not 0 < crash_loss <= 10:
         raise ValueError("crash_loss is a positive fraction of the position, such as 0.2 for a 20% loss")
     need = {"version", "date", "cluster", "ret"}
@@ -114,7 +124,7 @@ def test_events(E: pd.DataFrame, *, declared: int, crash_loss: float, worth: flo
         rows.append(dict(version=v, events=len(g), clusters=len(n), mean=m[0], t=t[0], without_best5=o[:-5].mean() if len(o) > 5 else np.nan, worst=o[0],
                          after_crash=m[0] - max(0.0, _unseen(len(n), k) - k / len(n)) * (crash_loss + m[0]),
                          dates_needed=np.ceil(_unseen(1e9) * 1e9 * (crash_loss + m[0]) / m[0]) if m[0] > 0 else np.inf,
-                         even_clusters=n.sum() ** 2 / (n ** 2).sum(), best_case=m[0] + norm.isf(ALPHA) * _se(S, n) if judged else np.nan,
+                         even_clusters=n.sum() ** 2 / (n ** 2).sum(), best_case=_best_case(S, n, big_win) if judged and big_win is not None else np.nan,
                          p_alone=(1 + (star >= t[0]).sum()) / (reps + 1) if judged else np.nan))
     R = pd.DataFrame(rows).set_index("version")
     joint = np.array([(1 + (best >= t).sum()) / (reps + 1) for t in R.t])

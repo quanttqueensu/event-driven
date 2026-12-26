@@ -85,12 +85,12 @@ def test_a_short_sample_is_never_called_no_edge_and_the_crash_line_sets_the_date
     r = ev.test_events(small, declared=1, crash_loss=0.2).iloc[0]
     assert r.p < 0.01 and r.verdict == "cannot tell: too few dates to rule out the crash" and r.dates_needed == 63      # 3.0 x (20% + 1%) / 1%
     assert ev.test_events(trades(g, C=70, per=4, edge=0.012, sd=0.005), declared=1, crash_loss=0.2).verdict.iloc[0] == "pass"
-    bad = ev.test_events(trades(g, C=60, per=4, edge=-0.02, sd=0.01), declared=1, crash_loss=0.2).iloc[0]
+    bad = ev.test_events(trades(g, C=60, per=4, edge=-0.02, sd=0.01), declared=1, crash_loss=0.2, big_win=0.2).iloc[0]
     assert bad.verdict == "no edge" and bad.best_case < 0 and np.isinf(bad.dates_needed)
     flat = trades(g, C=200, per=4, sd=0.01)
     flat["ret"] -= flat.ret.mean()
     assert ev.test_events(flat, declared=1, crash_loss=0.2).verdict.iloc[0] == "cannot tell: could be luck"
-    assert ev.test_events(flat, declared=1, crash_loss=0.2, worth=0.005).verdict.iloc[0] == "no edge"
+    assert ev.test_events(flat, declared=1, crash_loss=0.2, worth=0.005, big_win=0.2).verdict.iloc[0] == "no edge"
 
 
 def test_one_date_that_holds_most_events_is_not_sixty_dates():
@@ -98,3 +98,14 @@ def test_one_date_that_holds_most_events_is_not_sixty_dates():
     E = pd.concat([trades(g, C=60, per=2, edge=0.05), trades(g, C=1, per=100, edge=0.05)])
     r = ev.test_events(E, declared=1, crash_loss=0.2).iloc[0]
     assert r.clusters == 60 and r.even_clusters < 12 and r.verdict == "cannot tell: a few dates hold most of the events"
+
+
+def test_a_rare_big_win_that_has_not_come_yet_is_not_called_no_edge():
+    g, said, unstated = np.random.default_rng(8), 0, 0
+    for C in (15, 30, 60):
+        for _ in range(100):
+            y = np.where(g.random(C) < 0.05, 0.2, -0.005) + 0.002 * g.standard_normal(C)                    # worth +0.5% an event
+            E = pd.DataFrame(dict(version=0, date=CAL[np.arange(C) * 20], cluster=np.arange(C), ret=y))
+            said += ev.test_events(E, declared=1, crash_loss=0.2, big_win=0.2, reps=99).verdict.iloc[0] == "no edge"
+            unstated += ev.test_events(E, declared=1, crash_loss=0.2, reps=99).verdict.iloc[0] == "no edge"
+    assert said <= 3 and unstated == 0

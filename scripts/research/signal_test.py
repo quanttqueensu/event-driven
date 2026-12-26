@@ -7,6 +7,8 @@ earns after costs inside the real book is the second question, answered with `ba
 
 THE NUMBER TESTED. Each session, `increment` builds the least risky portfolio that is long what the input likes and has no exposure at all to the
 signals already traded, nor to any family of funds. Its return is what the input adds. An input that repeats today's signal earns nothing here.
+The removal is close, not perfect: when volatility moves over time, today's signal times volatility still scored about 1.4 in made-up worlds (review of 2026-12-26). So
+beside every pass, run signal x volatility through the same test and print its t. An input that only just beats that control is not new.
 
 THE COUNT. Every version any team declares goes in one folder, one file each, BEFORE its return is computed. `score` corrects for all of them, those
 never sent back included. A direction is part of the declaration: a version that fails cannot be sold the other way round without counting again.
