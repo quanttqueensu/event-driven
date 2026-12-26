@@ -205,6 +205,19 @@ def null_best_t(D, *, worlds: int, reps: int, mean_block: float, world_block: fl
     return tuple(np.array(best).T)
 
 
+def streak_ratio(D, span: int = 60) -> np.ndarray:
+    """Variance of each column's `span`-session sums over what independent sessions would give: about 1 without streaks. THE LIMIT OF THIS MODULE: gains and losses that
+    run in streaks of about 60 sessions make `calibrated` name a false winner in 21% to 35% of worlds, even with 250-session world blocks, because one
+    history holds too few streaks to measure (independent review, 2026-12-26). Above about 1.5 at 60 or 120 sessions, do not trust the 5%."""
+    X = _matrix(D)
+    if len(X) < 5 * span:
+        raise ValueError(f"{len(X)} sessions are too few to look for streaks of {span}")
+    X = X - X.mean(0)
+    c = np.vstack([np.zeros((1, X.shape[1])), np.cumsum(X, 0)])
+    v = ((c[span:] - c[:-span]) ** 2).mean(0) / (span * (1 - span / len(X)))    # overlapping sums of a series whose own mean was removed
+    return np.divide(v, (X ** 2).mean(0), out=np.full(X.shape[1], np.nan), where=X.std(0) > 0)
+
+
 def calibrated(t, null) -> np.ndarray:
     """p-value of each t against the best t in worlds where nothing works. This is the number the 5% bar reads. One step, so slightly strict."""
     b = np.asarray(null, dtype=float)

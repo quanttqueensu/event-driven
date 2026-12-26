@@ -152,7 +152,7 @@ def commission(dw, px, capital, *, close_fee=0.0010):
     return fixed.sum(1) / capital, tier.sum(1) / capital
 
 
-def run(p: Panel, rows: list[dict], *, capital: float, mult: float, cap: float, vol_target: float, start=None, src=None, keep=False) -> dict:
+def run(p: Panel, rows: list[dict], *, capital: float, mult: float, cap: float, vol_target: float, start=None, src=None, tilt=None, keep=False) -> dict:
     """Every version from the panel's first row; output from `start`. Arrays are (sessions, versions), fractions of capital, costs positive.
 
     gross     total return of the held book
@@ -160,8 +160,12 @@ def run(p: Panel, rows: list[dict], *, capital: float, mult: float, cap: float, 
     borrow    the short book at `fee`, calendar days; `uncovered` is the short weight with no measured fee, never charged as zero silently
     largest   the biggest single position, as a fraction of capital
     unpriced  weight ordered on a session with no price, which carries no commission here; `unblended` see `targets_row`
+    `tilt` (sessions, versions, funds) is a weight added to each version's target on the row it was decided, before the band, zero on a thin session;
+    None is today's book exactly. It is how an input that passed `signal_test` is tried inside the real book.
     `src` (sessions, versions) names the row each version's signal is read from; None is its own row. `keep` also returns T and H."""
     a, V, (Tn, N) = _params(rows), len(rows), p.disc.shape
+    if tilt is not None and (np.shape(tilt) != (Tn, V, N) or not np.isfinite(tilt).all()):
+        raise ValueError(f"tilt must be a finite ({Tn}, {V}, {N}) array, one row per session of the panel")
     ret0, tot, px = np.nan_to_num(p.ret), p.total, p.px
     G = np.eye(p.family.max() + 1)[p.family]
     fee, nofee = np.nan_to_num(p.fee) / 100.0, ~np.isfinite(p.fee)
@@ -188,6 +192,8 @@ def run(p: Panel, rows: list[dict], *, capital: float, mult: float, cap: float, 
         # decide on t
         T, thin, out["unblended"][t] = targets_row(p, a, t, np.full(V, t) if src is None else src[t], vol_target, prevT, ret0, G)
         prevT = T
+        if tilt is not None:
+            T = T + np.where(thin[:, None], 0.0, tilt[t])
         g = T - cur
         mv = np.abs(g) > a["band"][:, None]
         cur = np.where(mv, T - np.sign(g) * a["band"][:, None], cur)

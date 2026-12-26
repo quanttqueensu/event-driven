@@ -102,3 +102,15 @@ def test_every_setting_must_be_stated():
     del r["band"]
     with pytest.raises(ValueError, match="missing"):
         bb.run(panel(60), [r], **KW)
+
+
+def test_no_tilt_is_todays_book_and_a_tilt_is_held_and_earned_two_sessions_later():
+    p, r = panel(), {**DEP, "thin": "hold", "min_names": 1}
+    a, z = bb.run(p, [r], keep=True, **KW), np.zeros((len(p.index), 1, len(p.names)))
+    b = bb.run(p, [r], tilt=z, keep=True, **KW)
+    assert all(np.array_equal(a[k], b[k]) for k in ("gross", "fixed", "tiered", "borrow", "H"))
+    z[400, 0, 3] = 0.5
+    c = bb.run(p, [r], tilt=z, keep=True, **KW)
+    assert np.flatnonzero(np.abs(c["H"] - a["H"]).sum((1, 2)))[0] == 400 and np.flatnonzero(c["gross"] != a["gross"])[0] == 402
+    with pytest.raises(ValueError, match="tilt must be"):
+        bb.run(p, [r], tilt=z[1:], **KW)

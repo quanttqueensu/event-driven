@@ -121,3 +121,11 @@ def test_pick_leaves_out_near_copies():
     X = noise(3, common=0)
     X = np.column_stack([X, X[:, 0] * 1.01])
     assert mc.pick([0, 3, 1, 2], X, most=3) == [0, 1, 2]
+
+
+def test_long_streaks_are_flagged_and_independent_days_are_not():
+    g = np.random.default_rng(3)
+    a = g.standard_normal((2400, 40))
+    slow = np.repeat(g.standard_normal((40, 40)), 60, axis=0)
+    r, q = mc.streak_ratio(a), mc.streak_ratio(a + 0.25 * slow)
+    assert 0.85 < np.median(r) < 1.15 and (r > 1.5).mean() <= 0.15 and np.median(q) > 2
