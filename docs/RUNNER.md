@@ -86,6 +86,7 @@ every 30 min  python3 -m quantt.session run --book cef --scheduled
 |---|---|---|
 | `quantt/broker/alpaca.py` | The REST client: account, positions, orders (list/submit), clock, calendar, assets, account activities, end-of-day portfolio history, stock auctions and corporate actions (data API). Retries only idempotent GETs. | Decides anything. Holds a default for a missing field. |
 | `quantt/session/decide.py` | Pure function: sleeve targets + holdings + equity + last closes → order list. Whole shares, netting, flip split, shortability. | Touches the network. |
+| `quantt/session/floor_cap.py` | Applies the spec's `min_trade_usd` inside the gross cap, and writes a skipped name's target as its holding so the twin skips it too. At 0 (both specs) it is `decide` alone. | Changes a plan when the minimum is 0. |
 | `quantt/session/gate.py` | Pure checks → a list of refusals. | Transmits. |
 | `quantt/session/run.py` (+ `__main__.py`) | Orchestration of the session above; the only caller of `submit_order`. | Transmits when any gate refuses. |
 | `quantt/session/nav_gate.py` | The stale-NAV gate (step 1b): finds each NAV(D) equal to the previous NAV or to CEFConnect's NAV(D-1), reads CEFConnect, replaces stale copies in the NAV panel through the logged fallback, defers or holds the unverified, records every check. Under `wait` (2026-11-24) it reads no CEFConnect, defers on a repeat through the evening slots and, from the 06:00 cutoff, lets the decide go ahead as is. | Transmits. Decides a target. Writes the panel or holds a name under `wait`. |
@@ -696,7 +697,8 @@ books run byte-identically, and the twin only imports their checks and the ledge
   refused, hand-edited, stale (as-of not the session before F) or halted (`ops/HALT_<book>.md`,
   `<state>/HALT`) HOLDS that book at the twin ledger's shares. Labelled differences from the
   Alpaca books: the twin trades to target where the core skipped an unborrowable short, deferred
-  a flip, dropped a sub-`min_trade_usd` delta or scaled to Alpaca's buying power.
+  a flip or scaled to Alpaca's buying power. A sub-`min_trade_usd` name keeps its holding as its
+  target (`floor_cap.py`), so the twin skips it too.
 - **Slugs** (`quantt.twin.ledger_view`, the switch build's only read): `cef`, `c4`,
   `events/<sleeve>`, and `legacy`, the account's positions at the epoch (`epoch`, once),
   flattened by the first session in the same order list as the books' openings.
