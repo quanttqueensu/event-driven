@@ -268,7 +268,8 @@ def test_whole_shares_before_the_verify_hold_every_book_until_the_entry_is_taken
         assert got.returncode == 1 and "RMT is not in quarantine" in got.stderr
         got = printed(st, take_out, STK="RVT")
         assert got.returncode == 0 and got.stdout == "taken out: RVT | still in quarantine: none\n", got.stderr
-    assert run.send(d) == (0 if taken_out else run.EXIT_NOTHING), out.getvalue()
+    # an empty list with every book held is REFUSED, not "nothing to send", so a later slot looks again (run.py `no_plans`)
+    assert run.send(d) == (0 if taken_out else run.EXIT_REFUSED), out.getvalue()
     assert [(s, o.action, o.totalQuantity) for _, s, o in w.placed[n:]] == ([("PDI", "BUY", 10)] if taken_out else [])
 
 
