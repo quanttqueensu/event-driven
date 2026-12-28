@@ -10,7 +10,7 @@
  "refresh": [],
  "fill": "next_close",
  "notional_usd": 1000000,
- "started": "2026-12-28",
+ "started": "2026-12-29",
  "enabled": true,
  "public": false,
  "compare_to": "units_exdate_before_after"
