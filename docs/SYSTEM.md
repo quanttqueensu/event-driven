@@ -1342,6 +1342,25 @@ built with the switch off.
 |---|---|
 | Whether to turn the hold rule on | **"set hold_one_name to true on the paper account once its order-safety review passes. Record it in docs/SYSTEM.md §5 and aim to have it installed before the 29 December session."** It covers the paper account only. It is not a go to arm: the installer writes `DRY_RUN=1` and the twin is then armed on `order-approver`'s recorded GO (the section above), while moving only the twin's clone to a new tag leaves it as it was, armed or not (`docs/RUNBOOK.md` §9.3). What the rule holds, its limits, and the way back: `docs/RUNBOOK.md` §9.7 |
 
+### Team lead, 2026-12-28 — paper sends from now on, and the price of STK's share payment
+
+Two decision cards in the project thread, answered by the team lead after that day's send had not happened: the
+approver had given its GO, and the session that was to switch the send on was blocked by its own permissions.
+
+| question | ruling |
+|---|---|
+| "Let me turn the paper send on for Tuesday, or from now on?" (17:20 New York) | **"From now on".** The card beside it: "You asked for every strategy to trade. Nothing was sent today, because your Mac's permissions blocked turning sending on and no approval came by 3:30 PM ET. Every paper session can trade without you, until you say stop." What it listed to approve, as the session that wrote the card gives it: "On the trading machine, set DRY_RUN=0 for quantt-twin-send and approve that day's exact order list, only after the separate order check records a GO on it. Turn sending off again after 4:00 PM ET. IBKR paper account only." So each session needs its own recorded GO of `order-approver` on that day's list, and the send is off again after the close; until the team lead says stop. It adds to 2026-12-24's rows above and changes nothing about real money |
+| "Publish STK's record under the changed rule?" (17:21 New York) | **"Use the stricter test".** STK's special distribution of December 2026, and only that, may be recorded at the price the fund's own filed plan fixes when the fund has published none, under five conditions (`docs/RUNBOOK.md` 9.10, which comes with the record). It replaces, for STK, the 2026-12-24 line that asked for a published price |
+
+### Team lead, 2026-12-28 — earnings drift closes, and who decides on the paper book
+
+Two messages in the project chat, word for word.
+
+| message | what it decides |
+|---|---|
+| 17:37 New York: **"Let’s get rid of earnings drift"** | The sleeve `pead_small_long` closes in the paper events book: everything it holds is sold, its part of the shared IWM hedge is bought back, and its record is kept. Planned for the session of 2026-12-30, with 2026-12-31 and 2027-01-04 in reserve. The change to the book's file has its own review, and the order list its own GO from `order-approver` |
+| 17:38 New York: **"I though I said fully be autonomous, agents and workers should answer this with data backed decisions to make more returns and alpha for the portfolio"** | *A reading, by the project's coordinator and its CIO (Claude sessions), not the team lead's words:* the CIO decides the sizes, swaps and dates of the paper book, from data. It does not cover real money, broker accounts, deleting data or publishing, and it changes no check: the independent review, `order-approver`'s GO and every limit stand |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |
@@ -1414,3 +1433,5 @@ built with the switch off.
 | 2026-12-23 | §5 records the team lead's go to hold TY's distribution paid in shares apart and install it before the 15:30 send, with TY held and every other name trading. | team lead, in the session |
 | 2026-12-24 | §5 records the team lead's ruling on the paper books: `order-approver` gives the go before a paper book is armed; real money is unchanged. | team lead, in the session |
 | 2026-12-24 | §5 records the team lead's ruling of 2026-12-24 to turn the hold rule (`hold_one_name`) on for the paper account once its order-safety review passes. | team lead, in the session |
+| 2026-12-28 | §5 records "From now on" for the daily paper sends, each on that day's recorded GO and off after the close, and the stricter test for STK's share payment. | paper sends, for the team lead |
+| 2026-12-28 | §5 records the close of the earnings-drift sleeve in the paper events book, and the message on data-backed decisions with the reading taken of it. | the paper book, for the team lead |

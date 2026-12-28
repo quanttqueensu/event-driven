@@ -7364,3 +7364,34 @@ that adds it does not exist when it is written.
 - source: `ops/twin/ibkr_twin.json` @ `7b599de2`; `quantt/twin/hold_one.py` @ `7b599de2`; the reviewers' verdicts of 2026-12-24 (a private file) and the release session's read-backs of 2026-12-25
 - supports: §5
 - status: current; it is the entry on the review and the install that E-2026-12-24-20 announced
+
+### E-2026-12-28-01 · Incident: no paper order was sent on 2026-12-28; the approver had said GO for the core book, and the session that was to switch the send on was blocked by its own permissions
+- kind: incident
+- era: ALPACA
+- date: 2026-12-28
+- figures:
+  - `order-approver` gave a GO at 13:03 ET for one exact list, the core book's 13 orders, on release-20261228-2, with three conditions: the send tied to that list, the send off again after the close, and no other list approved if a slot refused [V]
+  - the C4 book and the events book were held all day by the hold rule: IBKR showed STK at a figure the ledger does not have, from the first reading of the day [V]
+  - the recheck at 14:56 ET gave the same list, both clones clean at their tags and the Gateway logged in [V]
+  - the switch-on (`DRY_RUN=0` in the twin's send unit, then the approval of that list) was tried twice at about 14:57 ET, and Claude Code's auto mode on the laptop refused it both times. It was not tried another way. The team lead was asked in the project, and no answer came before the last slot. A permission given on the laptop after the slots was not used [V]
+  - the 15:30 slot built the same 13 orders and refused on `dry_run` alone; the 15:34 and 15:40 slots were idle. No `STARTED` and no `APPROVED` file exists for the day, and the 15:15 probe showed 0 open orders and 0 executions [V]
+  - the evening: the twin's verify wrote FAIL, "not sent by choice (dry_run)" with STK held back. A deliberate stop alone reads PASS; the held name makes it FAIL. The ledger stays at the session of 2026-12-24, nothing is left to book, and the books' own verify jobs ended with exit 0 [V]
+  - what it cost: the books' holdings are one session behind their plans. The difference in P&L is not measured [U]
+  - what changes: the team lead's "From now on" (E-2026-12-28-02). The laptop's permission still has to allow the step, and the rule for it was not saved in the settings when they were read at 17:48 ET [V]
+- source: `quantt/twin/run.py` @ `2bd69eeb`; the machine's records of the day, read only (the twin's `send_1530.json`, `verify.json`, the 15:15 probe); the approver's record (a private file)
+- supports: §5
+- status: current
+
+### E-2026-12-28-02 · Rulings of 2026-12-28: paper sends from now on, the stricter test for STK's share payment, and earnings drift closed
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-28
+- figures:
+  - "From now on" (17:20 ET, a decision card): every paper session may be sent without the team lead, each only after `order-approver` has recorded a GO on that day's exact list, with the send off again after 16:00, on the IBKR paper account only, until the team lead says stop [V]
+  - "Use the stricter test" (17:21 ET, a decision card): STK's distribution of December 2026 may be recorded at the price the fund's own filed plan fixes, under five conditions. The rule had been changed after two refusals, and the card said so. A checker who was not given our price confirmed it, and a separate release check said GO [V]
+  - "Let’s get rid of earnings drift" (17:37 ET, project chat): `pead_small_long` closes in the paper events book, planned for the session of 2026-12-30, with 2026-12-31 and 2027-01-04 in reserve. Its record is kept. The change is not made yet: it has its own review and its own order check [V]
+  - "I though I said fully be autonomous, agents and workers should answer this with data backed decisions to make more returns and alpha for the portfolio" (17:38 ET, project chat). Reading taken by the project's coordinator and its CIO, both Claude sessions, not the team lead's words: the CIO decides sizes, swaps and dates of the paper book from data. No check, limit or real-money rule changes [S]
+  - state when this was written: the STK record is on pull request 176 and tag release-20261229-1, not installed; the twin's clone is on release-20261228-2 with the send off [V]
+- source: the team lead's answers and messages in the project, 2026-12-28; `docs/SYSTEM.md` §5; `docs/RUNBOOK.md` @ `62b59dea`
+- supports: §5
+- status: current
