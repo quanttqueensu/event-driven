@@ -35,7 +35,7 @@ dated: Yahoo serves a row dated D carrying D-1's NAV
 pre-send check in `extras["nav_hold"]`: each keeps its current shares and leaves
 the cross-section (`_nav_hold`). Absent, nothing changes.
 
-TWO CONSTRAINTS SIT ON TOP OF THE SIGNAL, and both are OFF unless the frozen spec
+FOUR CONSTRAINTS SIT ON TOP OF THE SIGNAL, and each is OFF unless the frozen spec
 turns them on. Neither is a return idea; each removes a way this book has been
 measured to go wrong.
 
@@ -61,6 +61,11 @@ measured to go wrong.
                       `max_gross_stress` scales the held book down -- never up,
                       never flat -- until it fits.
                       `ng/05_research_no_borrow_rescore.md` §6.2, §8.2.
+
+  `max_name_weight`,  Ceilings on the TARGET, before the band: the most one fund may
+  `cap_target_gross`  be, and the same gross ceiling applied where the band can still
+                      respect it (`_cap_names`; the CEILINGS block in
+                      `target_positions`). Added 2026-12-28, in no released spec.
 
 FOUR MORE OPTIONAL KEYS LET A SECOND SPEC REUSE THIS SLEEVE (C4 deployment
 plan, results/cef/C4_DEPLOY_PLAN_2026-10-27.md §1 row 1, added 2026-10-27).
@@ -200,7 +205,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ..registry import (CEF_MASK_KEYS, cef_below_min_names, cef_below_min_names_floor,
+from ..registry import (CEF_MASK_KEYS, cef_ceilings, cef_below_min_names, cef_below_min_names_floor,
                         cef_level_signal, cef_mask_flag, cef_optional_keys,
                         cef_panel_source, cef_sizing_multiplier, register)
 from ..sleeve import ETF, FLAT, LONG, OK, SHORT, HALVE, KILL
@@ -310,6 +315,38 @@ def _cap_net_group_weight(w: pd.Series, side: dict, k: float) -> tuple[pd.Series
         if out[c] != 0:
             out[c] = out[c] + d_t
     return out, True
+
+
+def _cap_names(w: pd.Series, cap: float) -> "tuple[pd.Series, list]":
+    """Hold every target within +/- `cap`, then shrink the larger side until longs equal shorts.
+
+    WHY. The vol scalar sizes the BOOK. With the $2m volume floor the book is invested on days with few
+    eligible funds, and on those days one fund can carry most of a side. Nothing on the live path bounded
+    that: a single fund's bad week was the largest loss the account could take without the gross ceiling
+    ever binding.
+
+    WHY THE LARGER SIDE SHRINKS and the clipped weight is not handed to other funds: spreading it would push
+    more funds towards the ceiling and raise bets the signal did not ask for. Shrinking keeps longs equal to
+    shorts and can only reduce gross, so the ceiling holds after it.
+
+    The band runs after this. A held position may therefore sit above `cap` by up to the band width, as any
+    held position may sit away from its target by that much.
+
+    Returns `(weights, clipped names)`. Untouched, the same object, when nothing is above the ceiling."""
+    if not (cap > 0):
+        raise ValueError(f"max_name_weight must be > 0, got {cap}")
+    if not np.isfinite(w.to_numpy(dtype=float)).all():
+        raise ValueError("cef max_name_weight: a target weight is not finite; nothing decided")
+    over = sorted(w.index[w.abs() > cap])
+    if not over:
+        return w, []
+    c = w.clip(-cap, cap)
+    longs, shorts = float(c[c > 0].sum()), float(-c[c < 0].sum())
+    if not (longs > 0 and shorts > 0):
+        raise ValueError(f"cef max_name_weight: the target has no {'longs' if not longs > 0 else 'shorts'} "
+                         f"to balance against; nothing decided")
+    k = min(longs, shorts)
+    return c.where(c < 0, c * (k / longs)).where(c >= 0, c * (k / shorts)), over
 
 
 def _cap_gross(w: pd.Series, cap: float) -> tuple[pd.Series, float]:
@@ -631,6 +668,7 @@ class CEFDiscountSleeve(Sleeve):
         super().__init__(spec, capital_usd)
         cef_optional_keys(self.frozen)
         cef_sizing_multiplier(self.frozen)      # a malformed multiplier refuses at construction
+        cef_ceilings(self.frozen)               # so does a malformed ceiling
         cef_level_signal(self.frozen)           # so does a malformed level_signal or family map
         cef_below_min_names_floor(self.frozen)  # and a floor beside the wrong rule (CEF trial 55)
         if account is not None and not (type(account) is str and account == "paper"):
@@ -729,6 +767,11 @@ class CEFDiscountSleeve(Sleeve):
         """
         v = self.frozen.get("max_gross_stress")
         return None if v in (None, "") else float(v)
+
+    @property
+    def _ceilings(self) -> dict:
+        """{"name", "target_gross"}: two ceilings on the target. ABSENT MEANS TODAY (`registry.cef_ceilings`)."""
+        return cef_ceilings(self.frozen)
 
     @property
     def _sizing_multiplier(self) -> "float | None":
@@ -1437,6 +1480,25 @@ class CEFDiscountSleeve(Sleeve):
         if group_cap is not None:
             w, gcap_bound = _cap_net_group_weight(w, self._groups(), group_cap)
 
+        # ---- CEILINGS ON THE TARGET (max_name_weight, cap_target_gross) --------
+        # Both act on the FINAL target, before the band, so the band moves the book
+        # towards something it is allowed to hold. Until now only the held book was
+        # capped, after the band: on a day the target's gross stood above the ceiling
+        # the band traded names out towards that target and the cap then scaled every
+        # line back, which is trading that undoes itself and pays commission both ways.
+        # The cap on the held book below is unchanged and stays as the margin backstop.
+        # Name ceiling first: it can only lower gross, so the gross ceiling after it
+        # still binds on what is left. Units: the keys are multiples of the ACCOUNT's
+        # NAV and `w` is the unit book, so each is divided by the sizing multiplier, as
+        # the held-book cap is.
+        ceil = self._ceilings
+        m_ceil = self._sizing_multiplier or 1.0
+        clipped, target_scal = [], 1.0
+        if ceil["name"] is not None:
+            w, clipped = _cap_names(w, ceil["name"] / m_ceil)
+        if ceil["target_gross"]:
+            w, target_scal = _cap_gross(w, self._max_gross_stress / m_ceil)
+
         # ---- NO-TRADE BAND ---------------------------------------------------
         # Applied HERE and not earlier: the min-weight block above re-neutralises
         # and re-normalises to unit gross, which would silently undo the band.
@@ -1611,6 +1673,11 @@ class CEFDiscountSleeve(Sleeve):
             cap_tag += f" gmax={gross_cap:.4f}"
             if gross_scal != 1.0:
                 cap_tag += f"*x{gross_scal:.4f}"
+        # After `gmax`, which ops/prod_state.py reads by position.
+        if ceil["name"] is not None:
+            cap_tag += f" nmax={ceil['name']:.4f}" + (f"*{','.join(clipped)}" if clipped else "")
+        if ceil["target_gross"]:
+            cap_tag += " gtarget" + (f"*x{target_scal:.4f}" if target_scal != 1.0 else "")
         # The multiplier is named in every reason when it changes the book; at
         # exactly 1.0 (and absent) the reasons are today's.
         if m_size is not None and m_size != 1.0:
