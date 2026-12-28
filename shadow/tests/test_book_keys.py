@@ -17,6 +17,8 @@ BASE = {"slug": "t1", "card": "none", "signal": "shadow.tests._signals:last_retu
         "panels": {}, "refresh": [], "notional_usd": 1_000_000, "started": "2026-01-05", "enabled": True}
 # 2026-12-29, the ex-date books in few names: pinned in test_cef_exdate_few.py
 LATER += ("cef_exdate_after_few", "cef_exdate_before_after_few", "units_exdate_before_after_few")
+# the fund book hedged with one ETF, on `shadow` since 2026-12-24: pinned in test_cef_exdate.py
+LATER += ("cef_exdate_after_pcef",)
 
 
 def _write(d, **over):

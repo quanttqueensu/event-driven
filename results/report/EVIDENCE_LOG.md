@@ -7371,9 +7371,10 @@ that adds it does not exist when it is written.
 - date: 2026-12-28
 - figures:
   - new: `shadow/signals/cef_exdate_few.py` and the books `cef_exdate_after_few`, `cef_exdate_before_after_few`, `units_exdate_before_after_few`, private, each paired on the private scoreboard with the sleeve that trades today [V]
-  - `ops/sleeves/events_sleeves.json`, `quantt/` outside its tests, and `shadow/signals/cef_exdate.py` are byte-identical before and after; a test asserts that no listed sleeve reads the new module [V]
+  - they start on 2026-12-29 [V]; `cef_exdate_after_pcef`, on the branch `shadow` since 2026-12-24, is brought to `main` unchanged with its signal function and tests [V]
+  - `ops/sleeves/events_sleeves.json` and `quantt/` outside its tests are byte-identical before and after, and `shadow/signals/cef_exdate.py` gains lines and loses none; a test asserts that no listed sleeve reads the new module [V]
   - the move of a live sleeve onto one of these books is rehearsed on the released book file in `quantt/sleeves/tests/test_exdate_few_swap.py`: the old positions close, one set of orders, inside the limits. It is not made here [V]
   - not done: the books start when the first commit reaches the branch `shadow`; the ten clean sessions of the promotion rule come after that; any change of what trades is the team lead's [U]
-- source: `shadow/signals/cef_exdate_few.py` @ `4d224970`; `quantt/sleeves/tests/test_exdate_few_swap.py` @ `e8d9d3c0`
+- source: `shadow/signals/cef_exdate_few.py` @ `f4b758bb`; `quantt/sleeves/tests/test_exdate_few_swap.py` @ `e8d9d3c0`
 - supports: §5
 - status: current

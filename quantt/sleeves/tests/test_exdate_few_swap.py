@@ -63,6 +63,19 @@ def test_the_swap_closes_the_old_sleeves_and_opens_the_new_one_in_one_set(tmp_pa
     assert len(orders) <= cfg.max_orders and len({(o.symbol, o.leg) for o in orders}) == len(orders)
 
 
+def test_the_swap_to_the_one_etf_hedge_leaves_the_shorts_and_one_long(tmp_path):
+    """The hedge book's own swap: PCEF is new to the account, is half the sleeve, and sits inside max_name_usd."""
+    cfg = _swapped(tmp_path, ["cef_exdate_after_cap", "cef_exdate_before_after_cap"],
+                   [("cef_exdate_after_pcef", 132_000.0, 33_000.0)])
+    p, closes = _panels(NAMES[1::2][:25]), {**dict.fromkeys(NAMES, 10.0), base.LONG_ETF: 20.0}
+    held = {"cef_exdate_after_cap": net.sleeve_targets(base.after_capped(ASOF, p).to_dict(), 33_000.0, closes, {},
+                                                       lambda s: True, lambda s: True)[0]}
+    nt, after, orders, factor = _decide(cfg, held, {"cef_exdate_after_pcef": base.after_capped_pcef(ASOF, p).to_dict()},
+                                        closes, cfg.min_order_usd)
+    assert factor == 1.0 and nt[base.LONG_ETF] == 825 and [s for s, q in after.items() if q > 0] == [base.LONG_ETF]
+    assert sum(q < 0 for q in after.values()) == 25 and 825 * 20.0 <= cfg.max_name_usd
+
+
 def test_why_the_setting_is_not_raised_instead_a_small_position_would_be_stranded(tmp_path):
     """The rule this module exists to avoid: at a $900 `min_order_usd` the order path holds what it
     should close. If decide.py ever lets closing orders through, this fails and the docstring is due a change."""
