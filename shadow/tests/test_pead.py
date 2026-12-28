@@ -100,6 +100,23 @@ def test_a_forecast_near_zero_is_no_signal_and_the_later_release_wins():
     assert sig.surprises(two, DAYS[30])["S000"] == pytest.approx(4.0)             # the later one is not known yet
 
 
+def test_a_name_that_is_leaving_is_out_from_its_date_and_not_bought_back(monkeypatch):
+    ev = pd.concat([_ev(), _ev(day=DAYS[30], seen=DAYS[31], base=3.0)])             # a second release would bring it back
+    assert "S059" in _w(DAYS[20], ev=ev).index and "S059" in _w(DAYS[31], ev=ev).index
+    monkeypatch.setattr(sig, "LEAVING", {"S059": (DAYS[20], "a test")})
+    assert "S059" in _w(DAYS[19], ev=ev).index
+    for d in DAYS[20:71]:
+        w = _w(d, ev=ev)
+        assert "S059" not in w.index and (w > 0).sum() == 6 and "S053" in w.index   # the next name takes its place
+
+
+def test_olin_is_out_from_the_decision_that_fills_on_30_december():
+    day, why = sig.LEAVING["OLN"]
+    assert day == dt.date(2026, 12, 29) and next_trading_day(day) == dt.date(2026, 12, 30) and "https://" in why
+    ev = _ev(n=1, day=dt.date(2026, 12, 1), seen=dt.date(2026, 12, 2), base=2.0).assign(symbol="OLN")
+    assert "OLN" in sig.surprises(ev, dt.date(2026, 12, 28)) and "OLN" not in sig.surprises(ev, day)
+
+
 def test_deleting_later_rows_leaves_the_decision_unchanged():
     ev = pd.concat([_ev(), _ev(day=DAYS[30], seen=DAYS[31], base=3.0)])
     px = _px(sorted(set(ev["symbol"])))

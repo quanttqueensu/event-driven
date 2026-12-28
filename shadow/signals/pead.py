@@ -29,6 +29,11 @@ D of $5 or more and a 21-session average dollar volume of $500,000 or more (at l
 sessions of history). The size limit and the company filter are applied at fetch. Symbols
 in the desk's closed-end fund and unit universes are left to their own books.
 
+LEAVING. A stock about to change its symbol in a merger has no signal from the decision date
+listed for it, so the book sells it at the next close, while the old symbol still prints, and
+does not buy it back. The engine converts no merger: a held symbol without a close leaves the
+book's whole session unmeasured.
+
 CAPACITY, from the card: at $1M the median position was 0.14% of a day's volume.
 """
 from __future__ import annotations
@@ -45,6 +50,10 @@ from ops.schedule.nyse_calendar import next_trading_day
 HEDGE = "IWM"
 HOLD, TAIL, MIN_NAMES = 40, 0.10, 50
 MIN_PRICE, MIN_ADV, ADV_WINDOW, MIN_ADV_DAYS, MIN_ABS_FORECAST = 5.0, 500_000.0, 21, 10, 0.05
+# {symbol: (the first decision date without it, why)}: see LEAVING above
+LEAVING = {"OLN": (dt.date(2026, 12, 29), "merger with Huntsman expected to close 2027-01-04, trading as OHN from 2027-01-05: "
+                   "https://www.morningstar.com/news/pr-newswire/20261218ny22847/"
+                   "olin-and-huntsman-announce-expected-january-4-closing-date-for-merger")}
 PX, EVENTS = "px", "earnings"
 OTHER_UNIVERSES = ("cef_v1", "units_v1")
 
@@ -84,6 +93,8 @@ def surprises(events: pd.DataFrame, asof: dt.date) -> dict:
         sym, day = r["symbol"], pd.Timestamp(r["day"]).date()
         est, rep = float(r["eps_estimate"]), float(r["reported_eps"])
         if sym == HEDGE or sym in skip or not math.isfinite(est) or not math.isfinite(rep) or abs(est) < MIN_ABS_FORECAST:
+            continue
+        if sym in LEAVING and asof >= LEAVING[sym][0]:
             continue
         if not live(day, asof):
             continue
