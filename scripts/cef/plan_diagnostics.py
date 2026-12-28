@@ -166,7 +166,10 @@ def adv():
     """PLAN.md 2.4 -- the ADV floor is sized for a much larger book than ours."""
     px, _, vol = panel()
     a = (px * vol).rolling(63, min_periods=21).mean().loc["2026":].mean().dropna()
-    print("63-day ADV, 2026 average. The floor is min_adv_usd = $3.0m.\n")
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
+    from scripts.cef.spec import MIN_ADV_USD
+    print(f"63-day ADV, 2026 average. The floor is min_adv_usd = ${MIN_ADV_USD / 1e6:.1f}m.\n")
     for thr in (3.0, 2.0, 1.5, 1.0, 0.5):
         k = a[a >= thr * 1e6]
         print(f"  >= ${thr:>4.1f}m : {len(k):2d} names  "

@@ -487,4 +487,5 @@ def test_the_frozen_spec_carries_the_adopted_key_with_its_note():
     # 2026-11-01 (CEF trial 53): v8 added `sizing_multiplier` only and superseded v7; 2026-11-02
     # (amendment 1): v9 changes its value only and supersedes v8. group_cap is still absent
     # (asserted above). The multiplier's own note is tested in test_sizing_multiplier.py.
-    assert spec["_supersedes"] == "cef_discount.v8.20261101"
+    # 2026-12-24: v10 lowers `min_adv_usd` only and supersedes v9 (test_core_volume_floor.py).
+    assert spec["_supersedes"] == "cef_discount.v9.20261102"

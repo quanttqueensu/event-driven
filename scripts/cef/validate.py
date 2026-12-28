@@ -58,10 +58,11 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 from src.backtest.cost_model import SCENARIOS  # noqa: E402
 from src.backtest.guard import LookaheadError  # noqa: E402
+from scripts.cef.spec import MIN_ADV_USD as MIN_ADV  # noqa: E402  (was a 3.0e6 literal until 2026-12-24)
 
 OUT = REPO / "results/cef"
 CM = SCENARIOS["base"]
-WIN, HOLD, MIN_ADV = 252, 5, 3.0e6
+WIN, HOLD = 252, 5
 
 # EXECUTION LAG. Decide at t, MOC fill at t+1's close, earn the t+2 return.
 # This is harness rule H1 and it is not a tuning knob -- _assert_exec_lag()

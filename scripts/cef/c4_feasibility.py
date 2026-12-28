@@ -193,8 +193,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.parse_args(argv)
     from scripts.cef import band_frontier as bf
-    from scripts.cef.spec import (BAND_WIDTH, MAX_GROSS_STRESS, MIN_ADV_USD, MIN_NAMES,
+    from scripts.cef.spec import (BAND_WIDTH, MAX_GROSS_STRESS, MIN_NAMES,
                                   Z_WINDOW, summary)
+    from scripts.cef.c4_families import C4_MIN_ADV_USD as MIN_ADV_USD      # C4's floor, not the core's
     from scripts.xasset.slate_feasibility import power, required_sharpe
     assert bf.SAMPLE_START == str(SAMPLE_START.date()) and bf.MIN_PERIODS == MIN_PERIODS
     assert bf.HOLDOUT_START == HOLDOUT_START
@@ -202,7 +203,7 @@ def main(argv=None) -> int:
     pd.set_option("display.width", 200)
     print(summary())
     print(f"floor min_adv_usd {MIN_ADV_USD:,.0f}; min_names {MIN_NAMES}; z_window {Z_WINDOW}; "
-          f"band_width {BAND_WIDTH}; max_gross_stress {MAX_GROSS_STRESS} (all read through scripts/cef/spec.py)")
+          f"band_width {BAND_WIDTH}; max_gross_stress {MAX_GROSS_STRESS} (the floor from C4's spec, the rest through scripts/cef/spec.py)")
 
     names = pd.read_csv(_need(NAMES_CSV))
     pool, left_out = declare_pool(names)

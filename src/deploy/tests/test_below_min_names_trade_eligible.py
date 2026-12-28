@@ -132,15 +132,16 @@ def _unit(targets, closes):
 
 def _harness(asof):
     """The harness on the synthetic panel: (eligible row, the unit target `_target_row` builds
-    on it, ret, the panel's index position). `band_frontier` reads the spec's z_window,
-    vol target and ADV floor; the synthetic spec must agree with them, which is asserted."""
+    on it, ret, the panel's index position). `band_frontier` reads the spec's z_window
+    and vol target; the synthetic spec must agree with them, which is asserted. The ADV floor is
+    passed: the synthetic spec keeps $3m, the released one is $2m since 2026-12-24."""
     from scripts.cef import band_frontier as bf
     f = _gc_spec()["frozen"]
-    assert (bf.Z_WINDOW, bf.VOL_TARGET, bf.MIN_ADV, bf.MIN_PERIODS, bf.VOL_LOOKBACK) == \
-        (f["z_window"], f["vol_target_annual"], f["min_adv_usd"], 120, 63)
+    assert (bf.Z_WINDOW, bf.VOL_TARGET, bf.MIN_PERIODS, bf.VOL_LOOKBACK) == \
+        (f["z_window"], f["vol_target_annual"], 120, 63)
     p = bf.build_panel(universe=TICKERS, source=(cefmod.PX_PATH, cefmod.NAV_PATH))
     i = p["z"].index.get_loc(pd.Timestamp(asof))
-    row = bf._eligible(p["z"].iloc[i], p["adv"].iloc[i], bf.MIN_ADV)
+    row = bf._eligible(p["z"].iloc[i], p["adv"].iloc[i], f["min_adv_usd"])
     return row, bf._target_row(row, p["ret"], i), p
 
 

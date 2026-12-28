@@ -292,7 +292,7 @@ def trial_reads(cut: Path):
 def trial_targets(cut: Path) -> tuple[pd.DataFrame, dict]:
     """The trial's T on the cut panel, over the frozen 74: `c4.build_book` (the declared M1|M2
     masks, `band_frontier.build_targets` with every parameter from `scripts/cef/spec.py`, as the
-    trial read them), then `fit_slice`. Funds with no paired row in the cut enter as zero columns."""
+    trial read them, except the volume floor, which is C4's own since 2026-12-24), then `fit_slice`. Funds with no paired row in the cut enter as zero columns."""
     with trial_reads(cut):
         UF = c4.universes()["frozen"]
         have = set(bf.build_panel(universe=UF, source=c4.FAM_SRC)["px"].columns)

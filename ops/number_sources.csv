@@ -1,0 +1,162 @@
+file,key,class,stale,source,note
+ops/specs/cef_discount.frozen.json,capital_usd,ruling,,docs/SYSTEM.md,one paper account a book
+ops/specs/cef_discount.frozen.json,frozen.z_window,evidence,,private:number-audit-2026-12-25,a shorter window was tried on the core and failed the holdout; range checked again 2026-12-25
+ops/specs/cef_discount.frozen.json,frozen.rebalance_days,plumbing,,ops/specs/cef_discount.frozen.json,inert while band_width is set
+ops/specs/cef_discount.frozen.json,frozen.vol_target_annual,ruling,,docs/SYSTEM.md,stays in force; sizing_multiplier carries the raise
+ops/specs/cef_discount.frozen.json,frozen.min_adv_usd,ruling,,docs/SYSTEM.md,ruled 2026-12-24; a round number and not a derived one
+ops/specs/cef_discount.frozen.json,frozen.max_nav_age_bd,unsupported,,,no derivation found; the missing-NAV rules act first
+ops/specs/cef_discount.frozen.json,frozen.min_names,evidence,,private:number-audit-2026-12-25,range checked 2026-12-25; no better value held up in both periods
+ops/specs/cef_discount.frozen.json,frozen.min_abs_weight,unsupported,,,a dust filter with no derivation; small effect
+ops/specs/cef_discount.frozen.json,frozen.gross_leverage,plumbing,,ops/specs/cef_discount.frozen.json,identity: multiplies by one
+ops/specs/cef_discount.frozen.json,frozen.warmup_days,plumbing,,ops/specs/cef_discount.frozen.json,z_window plus 80 sessions; read by no code path of the sleeve
+ops/specs/cef_discount.frozen.json,frozen.band_width,evidence,,results/cef/BAND_COST_REDERIVATION_2026-11-05.md,cube-root rule re-derived at the measured cost and kept by ruling; re-derive on IBKR fills before real money
+ops/specs/cef_discount.frozen.json,frozen.max_gross_stress,evidence,,results/cef/PREREG_ALPACA_V7_2026-09-28.md,Reg T margin plus the worst five-session loss
+ops/specs/cef_discount.frozen.json,frozen.sizing_multiplier,evidence,,results/cef/PREREG_VOLTARGET_2026-10-30.md,"derived in trial 53, approved 2026-11-02"
+ops/specs/cef_discount.frozen.json,rebalance.min_trade_usd,evidence,yes,ops/specs/cef_discount.frozen.json,derived for a broker with no commission; IBKR charges a minimum an order since 2026-12-02
+ops/specs/cef_discount.frozen.json,risk.halve_drawdown,unsupported,,,no derivation; report only
+ops/specs/cef_discount.frozen.json,risk.kill_drawdown,unsupported,,,no derivation; report only
+ops/specs/cef_discount.frozen.json,risk.max_gross_exposure_usd,unsupported,,,a multiple of capital carried from an older account; max_gross_stress binds first
+ops/specs/c4_families.frozen.json,capital_usd,ruling,,docs/SYSTEM.md,one paper account a book
+ops/specs/c4_families.frozen.json,frozen.z_window,evidence,,private:number-audit-2026-12-25,a shorter window was tried on the core and failed the holdout; range checked again 2026-12-25; inherited from the core
+ops/specs/c4_families.frozen.json,frozen.rebalance_days,plumbing,,ops/specs/c4_families.frozen.json,inert while band_width is set
+ops/specs/c4_families.frozen.json,frozen.vol_target_annual,ruling,,docs/SYSTEM.md,stays in force; sizing_multiplier carries the raise
+ops/specs/c4_families.frozen.json,frozen.min_adv_usd,unsupported,,,no derivation found; inherited from the core before the core's moved; left at $3m on 2026-12-24
+ops/specs/c4_families.frozen.json,frozen.max_nav_age_bd,unsupported,,,no derivation found; the missing-NAV rules act first
+ops/specs/c4_families.frozen.json,frozen.min_names,evidence,,private:number-audit-2026-12-25,range checked 2026-12-25; no better value held up in both periods
+ops/specs/c4_families.frozen.json,frozen.min_abs_weight,unsupported,,,a dust filter with no derivation; small effect
+ops/specs/c4_families.frozen.json,frozen.gross_leverage,plumbing,,ops/specs/c4_families.frozen.json,identity: multiplies by one
+ops/specs/c4_families.frozen.json,frozen.warmup_days,plumbing,,ops/specs/c4_families.frozen.json,z_window plus 80 sessions; read by no code path of the sleeve
+ops/specs/c4_families.frozen.json,frozen.band_width,evidence,,results/cef/BAND_COST_REDERIVATION_2026-11-05.md,inherited from the core; to be re-measured on its own fills; re-derive on IBKR fills before real money
+ops/specs/c4_families.frozen.json,frozen.max_gross_stress,evidence,,results/cef/PREREG_ALPACA_V7_2026-09-28.md,Reg T margin plus the worst five-session loss
+ops/specs/c4_families.frozen.json,frozen.sizing_multiplier,evidence,,results/cef/PREREG_VOLTARGET_2026-10-30.md,"derived in trial 53, approved 2026-11-02"
+ops/specs/c4_families.frozen.json,frozen.level_signal.risk_share,evidence,,results/cef/PREREG_C4_LEVEL_2026-11-02.md,trial 54; range checked again 2026-12-25
+ops/specs/c4_families.frozen.json,rebalance.min_trade_usd,evidence,yes,ops/specs/c4_families.frozen.json,derived for a broker with no commission; IBKR charges a minimum an order since 2026-12-02
+ops/specs/c4_families.frozen.json,risk.halve_drawdown,unsupported,,,no derivation; report only; copied from the core
+ops/specs/c4_families.frozen.json,risk.kill_drawdown,unsupported,,,no derivation; report only; copied from the core
+ops/specs/c4_families.frozen.json,risk.max_gross_exposure_usd,unsupported,,,a multiple of capital carried from an older account; max_gross_stress binds first
+ops/specs/cef_discount.frozen.json,text:cross-sectional top-minus-bottom discount spread falls below 12%,unsupported,,,a stop line set at half the spread of one day; nothing measures it daily
+ops/specs/cef_discount.frozen.json,text:realised slippage > 2x modelled,unsupported,,,the modelled cost it doubles is not a measured one
+ops/books/cef_discount_book.json,sleeves[].capital_usd,ruling,,docs/SYSTEM.md,
+ops/books/cef_discount_book.json,limits.max_gross_exposure_usd,unsupported,,,mirrors the spec for a reader; read by no code
+ops/books/cef_discount_book.json,limits.per_sleeve_capital_band,plumbing,,ops/books/cef_discount_book.json,read by no code
+ops/books/cef_discount_book.json,limits.book_drawdown_suspend_pct,ruling,,ops/books/cef_discount_book.json,switched off on paper; read by no code
+ops/books/cef_discount_book.json,data.missing_nav_max_sessions,ruling,,docs/RUNNER.md,"chosen, not derived"
+ops/books/cef_discount_book.json,execution.window_minutes_before_close,ruling,,docs/RUNNER.md,the Alpaca paper exception; unused while the book trades at IBKR
+ops/books/c4_families_book.json,sleeves[].capital_usd,ruling,,docs/SYSTEM.md,
+ops/books/c4_families_book.json,limits.max_gross_exposure_usd,unsupported,,,mirrors the spec for a reader; read by no code
+ops/books/c4_families_book.json,limits.per_sleeve_capital_band,plumbing,,ops/books/c4_families_book.json,read by no code
+ops/books/c4_families_book.json,limits.book_drawdown_suspend_pct,ruling,,ops/books/c4_families_book.json,switched off on paper; read by no code
+ops/books/c4_families_book.json,data.missing_nav_max_sessions,ruling,,docs/RUNNER.md,"chosen, not derived"
+ops/books/c4_families_book.json,execution.window_minutes_before_close,ruling,,docs/RUNNER.md,the Alpaca paper exception; unused while the book trades at IBKR
+ops/books/cef_discount_book.json,limits.book_worst_month_usd,unsupported,,,no derivation found; read by no code
+ops/sleeves/events_sleeves.json,broker.capital_usd,ruling,,docs/SYSTEM.md,the base of the record
+ops/sleeves/events_sleeves.json,sleeves[].full_capital_usd,evidence,,docs/SYSTEM.md,equal risk a family from backtest volatility; not re-derived independently
+ops/sleeves/events_sleeves.json,sleeves[].backtest_vol_annual,evidence,,ops/sleeves/events_sleeves.json,"one allocation run of 2026-11-18, and 2026-12-23 for unit trusts"
+ops/sleeves/events_sleeves.json,sleeves[].capital_usd,ruling,,docs/SYSTEM.md,a step of the ladder
+ops/sleeves/events_sleeves.json,sleeves[].modelled_fill_cost_bp,unsupported,,,measured for the two special-dividend sleeves only; the rest use the middle of an old cost grid
+ops/sleeves/events_sleeves.json,min_order_usd,evidence,yes,ops/sleeves/events_sleeves.json,derived from the smallest regular position; it predates the IBKR commission
+ops/sleeves/events_sleeves.json,max_gross_x_equity,ruling,,docs/SYSTEM.md,
+ops/sleeves/events_sleeves.json,max_name_usd,evidence,,ops/sleeves/events_sleeves.json,"the hedge three sleeves share; must be re-derived when sleeves join, leave or change step"
+ops/sleeves/events_sleeves.json,max_stale_sessions,unsupported,,,marked a proposal in the file and never confirmed
+ops/sleeves/events_sleeves.json,max_orders,evidence,,ops/sleeves/events_sleeves.json,counted from the first session
+ops/sleeves/events_sleeves.json,execution.window_minutes_before_close,evidence,,ops/sleeves/events_sleeves.json,from the send budget; unused while the book trades at IBKR
+ops/sleeves/events_sleeves.json,execution.bp_fit_fraction,ruling,,ops/twin/ibkr_twin.json,keep a little buying power spare
+ops/twin/ibkr_twin.json,bp_fit_fraction,ruling,,ops/twin/ibkr_twin.json,keep a little buying power spare
+src/deploy/sleeves/cef_discount.py,"text:clip(-4, 4)",evidence,,private:number-audit-2026-12-25,limit on the z-score; range checked 2026-12-25
+src/deploy/sleeves/cef_discount.py,"text:rolling(self._win, min_periods=120)",evidence,,private:number-audit-2026-12-25,least history; range checked 2026-12-25
+src/deploy/sleeves/cef_discount.py,"text:rolling(63, min_periods=21)",evidence,,private:number-audit-2026-12-25,volume window; range checked 2026-12-25
+src/deploy/sleeves/cef_discount.py,"text:0.2, 2.5))",unsupported,,,"limits of the risk scaler: the lower one never binds, the upper one lies above what the gross cap can hold"
+src/deploy/sleeves/cef_discount.py,text:x.abs() < 0.5,unsupported,,,drops one-day moves of half or more from the volatility estimate; a data guard with no derivation
+src/deploy/sleeves/cef_discount.py,text:(d.nav > 0.5) & (d.close > 0.5),unsupported,,,drops funds under fifty cents; a data guard with no derivation
+shadow/signals/uit_termination.py,MIN_PRICE,evidence,,private:number-audit-2026-12-25,range checked 2026-12-25
+shadow/signals/uit_termination.py,MIN_ADV,evidence,,private:number-audit-2026-12-25,range checked 2026-12-25
+shadow/signals/uit_termination.py,ADV_WINDOW,evidence,,private:number-audit-2026-12-25,range checked 2026-12-25
+shadow/signals/uit_termination.py,MIN_ADV_DAYS,evidence,,private:number-audit-2026-12-25,"about half of ADV_WINDOW, checked with it 2026-12-25"
+shadow/signals/uit_termination.py,ELIGIBLE_AT,evidence,,results/ideas/2026-11-16_uit_cef_flows.md,before the trusts start selling
+shadow/signals/uit_termination.py,HOLD_SESSIONS,unsupported,,,"chosen after the daily profile was seen; range checked 2026-12-25, not settled"
+shadow/signals/uit_termination.py,CAP,evidence,,results/ideas/2026-11-16_uit_cef_flows.md,set above every ordinary weight; range checked 2026-12-25
+shadow/signals/uit_termination.py,MIN_NOTICE_DAYS,evidence,,results/ideas/2026-11-16_uit_cef_flows.md,"a no-lookahead check, not a tuning choice"
+shadow/signals/uit_termination.py,SALE_FROM,evidence,,results/ideas/2026-11-16_uit_cef_flows.md,simulated line only
+shadow/signals/uit_termination.py,SALE_TO,evidence,,results/ideas/2026-11-16_uit_cef_flows.md,simulated line only
+shadow/signals/uit_termination.py,MIN_SALE_SHARE,evidence,,results/ideas/2026-11-16_uit_cef_flows.md,simulated line only
+shadow/signals/specdiv.py,SIZE,evidence,,private:number-audit-2026-12-25,range checked 2026-12-25
+shadow/signals/specdiv.py,CAP,evidence,,private:number-audit-2026-12-25,binds only when many names are held
+shadow/signals/specdiv.py,MIN_PRICE,evidence,,private:number-audit-2026-12-25,range checked 2026-12-25
+shadow/signals/specdiv.py,MIN_ADV,evidence,,results/ideas/2026-11-15_special_dividends.md,the larger-name sleeve
+shadow/signals/specdiv.py,MIN_YIELD,evidence,,private:number-audit-2026-12-25,range checked 2026-12-25
+shadow/signals/specdiv.py,ADV_WINDOW,evidence,,private:number-audit-2026-12-25,range checked 2026-12-25
+shadow/signals/specdiv.py,MIN_ADV_DAYS,evidence,,private:number-audit-2026-12-25,"about half of ADV_WINDOW, checked with it 2026-12-25"
+shadow/signals/specdiv.py,MIN_SESSIONS_TO_EX,fact,,results/ideas/2026-11-15_special_dividends.md,"arithmetic: decide, fill at the next close, earn up to the day before the ex-date"
+shadow/signals/specdiv.py,SMALL_ADV,evidence,,results/ideas/2026-11-15_special_dividends.md,"chosen after looking, so the paper record is its test; range checked 2026-12-25"
+shadow/signals/cef_exdate.py,MIN_PRICE,evidence,,results/ideas/2026-11-10_cef_exdate_drift.md,
+shadow/signals/cef_exdate.py,MIN_ADV,evidence,,results/ideas/2026-11-10_cef_exdate_drift.md,
+shadow/signals/cef_exdate.py,ADV_WINDOW,unsupported,,,a customary month of sessions; not tested
+shadow/signals/cef_exdate.py,MIN_ADV_DAYS,unsupported,,,about half of ADV_WINDOW; not tested
+shadow/signals/cef_exdate.py,MAX_NAME_WEIGHT,ruling,,docs/SYSTEM.md,cap of 2026-12-02
+shadow/signals/pead.py,HOLD,evidence,,results/ideas/2026-11-15_pead_small.md,
+shadow/signals/pead.py,TAIL,evidence,,results/ideas/2026-11-15_pead_small.md,
+shadow/signals/pead.py,MIN_NAMES,unsupported,,,no derivation found
+shadow/signals/pead.py,MIN_PRICE,evidence,,results/ideas/2026-11-15_pead_small.md,
+shadow/signals/pead.py,MIN_ADV,evidence,,results/ideas/2026-11-15_pead_small.md,
+shadow/signals/pead.py,ADV_WINDOW,unsupported,,,a customary month of sessions; not tested
+shadow/signals/pead.py,MIN_ADV_DAYS,unsupported,,,about half of ADV_WINDOW; not tested
+shadow/signals/pead.py,MIN_ABS_FORECAST,unsupported,,,guards a division; not tested
+quantt/twin/config.py,SEND_SLOT_MIN,evidence,,quantt/twin/config.py,from the measured seconds an order and the 2026-12-07 miss
+quantt/twin/config.py,REFUSE_FROM_MIN,unsupported,,,the IBKR cut-off for these orders is unsettled between two of its pages
+quantt/twin/config.py,STOP_BATCH_MIN,unsupported,,,leaves a margin before the exchange freeze; its size has no derivation
+quantt/twin/config.py,CANCEL_REFUSE_MIN,fact,,CLAUDE.md,NYSE cancels no such order after it
+quantt/twin/config.py,SLOT_SLACK,plumbing,,quantt/twin/config.py,
+quantt/twin/config.py,SEND_PLACE_MARGIN_S,plumbing,,quantt/twin/config.py,must exceed the longest placement; pinned by a test
+quantt/twin/config.py,TWIN_LOCK_WAIT_S,plumbing,,quantt/twin/config.py,
+quantt/twin/config.py,VERIFY_ET,plumbing,,quantt/twin/config.py,
+quantt/twin/config.py,VERIFY_SLOTS_ET,plumbing,,quantt/twin/config.py,
+quantt/twin/config.py,PROBE_ET,plumbing,,quantt/twin/config.py,
+quantt/twin/config.py,EARLY_CLOSES_1300,fact,,quantt/twin/config.py,exchange calendar
+quantt/twin/config.py,EARLY_CLOSE_YEARS,fact,,quantt/twin/config.py,exchange calendar
+quantt/twin/quarantine.py,UNEXPLAINED_MAX,ruling,,docs/SYSTEM.md,one name (2026-12-03)
+quantt/twin/hold_one.py,GAP_MAX,evidence,,quantt/twin/hold_one.py,set above the two known distributions and below the smallest split; reasoning beside the constant
+quantt/twin/hold_one.py,PAST_SESSIONS,unsupported,,,how far back a payment may be explained; no derivation found
+quantt/twin/hold_one.py,EQUITY_ERROR_MAX,fact,,quantt/twin/hold_one.py,moves a target of under 400 shares by less than one share (arithmetic in the docstring)
+quantt/twin/announced.py,MARGIN_MAX,evidence,,quantt/twin/hold_one.py,equal to GAP_MAX by construction
+quantt/twin/announced.py,MAX_AGE_DAYS,unsupported,,,age at which an announced payment stops counting; no derivation found
+quantt/twin/announced.py,NUMBER_MAX,plumbing,,quantt/twin/announced.py,refuses a typing error
+quantt/session/gate.py,CLS_CUTOFF_ET,fact,,results/ops/ALPACA_API_FACTS_2026-09-28.md,five minutes before the broker rejects
+quantt/session/gate.py,EARLY_CLOSE_MARGIN,unsupported,,,no broker page documents the early-close cut-off
+quantt/session/gate.py,EVENING_WINDOW_END,fact,,quantt/session/gate.py,only the documented stretches are open
+quantt/session/gate.py,QUEUE_OPEN_ET,fact,,results/ops/ALPACA_API_FACTS_2026-09-28.md,
+quantt/session/gate.py,SHORT_ORDER_BP_MULTIPLIER,fact,yes,quantt/session/gate.py,"the Alpaca rule, applied to IBKR orders too: not checked against an IBKR page"
+quantt/session/gate.py,REG_T_INITIAL,fact,,quantt/session/gate.py,margin rule; also measured on the account
+quantt/session/gate.py,MEASURED_MAX_ORDER_CYCLE_S,evidence,,quantt/session/gate.py,measured at Alpaca
+quantt/session/gate.py,SEND_ALLOWANCE_PER_ORDER_S,evidence,,quantt/session/gate.py,
+quantt/session/gate.py,SEND_MARGIN_S,evidence,,quantt/session/gate.py,
+quantt/session/gate.py,REFRESH_INCOMPLETE,plumbing,,quantt/session/gate.py,an exit code
+quantt/sleeves/promote.py,CLEAN_SESSIONS_TO_PROMOTE,ruling,,docs/SYSTEM.md,the ladder of 2026-11-18
+quantt/sleeves/promote.py,HALF_FROM,ruling,,docs/SYSTEM.md,the ladder of 2026-11-18
+quantt/sleeves/promote.py,FULL_FROM,ruling,,docs/SYSTEM.md,the ladder of 2026-11-18
+quantt/sleeves/promote.py,STAGES,ruling,,docs/SYSTEM.md,the ladder of 2026-11-18
+quantt/sleeves/promote.py,CENT,plumbing,,quantt/sleeves/promote.py,
+quantt/sleeves/promote.py,EXIT_AGREE,plumbing,,quantt/sleeves/promote.py,
+quantt/sleeves/promote.py,EXIT_CHANGE,plumbing,,quantt/sleeves/promote.py,
+quantt/sleeves/promote.py,EXIT_REFUSED,plumbing,,quantt/sleeves/promote.py,
+quantt/sleeves/promote.py,EXIT_UNMEASURED,plumbing,,quantt/sleeves/promote.py,
+quantt/sleeves/promote.py,ON_TIME_CUTOFF,plumbing,,quantt/sleeves/promote.py,
+quantt/sleeves/promote.py,PERIODS,plumbing,,quantt/sleeves/promote.py,
+quantt/sleeves/run.py,WATCH_OPENING_KEPT,ruling,,quantt/sleeves/run.py,a label only
+quantt/sleeves/run.py,CALENDAR_LOOKBACK_DAYS,plumbing,,quantt/sleeves/run.py,
+quantt/sleeves/run.py,VERIFY_FAIL,plumbing,,quantt/sleeves/run.py,
+quantt/sleeves/run.py,VERIFY_PASS,plumbing,,quantt/sleeves/run.py,
+quantt/broker/ibkr.py,ACK_POLL_S,plumbing,,quantt/broker/ibkr.py,
+quantt/broker/ibkr.py,ACK_WAIT_S,plumbing,,quantt/broker/ibkr.py,
+quantt/broker/ibkr.py,CONNECT_TIMEOUT_S,plumbing,,quantt/broker/ibkr.py,
+quantt/broker/ibkr.py,FX_BAR_TIMEOUT_S,plumbing,,quantt/broker/ibkr.py,
+quantt/broker/ibkr.py,IB_WARNING_CODES,plumbing,,quantt/broker/ibkr.py,
+quantt/broker/ibkr.py,IB_WARNING_RANGE,plumbing,,quantt/broker/ibkr.py,
+quantt/broker/ibkr.py,LIVE_PORTS,plumbing,,quantt/broker/ibkr.py,
+quantt/broker/ibkr.py,LOCK_POLL_S,plumbing,,quantt/broker/ibkr.py,
+quantt/broker/ibkr.py,LOOK_EVERY_S,plumbing,,quantt/broker/ibkr.py,
+quantt/broker/ibkr.py,LOOK_FROM_S,plumbing,,quantt/broker/ibkr.py,
+quantt/broker/ibkr.py,LOOK_SLACK_S,plumbing,,quantt/broker/ibkr.py,
+quantt/broker/ibkr.py,PAPER_PORTS,plumbing,,quantt/broker/ibkr.py,
+quantt/broker/ibkr.py,REFUSAL_WATCH_S,plumbing,,quantt/broker/ibkr.py,
+quantt/broker/ibkr.py,REQUEST_TIMEOUT_S,plumbing,,quantt/broker/ibkr.py,SECOND_LOOK_S and REQUEST_TIMEOUT_S rest on unmeasured Gateway timings
+quantt/broker/ibkr.py,SECOND_LOOK_S,plumbing,,quantt/broker/ibkr.py,SECOND_LOOK_S and REQUEST_TIMEOUT_S rest on unmeasured Gateway timings

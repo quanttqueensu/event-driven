@@ -102,6 +102,12 @@ FIT_OUT = OUT_DIR / f"c4_fit_output_{STAMP}.txt"
 FIT_JSON = OUT_DIR / f"c4_fit_verdict_{STAMP}.json"
 FIT_TABLES = OUT_DIR / f"c4_fit_tables_{STAMP}.csv"
 
+# C4's own volume floor. Until 2026-12-24 this script read the core's (scripts/cef/spec.py), because
+# the two were the same $3m; the core's then went to $2m by itself, and reading it here would have
+# moved C4's book, and the C4 benchmark built from it, on a ruling that left C4 alone.
+_C4_SPEC = json.loads((REPO / "ops" / "specs" / "c4_families.frozen.json").read_text())
+C4_MIN_ADV_USD = float(_C4_SPEC["frozen"]["min_adv_usd"])
+
 SAMPLE_START = pd.Timestamp("2005-01-03")
 FIT_END = pd.Timestamp("2022-12-30")
 HOLDOUT_START = pd.Timestamp("2023-01-01")
@@ -630,6 +636,7 @@ def book_series() -> dict:
     if MAX_GROSS_STRESS is None:
         raise GateError("DG-C4-5: the spec has no max_gross_stress; the deployed book is gross-capped")
     out = {}
+    # "deployed" follows the live core spec, so from 2026-12-24 its floor is $2m, not the trial's $3m.
     for lab, mn in (("deployed", None), ("WIDE", 0.0)):
         T, R = build_targets(min_adv=mn)
         H = band_gross_capped(T, BAND_WIDTH, MAX_GROSS_STRESS)
@@ -662,7 +669,7 @@ def stage0() -> int:
     from scripts.cef import band_frontier as bf
     from scripts.cef.c4_feasibility import (FRESH_NAV_FAMILIES, eligibility, era_rows, first_active,
                                             repeat_mask)
-    from scripts.cef.spec import MIN_ADV_USD, MIN_NAMES, Z_WINDOW, summary
+    from scripts.cef.spec import MIN_NAMES, Z_WINDOW, summary
     fit_halts, ho_halts, notes = [], [], []
 
     # DG-C4-2: the no-op, RE-PROVED on today's live panel (2026-10-15: the panel was refreshed at
@@ -751,10 +758,10 @@ def stage0() -> int:
 
     # eligibility (counts only) and the declared masks
     nav = nav.assign(repeat=repeat_mask(nav))
-    E = eligibility(px, nav, MIN_ADV_USD, Z_WINDOW)
+    E = eligibility(px, nav, C4_MIN_ADV_USD, Z_WINDOW)
     elig = E["elig"]
     print(f"\n[ELIGIBILITY] counts of the sleeve's filters with M1 (NAV repeat) and M2 (zero volume), "
-          f"floor ${MIN_ADV_USD:,.0f}, min_names {MIN_NAMES} (no signal, no return)")
+          f"floor ${C4_MIN_ADV_USD:,.0f}, min_names {MIN_NAMES} (no signal, no return)")
     erows = []
     for lab, L in ((f"{len(UF)} (frozen, declared)", UF), ("68 (approved; R-68)", U["snap68"])):
         sub = elig[[c for c in elig.columns if c in L]]
@@ -1200,7 +1207,8 @@ def declared_mask(universe, kind: str = "M1M2"):
 
 def build_book(universe, kind: str = "M1M2") -> pd.DataFrame:
     from scripts.cef import band_frontier as bf
-    T, _ = bf.build_targets(universe=list(universe), source=FAM_SRC, mask=declared_mask(list(universe), kind))
+    T, _ = bf.build_targets(universe=list(universe), source=FAM_SRC, mask=declared_mask(list(universe), kind),
+                            min_adv=C4_MIN_ADV_USD)
     return T
 
 
@@ -1342,7 +1350,7 @@ def fit() -> int:
     from scripts.cef import w4_artifacts as w4
     from scripts.cef.spec import (BAND_WIDTH, MAX_GROSS_STRESS, MIN_NAMES, SPEC_ID, VOL_TARGET,
                                   Z_WINDOW, summary)
-    from scripts.cef.spec import MIN_ADV_USD as MIN_ADV
+    MIN_ADV = C4_MIN_ADV_USD
     from scripts.cef.validate import _dsr
     from scripts.cef.w10_partb import decompose_holdings, decompose_signal, pooled_components
     _tracked_clean(FROZEN, STAGE0_OUT)

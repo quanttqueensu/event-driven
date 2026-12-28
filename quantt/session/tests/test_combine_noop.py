@@ -133,12 +133,15 @@ def pre_trial_spec() -> "tuple[bytes, dict] | None":
 
 
 def assert_live_is_pre_trial_plus_the_multiplier(pre: dict, live: dict):
-    """The live spec is the pre-trial spec plus trial 53's key and its note, under a new id,
-    and nothing else. A later spec change fails here; re-pin test 3b when that happens."""
+    """The live spec is the pre-trial spec plus trial 53's key and its note, and the volume floor
+    ruled on 2026-12-24 ($3m to $2m, with its note), under a new id, and nothing else. A later
+    spec change fails here; re-pin test 3b when that happens."""
     a, b = json.loads(json.dumps(pre)), json.loads(json.dumps(live))
     assert b["frozen"].get("sizing_multiplier") is not None, "the live spec has no multiplier"
     for k in TRIAL_KEYS:
         b["frozen"].pop(k, None)
+    assert (a["frozen"].pop("min_adv_usd"), b["frozen"].pop("min_adv_usd")) == (3_000_000.0, 2_000_000.0)
+    b["frozen"].pop("_min_adv_usd_note")
     assert a["frozen"] == b["frozen"]
     for k in ("spec_id", "_supersedes", "description", "frozen"):
         a.pop(k), b.pop(k)
@@ -549,8 +552,9 @@ def v8_spec() -> "tuple[bytes, dict] | None":
     return r.stdout, json.loads(r.stdout)
 
 
-# The live spec as released by CEF trial 53 amendment 1 (team lead 2026-11-02): v9, x1.30.
-LIVE_ID, LIVE_M = "cef_discount.v9.20261102", 1.3
+# The live spec: v9 (CEF trial 53 amendment 1, team lead 2026-11-02, x1.30) with min_adv_usd at
+# $2m (v10, team lead 2026-12-24). The multiplier did not move.
+LIVE_ID, LIVE_M = "cef_discount.v10.20261224", 1.3
 
 
 def _live(tmp_path, monkeypatch):
@@ -581,6 +585,10 @@ def print_live_pin():
 # `frozen._sizing_multiplier_note` also name scripts/cef/exposure_readout.py. The file's sha256 moved
 # from dd92e06d814a... and no value moved. PINNED_V9 below is unchanged and still matches. Without
 # the re-pin this test would skip, with a warning, instead of comparing.
+# NOT YET RE-PINNED FOR v10 (2026-12-24): the values below are v9's, so the real-panel tests that
+# read them warn and skip. spec_id is in the plan's hash, so the values move too. Whoever cuts the
+# release runs print_live_pin() on the release tree with the pin's panel, for this file and for
+# test_rulings_20261124_noop.py, which reads the same input pin.
 PINNED_INPUT_V9 = {
     "panel": PINNED_INPUT["panel"],
     "spec": "555286d0659cd69dd4a5e5c98e16e4f64e089db1ac0d2605baec20e5917bb777",

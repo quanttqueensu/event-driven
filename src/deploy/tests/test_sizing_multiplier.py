@@ -209,7 +209,7 @@ def test_the_live_spec_carries_the_approved_multiplier_with_its_note():
                  "1.3007", "1.13", "1.96", "FLATTENS", "10.14%", "-3.06%", "12.07%", "CEF stays 53",
                  "spec-cef_discount.v8.20261101", "spec-cef_discount.v7.20260928"):
         assert word in note, word
-    assert spec["spec_id"] == "cef_discount.v9.20261102"
-    assert spec["_supersedes"] == "cef_discount.v8.20261101"
+    assert spec["spec_id"] == "cef_discount.v10.20261224"                # v10 moved min_adv_usd only
+    assert spec["_supersedes"] == "cef_discount.v9.20261102"
     assert f["vol_target_annual"] == 0.06                       # NOT moved: the unit book is v7's
     validate_spec(spec)
