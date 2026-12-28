@@ -15,7 +15,8 @@ from quantt.twin.tests.test_book_holds import DAY, setup
 from quantt.twin.tests.test_send import A, S
 from scripts.ops import will_it_send as W
 
-BEFORE = F.et(2026, 11, 27, 12, 23)           # a 13:00 close: the slots are 12:30, 12:34 and 12:40
+BEFORE = F.et(2026, 11, 27, 12, 23)
+NEXT = "Fri 2026-11-27 12:30:00 EST"          # a 13:00 close: the slots are 12:30, 12:34 and 12:40
 
 
 def log(state, day, n, gap_s):
@@ -43,10 +44,10 @@ def day(tmp_path):
     return st, d, env
 
 
-def ask(day, now=BEFORE, port=True, timer="active"):
+def ask(day, now=BEFORE, port=True, timer="active", nxt=NEXT):
     st, d, env = day
     found = W.look(env, now, unit_env=d.unit_env, own_clone=st["own_clone"], port_open=lambda p: port and p == 4002,
-                   timer={"ActiveState": timer, "NextElapseUSecRealtime": "x"})
+                   timer={"ActiveState": timer, "NextElapseUSecRealtime": nxt})
     out = io.StringIO()
     return W.report(found, now, out), out.getvalue()
 
@@ -60,7 +61,8 @@ def test_what_it_calls_ready_the_real_sender_sends(day):
     assert run.send(d) == 0
     sent = json.loads((st["twin"] / DAY / "send.json").read_text())
     assert f"at most {len(sent['orders'])} order(s)" in text
-    assert ask(day)[1].count("already finished") == 1
+    code, text = ask(day)
+    assert code == 0 and text.startswith("NO SEND IS DUE") and "already finished" in text
 
 
 def test_decembers_hung_gateway_is_named_before_the_slot(day):
@@ -99,9 +101,13 @@ def test_a_wrong_holding_and_a_stopped_timer_and_a_failed_login_stop_it(day):
 
 def test_an_old_reading_is_never_ready(day):
     st, _d, _env = day
-    stamp(st, when=F.et(2026, 11, 25, 15, 15))
-    code, text = ask(day)
-    assert code == 3 and text.startswith("CANNOT TELL") and text.count("UNKNOWN") == 2
+    # Yesterday's, and this morning's when the noon probe should have spoken: a busy Gateway leaves no word.
+    for when in (F.et(2026, 11, 25, 15, 15), F.et(2026, 11, 27, 9, 0, 20)):
+        stamp(st, when=when)
+        code, text = ask(day)
+        assert code == 3 and text.startswith("CANNOT TELL") and text.count("UNKNOWN") == 2, text
+    stamp(st, when=F.et(2026, 11, 27, 12, 0, 20))
+    assert ask(day)[0] == 0
 
 
 def test_a_book_that_will_not_trade_is_named_and_events_may_still_decide(day):
@@ -162,3 +168,53 @@ def test_a_rehearsal_says_it_is_one(monkeypatch, tmp_path):
     out = io.StringIO()
     assert W.main(["--at", "2026-11-27T12:23"], out) == 3
     assert out.getvalue().startswith("REHEARSAL") and "2026-11-27 12:23 New York" in out.getvalue()
+
+
+def test_another_lists_approval_is_never_ready_though_every_list_is_armed(day):
+    st, d, _env = day
+    (st["twin"] / DAY).mkdir()
+    (st["twin"] / DAY / "APPROVED").write_text(json.dumps({"session_date": DAY, "plan_sha": "0" * 64}))
+    assert ask(day)[0] == 3
+    run.send(d)
+    assert not (st["twin"] / DAY / "STARTED").exists()
+
+
+@pytest.mark.parametrize("key", ["open_orders", "executions_today"])
+def test_what_the_probe_saw_on_the_account_stops_it(day, key):
+    st, _d, _env = day
+    stamp(st, gateway={"logged_in": True, "why": "probe connected", key: 2, "at": BEFORE.astimezone(dt.timezone.utc).isoformat()})
+    code, text = ask(day)
+    assert code == 1 and "the send refuses on any" in text
+
+
+@pytest.mark.parametrize("nxt,code", [("Mon 2026-11-30 12:30:00 EST", 1), ("Fri 2026-11-27 12:34:00 EST", 1), ("", 3), ("n/a", 3)])
+def test_a_timer_that_misses_the_next_slot_is_not_ready(day, nxt, code):
+    assert ask(day, nxt=nxt)[0] == code
+
+
+def test_after_the_last_slot_with_nothing_started_it_says_so(day):
+    code, text = ask(day, now=F.et(2026, 11, 27, 12, 41), nxt="Mon 2026-11-30 12:30:00 EST")
+    assert code == 1 and "every slot has passed" in text
+
+
+def test_nothing_to_send_and_no_session_are_not_called_ready(day):
+    st, _d, _env = day
+    F.write_core_plan(st["cef"], "cef", S, A, {"PDI": 80}, {"PDI": 80}, {"PDI": 19.9})
+    F.write_core_plan(st["c4"], "c4", S, A, {}, {}, {})
+    F.write_events_plan(st["events"], S, A, {}, {}, {})
+    code, text = ask(day)
+    assert code == 3 and text.startswith("NOTHING TO SEND"), text
+    code, text = ask(day, now=F.et(2026, 11, 26, 14, 30))                    # Thanksgiving
+    assert code == 0 and text.startswith("NO SEND IS DUE")
+
+
+def test_with_too_little_memory_it_does_not_look(monkeypatch, tmp_path):
+    m = tmp_path / "meminfo"
+    m.write_text("MemTotal: 944000 kB\nMemAvailable: 150000 kB\n")
+    assert W.memory_free(str(m)) == 150000
+    monkeypatch.setattr(W, "CLONE", tmp_path)
+    monkeypatch.setattr(W, "loaded", lambda *a: {})
+    monkeypatch.setattr(W, "memory_free", lambda: 150000)
+    monkeypatch.setattr(W, "look", lambda *a, **k: pytest.fail("it looked"))
+    out = io.StringIO()
+    assert W.main([], out) == 3 and "MB free" in out.getvalue()

@@ -1,6 +1,7 @@
 """Before the send: will today's session send its orders? One word, and every reason it would not.
 
-    ssh quantt-vm 'cd / && sudo -n -u quantt /home/quantt/venv-twin/bin/python -B -I -' < scripts/ops/will_it_send.py
+    git show <reviewed commit>:scripts/ops/will_it_send.py |
+        ssh quantt-vm 'cd / && sudo -n -u quantt nice -n 10 /home/quantt/venv-twin/bin/python -B -I -'
 
 Run it at 13:15 and 14:30 New York, while there is time to put a fault right, and at 15:23, after the
 events book's last plan and the 15:15 probe. On a 13:00 close, three hours earlier. Whoever runs it tells
@@ -16,14 +17,14 @@ IT ASKS THE SENDER'S OWN QUESTIONS. The books' plans, their arming, the halts an
 the installed sender's own functions (quantt/twin), so this cannot call a plan good that the send holds.
 A sender too old or too new for it is CANNOT TELL, never READY.
 
-WHAT IT CANNOT SEE is said in the last line: buying power, open orders at IBKR and corporate actions are
-looked at by the send alone. The positions are compared by the probe, which this reads.
+WHAT IT CANNOT SEE is said in the last line: buying power, corporate actions, and what changed at IBKR since
+the last probe. The probe compares the positions and counts open orders, and this reads what it wrote.
 
 READ ONLY. It writes nothing, sends nothing, opens no socket (a second client would take the Gateway
 from the send), reads no key and prints no position. It is read from standard input, so it needs no install.
 
-Exit 0 READY. 1 WILL SEND NOTHING. 2 WILL NOT SEND EVERYTHING. 3 NOT YET or CANNOT TELL. No verdict line
-at all means nobody looked.
+Exit 0 READY. 1 WILL SEND NOTHING. 2 WILL NOT SEND EVERYTHING. 3 NOT YET, NOTHING TO SEND
+or CANNOT TELL. 0 also with NO SEND IS DUE: no session today, or it has finished. No verdict line at all means nobody looked.
 """
 from __future__ import annotations
 
@@ -31,6 +32,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -40,12 +42,14 @@ from zoneinfo import ZoneInfo
 
 CLONE = Path("/home/quantt/prod/quantt-twin")
 UNIT, TIMER = "quantt-twin-send.service", "quantt-twin-send.timer"
-OK, STOP, PART, LATER, UNKNOWN = "ok", "STOP", "PART", "LATER", "UNKNOWN"
+OK, STOP, PART, LATER, UNKNOWN, NONE, OVER = "ok", "STOP", "PART", "LATER", "UNKNOWN", "NONE", "over"
 WORDS = ((STOP, 1, "WILL SEND NOTHING"), (PART, 2, "WILL NOT SEND EVERYTHING"), (UNKNOWN, 3, "CANNOT TELL"),
-         (LATER, 3, "NOT YET: nothing is wrong so far"), (OK, 0, "READY"))
+         (LATER, 3, "NOT YET: nothing is wrong so far"), (NONE, 3, "NOTHING TO SEND"), (OVER, 0, "NO SEND IS DUE"),
+         (OK, 0, "READY"))
 START_S = 40            # from a slot's timer to the first order: 34 s on 7 December 2026, the longest on record here
 LOGS = 5                # how many past sends the pace is read from; the slowest counts
-FRESH = dt.timedelta(hours=4)      # the 12:00 probe still counts at 15:23, the 09:00 one does not
+PROBE_TAKES = dt.timedelta(minutes=1)      # from then on, a probe that left no word is a missing word
+MEMORY_KB = 200 * 1024  # this look peaked at 114 MiB on the machine on 27 December 2026, which has 944 MB in all
 
 
 def loaded(unit: str, *props: str) -> dict:
@@ -86,6 +90,11 @@ def seconds_an_order(state: Path, before: str) -> float | None:
     return max(paces) if paces else None
 
 
+def memory_free(meminfo: str = "/proc/meminfo") -> int:
+    """MemAvailable in kB. Raises when it is not there: the send must never compete with this look for memory."""
+    return next(int(x.split()[1]) for x in Path(meminfo).read_text().splitlines() if x.startswith("MemAvailable:"))
+
+
 def look(env: dict, now: dt.datetime, *, unit_env, own_clone: Path, timer: dict, port_open) -> list:
     """[(verdict, sentence)] for the session of `now`'s date. `env` is the send unit's loaded environment."""
     from ops.schedule.nyse_calendar import is_trading_day, previous_trading_day
@@ -96,11 +105,11 @@ def look(env: dict, now: dt.datetime, *, unit_env, own_clone: Path, timer: dict,
     F, out = now.date(), []
     say = lambda v, s: out.append((v, s))  # noqa: E731
     if not is_trading_day(F):
-        return [(OK, f"{F} is not a trading day: nothing is due")]
+        return [(OVER, f"{F} is not a trading day: nothing is due")]
     state = Path(env["QUANTT_STATE_DIR"])
     day, t = state / F.isoformat(), config.times(config.close_et(F, config.expected_close(F)))
     if (day / "DONE").exists():
-        return [(OK, f"today's send has already finished ({(day / 'DONE').read_text().strip()[:80]})")]
+        return [(OVER, f"today's send has already finished ({(day / 'DONE').read_text().strip()[:80]})")]
     if (day / "STARTED").exists():
         return [(STOP, "a send STARTED today and has not finished; no later slot sends again. If none is running now, "
                        "read the order log and IBKR's open orders before anything else")]
@@ -112,39 +121,57 @@ def look(env: dict, now: dt.datetime, *, unit_env, own_clone: Path, timer: dict,
     say(*((OK, "sending is on (DRY_RUN=0)") if dry == "0" else (STOP, f"sending is off: {UNIT} is loaded with DRY_RUN={dry}")))
     if run.staging(env):
         say(STOP, "this is a rehearsal install, which never sends")
-    if (state / "AUTO_ARMED").exists():
+    # An approval for the day is judged first, as the send does: a wrong one beats AUTO_ARMED (release check, 2026-12-27).
+    if (day / "APPROVED").exists():
+        say(UNKNOWN, "one exact list is approved for today, and the send refuses any other, AUTO_ARMED or not. Only the "
+                     "send can tell whether its list is that one")
+    elif (state / "AUTO_ARMED").exists():
         say(OK, "every list is approved in advance (AUTO_ARMED)")
-    elif (day / "APPROVED").exists():
-        say(OK, "a list is approved for today; the send refuses if its orders are not that list")
     else:
         say(STOP, "nothing is approved: no AUTO_ARMED and no approval for today")
     clone = books.books_clone(env)
     halts = run.twin_halts(types.SimpleNamespace(own_clone=own_clone), clone)
     halts += [f"{state / 'HALT'} exists"] if os.path.lexists(state / "HALT") else []
     say(*((STOP, "halted: " + "; ".join(halts)) if halts else (OK, "no halt")))
-    nxt = timer.get("NextElapseUSecRealtime", "")
-    say(*((OK, f"the send's timer is on, next {nxt or 'not given'}") if timer.get("ActiveState") == "active"
-          else (STOP, f"the send's timer is {timer.get('ActiveState', 'not there')}: nothing starts the send")))
+    nxt, slot = timer.get("NextElapseUSecRealtime", ""), next((s for s in t["slots"] if s >= now), None)
+    if slot is None:
+        say(STOP, "every slot has passed and no send STARTED")
+    elif timer.get("ActiveState") != "active":
+        say(STOP, f"the send's timer is {timer.get('ActiveState', 'not there')}: nothing starts the send")
+    else:
+        m = re.search(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) E[SD]T", nxt)
+        due = dt.datetime.fromisoformat(m.group(1)).replace(tzinfo=ET) if m else None
+        # Earlier than the slot is right: the timer also fires at the early close's times, and those runs idle.
+        say(*((UNKNOWN, f"when the send's timer next fires could not be read ({nxt or 'nothing given'})") if due is None
+              else (OK, f"the send's timer is on, next {due:%H:%M}") if due.date() == F and due <= slot
+              else (STOP, f"the send's timer next fires {due:%Y-%m-%d %H:%M}, after today's {slot:%H:%M} slot")))
 
     # the Gateway
     port = int(env["QUANTT_IBKR_PORT"])
     seen = json.loads((state / "status.json").read_text())
     g = seen.get("gateway") or {}
     at = dt.datetime.fromisoformat(g["at"]).astimezone(ET) if g.get("at") else None
+    # The newest probe that should have spoken by now. One that finds the Gateway busy, or dies, leaves no word, and the
+    # reading before it must not stand in for it.
+    probes = [dt.datetime.combine(F, p, tzinfo=ET) for p in config.PROBE_ET]
+    since = max((p for p in probes if p + PROBE_TAKES <= now), default=dt.datetime.combine(F, dt.time(0), tzinfo=ET))
     if not port_open(port):
         say(STOP, "the broker's Gateway is NOT logged in: nothing listens on its port. This is December's fault. "
                   "Restart it now: docs/RUNBOOK.md 9.5")
-    elif at is None or now - at > FRESH or at.date() != F:
-        say(UNKNOWN, f"the Gateway's port is open and nobody has logged in through it since {at:%Y-%m-%d %H:%M}"
-            if at else "the Gateway's port is open and no login has ever been recorded")
+    elif at is None or at < since:
+        say(UNKNOWN, "the Gateway's port is open, and the last login on record is "
+                     + (f"{at:%Y-%m-%d %H:%M}" if at else "none") + f": the {since:%H:%M} probe left no word")
     elif not g.get("logged_in"):
         say(STOP, f"the Gateway's port is open and the last look, at {at:%H:%M}, could not log in: {g.get('why')}")
     else:
         say(OK, f"the Gateway answered a login at {at:%H:%M}")
+        for key, what in (("open_orders", "open order(s)"), ("executions_today", "execution(s) today")):
+            if g.get(key):
+                say(STOP, f"the login at {at:%H:%M} saw {g[key]} {what} on the account, and the send refuses on any")
     c = seen.get(run.COMPARED) or {}
     cat = dt.datetime.fromisoformat(c["at"]).astimezone(ET) if c.get("at") else None
-    if cat is None or cat.date() != F:
-        say(UNKNOWN, "today's positions have not been compared with our record")
+    if cat is None or cat < since:
+        say(UNKNOWN, f"the positions have not been compared with our record since {since:%H:%M} today")
     elif c.get("names_n"):
         say(STOP, f"{c['names_n']} holding(s) at IBKR differ from our record ({', '.join(c.get('names') or [])}), seen at "
                   f"{cat:%H:%M}: the send refuses every book until each is explained")
@@ -186,7 +213,9 @@ def look(env: dict, now: dt.datetime, *, unit_env, own_clone: Path, timer: dict,
     moves = [(held.get(s, 0), want.get(s, 0)) for s in set(held) | set(want) if held.get(s, 0) != want.get(s, 0)]
     n = sum(2 if a * b < 0 else 1 for a, b in moves)       # a change of side goes as two orders
     pace = seconds_an_order(state, F.isoformat())
-    if pace is None:
+    if n == 0:
+        say(NONE, "no holding would change, so no order is due")
+    elif pace is None:
         say(UNKNOWN, f"at most {n} order(s); no earlier send's log gives a pace, so whether they fit is not known")
     else:
         fits = {s: max(0, int(((t["place_by"] - s).total_seconds() - START_S) / pace)) for s in t["slots"] if s >= now}
@@ -203,7 +232,7 @@ def report(found: list, now: dt.datetime, out) -> int:
     print(f"{worst[2]}  ({now:%Y-%m-%d %H:%M} New York)", file=out)
     for v, s in sorted(found, key=lambda x: [w[0] for w in WORDS].index(x[0])):
         print(f"  {v:<8}{s}", file=out)
-    print("  NOT LOOKED AT: buying power, open orders at IBKR, corporate actions. The send checks each.", file=out)
+    print("  NOT LOOKED AT: buying power, corporate actions, anything at IBKR since that login. The send checks each.", file=out)
     return worst[1]
 
 
@@ -222,6 +251,9 @@ def main(argv=None, out=None) -> int:
         if not CLONE.is_dir():
             raise OSError(f"{CLONE} is not there")
         env = dict(x.split("=", 1) for x in shlex.split(loaded(UNIT, "Environment").get("Environment", "")) if "=" in x)
+        free = memory_free()
+        if free < MEMORY_KB:
+            raise MemoryError(f"{free // 1024} MB free on the machine; this look needs {MEMORY_KB // 1024} to stay out of the send's way")
         found = look(env, now, unit_env=lambda u: loaded(u, "Environment").get("Environment", ""), own_clone=CLONE,
                      timer=loaded(TIMER, "ActiveState", "NextElapseUSecRealtime"), port_open=listening)
     except Exception as e:  # noqa: BLE001 -- any trouble reading is an answer of its own, and never READY

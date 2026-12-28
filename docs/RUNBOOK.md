@@ -2012,8 +2012,8 @@ while IBC cannot, a person must log in every day.
 **Will today's session send?** (2026-12-28.) `scripts/ops/will_it_send.py` answers in one word, with every
 reason, before the first slot: the Gateway's port and last login, the switches, the halts, each book's plan,
 the positions' last comparison, and whether the orders fit the time. Read only, from the laptop, nothing to
-install: `ssh quantt-vm 'cd / && sudo -n -u quantt /home/quantt/venv-twin/bin/python -B -I -' <
-scripts/ops/will_it_send.py`. At 13:15, 14:30 and 15:23 on every trading day; any answer but READY, or none,
+install: `git show <reviewed commit>:scripts/ops/will_it_send.py | ssh quantt-vm 'cd / && sudo -n -u quantt
+nice -n 10 /home/quantt/venv-twin/bin/python -B -I -'`. At 13:15, 14:30 and 15:23 on every trading day; any answer but READY, or none,
 goes to the team lead at once.
 
 ### 9.6 Human-run tools (TL)
