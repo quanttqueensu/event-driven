@@ -22,6 +22,8 @@ LATER = ("cef_exdate_after_cap", "cef_exdate_before_after_cap", "units_exdate_af
          "bondcef_taxloss_season", "bondcef_taxloss_season_ief")     # pinned in test_bondcef_taxloss.py
 BASE = {"slug": "t1", "card": "none", "signal": "shadow.tests._signals:last_return", "fill": "next_close",
         "panels": {}, "refresh": [], "notional_usd": 1_000_000, "started": "2026-01-05", "enabled": True}
+# 2026-12-28, the ex-date books in few names: pinned in test_cef_exdate_few.py
+LATER += ("cef_exdate_after_few", "cef_exdate_before_after_few", "units_exdate_before_after_few")
 
 
 def _write(d, **over):
