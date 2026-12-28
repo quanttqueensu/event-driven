@@ -7265,7 +7265,7 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current (branch `claude/project-thread-aabniq`)
 
-### E-2026-12-24-21 · Build: a public status page the trading machine writes about itself, so its health can be read without the laptop
+### E-2026-12-24-23 · Build: a public status page the trading machine writes about itself, so its health can be read without the laptop
 - kind: release
 - era: ALPACA
 - date: 2026-12-24
