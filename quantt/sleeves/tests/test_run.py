@@ -16,7 +16,7 @@ import pytest
 from quantt.broker import alpaca
 from quantt.session import gate as gt
 from quantt.session import run as core
-from quantt.sleeves import config, ledger, prices
+from quantt.sleeves import config, ledger, net, prices
 from quantt.sleeves import run as sr
 
 NY = sr.gt.ET
@@ -779,7 +779,8 @@ def test_the_released_book_file_loads_and_every_slug_is_a_shadow_book():
     old = ["cef_exdate_after", "cef_exdate_before_after"]
     capped = {f"{s}_cap": s for s in old}
     assert cfg.book == "events" and len(cfg.sleeves) == 10
-    assert sorted(s.slug for s in cfg.sleeves if not s.enabled) == sorted(old)
+    # team lead, 2026-12-28 ("Let's get rid of earnings drift"): disabled, which sells what it holds
+    assert sorted(s.slug for s in cfg.sleeves if not s.enabled) == sorted(old + ["pead_small_long"])
     full = {"cef_exdate_after": 132000, "cef_exdate_before_after": 97000, "units_exdate_after": 52000,
             "units_exdate_before_after": 36000, "specdiv_wait": 105000, "specdiv_wait_small": 25000,
             "pead_small_long": 96000,
@@ -830,7 +831,24 @@ def test_the_released_book_file_loads_and_every_slug_is_a_shadow_book():
     # the eighth sleeve at its quarter: a long-only book capped at 10% a fund, so its largest
     # name is far under max_name_usd, and the account's sleeves together are under its equity
     assert 0.10 * c["uit_termination"] <= cfg.max_name_usd and sum(
-        s.capital_usd for s in cfg.sleeves if s.enabled) == 154000.0
+        s.capital_usd for s in cfg.sleeves if s.enabled) == 130000.0
+
+
+def test_closing_earnings_drift_sells_it_all_and_buys_back_only_its_own_hedge():
+    """The released file on the day drift closes. IWM is one netted short for drift and the two
+    special-dividend books, so the close must buy back drift's part and leave theirs. A holding
+    with no close defers the whole exit instead of selling half of a hedged book."""
+    cfg = config.load(sr.BOOK_PATH)
+    none = {"missing": "no decision (fixture)"}
+    decs = {s.slug: none for s in cfg.sleeves if s.enabled}
+    held = {"pead_small_long": {"OLN": 12, "XYZ": 7, "IWM": -90}, "specdiv_wait": {"SPX1": 20, "IWM": -30}}
+    closes = {"OLN": 20.0, "XYZ": 30.0, "SPX1": 100.0, "IWM": 200.0}
+    yes = lambda s: True  # noqa: E731
+    plans = {p.slug: p for p in net.plan_sleeves(cfg, decs, held, {}, closes, yes, yes)}
+    assert (plans["pead_small_long"].action, plans["pead_small_long"].targets) == ("flatten", {})
+    assert net.net_targets(plans.values()) == {"IWM": -30, "SPX1": 20}
+    plans = {p.slug: p for p in net.plan_sleeves(cfg, decs, held, {}, {**closes, "OLN": float("nan")}, yes, yes)}
+    assert (plans["pead_small_long"].action, plans["pead_small_long"].targets) == ("hold", held["pead_small_long"])
 
 
 def test_send_exposure_at_the_released_cap():
