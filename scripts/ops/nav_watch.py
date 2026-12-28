@@ -15,14 +15,19 @@ the same symbols (`resolve_data_book(...).nav_symbol`) and never opens a panel, 
 WHAT A ROW IS. One dated NAV as one look showed it: `seen_utc, slot, book, ticker, nav_date, nav, status`.
 Each look saves the last KEEP sessions up to D, because the later looks at a date are what show its final
 value. `status` is `ok`, `absent` (the vendor answered and had no usable value for that date) or
-`error:<type>` (it did not answer). A gap is recorded as a gap, never as the previous value.
+`error:<type>` (it did not answer), `not_asked` (a send window opened before its turn). A gap is recorded as a gap, never as the previous value.
 
 FINAL means the value in the latest look at least FINAL_AFTER trading days after the NAV's own date. Until
 one exists the date is counted as not yet known, and is left out of the share.
 
 THE CLOCK. Slots are New York times. `look` refuses from 15:15 to 16:05 ET, and from 12:20 to 13:05 ET for
-early closes, so that it can never share the small VM with a send, and refuses a day that is not a trading day. The day D it asks about is the last
-trading day before today, the day the 06:00 decide uses.
+early closes, so that it does not share the small VM with a send, and refuses a day that is not a trading day.
+The clock is read again before each fund, because a slow look at 74 funds begun at 15:14 would otherwise run on
+into the window: it stops there and records the rest as not asked. The day D it asks about is the last trading
+day before today, the day the 06:00 decide uses.
+
+THE FILE. `--out` anywhere under this clone's `data/`, links followed, is refused: the books decide on the panels
+there, and this must not be able to put a file beside them.
 
     python3 -m scripts.ops.nav_watch look --book cef --out <state>/nav_watch.csv
     python3 -m scripts.ops.nav_watch report --out <state>/nav_watch.csv
@@ -54,6 +59,7 @@ QUIET = ((dt.time(12, 20), dt.time(13, 5)), (dt.time(15, 15), dt.time(16, 5)))
 FIELDS = ("seen_utc", "slot", "book", "ticker", "nav_date", "nav", "status")
 BOOKS = {"cef": REPO / "ops/books/cef_discount_book.json", "c4": REPO / "ops/books/c4_families_book.json"}
 CENT = 0.005
+DATA = REPO / "data"
 
 
 class Refused(RuntimeError):
@@ -81,14 +87,35 @@ def check_clock(now: dt.datetime) -> dt.date:
     return cal.previous_trading_day(et.date())
 
 
-def look(book: str, names: dict, fetch, now: dt.datetime) -> list:
-    """One row per fund and date. `names` maps ticker to NAV symbol; `fetch(symbol)` returns {date: value}."""
+def check_out(path: Path) -> Path:
+    """`path` with its links followed, or Refused if that is inside this clone's `data/`."""
+    real, data = Path(path).resolve(), DATA.resolve()
+    if real == data or data in real.parents:
+        raise Refused(f"{path} is inside {data}, which the books decide on")
+    return real
+
+
+def utc_now() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def look(book: str, names: dict, fetch, now: dt.datetime, clock) -> list:
+    """One row per fund and date. `names` maps ticker to NAV symbol; `fetch(symbol)` returns {date: value}.
+    `now` dates the look; `clock()` is read before each fund, and once it is refused no later fund is asked."""
     day = check_clock(now)
     days = sessions_back(day, KEEP)
     head = dict(seen_utc=now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 slot=now.astimezone(NY).strftime("%H:%M"), book=book)
-    rows = []
+    rows, stopped = [], False
     for t in sorted(names):
+        if not stopped:
+            try:
+                check_clock(clock())
+            except Refused:
+                stopped = True
+        if stopped:
+            rows += [dict(head, ticker=t, nav_date=d.isoformat(), nav="", status="not_asked") for d in days]
+            continue
         try:
             got = fetch(names[t])
         except Exception as e:  # recorded, not swallowed: every date of this fund is written as an error
@@ -105,7 +132,7 @@ def look(book: str, names: dict, fetch, now: dt.datetime) -> list:
 
 def append(path: Path, rows: list) -> None:
     """Append and sync. A file with another header is refused, never extended or replaced."""
-    path = Path(path)
+    path = check_out(path)
     new = not path.exists() or path.stat().st_size == 0
     if not new:
         with open(path, newline="") as fh:
@@ -123,7 +150,7 @@ def append(path: Path, rows: list) -> None:
 
 def report(rows: list) -> list:
     """For each book and slot: of the fund-days whose final value is known, how many this slot read right,
-    read wrong, or did not have. Only the look on the trading day after the NAV's date counts for a slot,
+    read wrong, or did not have. A fund the look never reached is counted apart, in no share. Only the look on the trading day after the NAV's date counts for a slot,
     because that is when a book decides on it."""
     final = {}
     for r in rows:
@@ -141,9 +168,11 @@ def report(rows: list) -> list:
         seen = dt.datetime.strptime(r["seen_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
         if cal.previous_trading_day(seen.astimezone(NY).date()).isoformat() != r["nav_date"]:
             continue
-        s = out.setdefault((r["book"], r["slot"]), dict(right=0, wrong=0, missing=0, not_final_yet=0))
+        s = out.setdefault((r["book"], r["slot"]), dict(right=0, wrong=0, missing=0, not_final_yet=0, not_asked=0))
         f = final.get((r["book"], r["ticker"], r["nav_date"]))
-        if f is None:
+        if r["status"] == "not_asked":
+            s["not_asked"] += 1
+        elif f is None:
             s["not_final_yet"] += 1
         elif r["status"] != "ok":
             s["missing"] += 1
@@ -186,20 +215,23 @@ def main(argv=None) -> int:
                 n = r["right"] + r["wrong"] + r["missing"]
                 share = f"{(r['wrong'] + r['missing']) / n:.1%} not final" if n else "UNMEASURED"
                 print(f"{r['book']:<4} {r['slot']} ET  {share}  (right {r['right']}, wrong {r['wrong']}, "
-                      f"missing {r['missing']}, final value not known yet {r['not_final_yet']})")
+                      f"missing {r['missing']}, final value not known yet {r['not_final_yet']}, not asked {r['not_asked']})")
             return 0
         if a.book is None:
             ap.error("look needs --book")
-        now = dt.datetime.now(dt.timezone.utc)
+        check_out(a.out)
+        now = utc_now()
         check_clock(now)
-        rows = look(a.book, fund_symbols(a.book), vendor, now)
+        rows = look(a.book, fund_symbols(a.book), vendor, now, utc_now)
         append(a.out, rows)
     except Refused as e:
         print(f"nav_watch: REFUSED, nothing written: {e}")
         return 3
     bad = sorted({r["ticker"] for r in rows if r["status"].startswith("error")})
-    print(f"nav_watch: {a.book} {len(rows)} rows, {len(bad)} fund(s) unread{': ' + ', '.join(bad) if bad else ''}")
-    return 1 if bad else 0
+    left = sorted({r["ticker"] for r in rows if r["status"] == "not_asked"})
+    print(f"nav_watch: {a.book} {len(rows)} rows, {len(bad)} fund(s) unread{': ' + ', '.join(bad) if bad else ''}"
+          + (f"; STOPPED at a send window, {len(left)} fund(s) not asked" if left else ""))
+    return 1 if bad or left else 0
 
 
 if __name__ == "__main__":
