@@ -2396,13 +2396,23 @@ shows the shares: that stops every book too.**
 A count is recorded in ops/twin/residues.json only when that name's shares have arrived AND the name is stopping at least one book from sending; while the hold rule carries the name, nothing is published. This covers STK, RVT and RMT, and correcting TY's existing record. Any other name needs its own decision.
 
 **STK only at the price that the fund itself published** for the new shares, on its page or in a filing, and only when IBKR's count then
-agrees with the exact one, to the share. So look for the price each morning, before the steps, and save the
+agrees with the exact one, to the share. *Or, for STK alone, at the price that the fund's filed plan fixes by a rule,* if all five hold,
+each stated in the private record with its evidence: (1) the filing is saved, its rule is quoted whole, and no later notice found amends it
+or excludes this distribution; (2) the rule gives one price, with every branch worked out and the reason the others do not apply; (3) the
+NYSE close and the net asset value are both of the ex-date, and the net asset value is the same to the cent on the fund's page, or on the
+pages of two different publishers, each saved with its address, date and time read; (4) IBKR shows a fraction, and its difference is the
+held count x the amount / that price **to all four decimals** (0.0001), with no other branch or neighbouring day's figure fitting; whole
+shares are not recorded this way; (5) the checker of step 4 has worked out the rule, its branch and the price from the filing, and read the
+net asset value again, without being given the owner's price. If one fails, STK is not recorded. `--source` begins with
+`PRICE BY THE FUND'S FILED RULE, NOT PUBLISHED:`. If the fund publishes its price later, compare the record with it once.
+So look for the price each morning, before the steps, and save the
 page with its address in the private repository, `desk/twin/notices/<date>/`. The command refuses any other name too in which an order that
 could have filled again unseen is more than a tenth of the payment.
 *One exception, for STK while its price cannot be read,* if all three hold; the command checks them, and the private record states each with
 its evidence: (a) on an evening without an STK order, after the last one, IBKR held the ledger's count (the verify's read, or on a day without
 a send a probe after 17:00), and no STK order was sent since; (b) the shares are what a price between the closes of 12-22 and 12-23 makes,
-51.32 and 39.09; (c) two probes of the day, 30 minutes apart or more, show the same count. **Otherwise STK is not recorded, and C4 stays
+51.32 and 39.09; (c) two probes of the day, 30 minutes apart or more, show the same count. It is not used when the filed rule gives a price
+outside the two closes. **Otherwise STK is not recorded, and C4 stays
 held** (every book, if it came whole). Report it the same morning: it needs a decision.
 
 **Each morning, 09:00 to 09:10: is any book stopped?** Read the 09:00 probe (`/var/log/quantt-twin/`, or run it: step 1), the board's
@@ -2469,6 +2479,7 @@ IBKR must show the same count at 09:00 and on both probes of step 1. If they dif
    `--held` is IBKR's count at the close before the ex-date (12-11 for RVT and RMT, 12-23 for STK), negative on a short: `IBKR held` on the
    script's last line before that day. If the difference has the other sign, the count of the record date (12-02 for STK): `IBKR held` less
    `executed` on the first line after it. Add `--since <day>` if the evening read first had the shares on another day than the prepared one.
+   With a price by the filed rule, the command's words "published" and "NOTHING ASSUMED" do not hold, and the private entry must correct them.
    Pass: `RECORDED` for each name, and `pytest exit 0`. A `REFUSED` ends it: no other figure, command or hand edit gets round it. The second
    line says which of the two counts it went by. **Copy the printed lines and `$F` into the private record** (`desk/DECISIONS.md`, this
    ruling's entry): they are in no file here.
@@ -2603,7 +2614,9 @@ EOF
   `NO ROWS SAVED`; and the probe says 0 executions today. **Whole shares, no larger than the last order and on its side: NOT CONFIRMED,**
   because such a fill looks just like them.
 - *C. The size.* IBKR's count at the close before the ex-date, or on the record date: say which one fitted. That count x the dollars a
-  share, over the price. Any name recorded with `--price`: read the price yourself in the saved copy of the fund's page or filing. IBKR's
+  share, over the price. Any name recorded with `--price`: read the price yourself in the saved copy of the fund's page or filing. STK at the price
+  of the filed rule: check the five conditions yourself, the price before you look at the owner's, and the agreement to four decimals; the
+  command checks only to half a share. IBKR's
   difference has to agree to the share: a fraction, less than half a share from the exact count; whole shares, the exact count without its
   fraction (100 x 13.2298 / 39.09 = 33.8445: 33.8445 or 33, never 34 or 34.8445). STK recorded with `--unpublished`: check the exception's
   three conditions yourself, (b) for 100 held is 25.7790 to 33.8445 shares, or 25 to 33 whole ones, and look for the price once more. RVT
@@ -2620,6 +2633,7 @@ you on the VM (`git -C $TW describe --tags`), `$R` from the review and `$C` from
 git diff --name-only $I $C                # step 2's six files and ops/twin/residues.json, or after a first release only the two of step 3
 git merge-base --is-ancestor $R $C && git diff --quiet $R $C -- $(git diff --name-only $R~1 $R | grep -v -e RUNBOOK -e 'distributions.json') && echo AS REVIEWED
 X=$(git diff --name-only $I $C | grep -vxF -e "$(git diff --name-only $R~1 $R)" -e ops/twin/residues.json); echo "OUTSIDE THE REVIEW: ${X:-nothing}"
+git diff $R $C -- docs/RUNBOOK.md      # nothing, or only the text reviewed and recorded by hash in desk/DECISIONS.md
 git diff $I $C -- ops/twin/residues.json      # one entry for each name CONFIRMED, with that figure, and nothing else
 git log -1 --format=%H $C; head -2 ~/$N.tests; tail -1 ~/$N.tests; lim 120 gh pr checks $N      # `lim` as in step 2
 ```
@@ -2643,7 +2657,7 @@ EOF
 python3 -m ops.record_stock_distribution --symbol TY --ibkr 47 --ledger 40 --shares 7 --held 100 --amount 2.3050 --price 29.15 --since 2026-12-23 --slug "<the old entry's>" --action "<the old entry's, without our counts; corrected on <date>: what IBKR did>" --ruling "$RULING"
 ```
 `--held` is the count at the ex-date, as in the old entry; for STK, RVT and RMT the terms are the prepared file's, and STK's `--price` the
-published one. **A `REFUSED` means that it is not this payment corrected,** but another one or an order filled twice: it needs its own
+published one, or the filed rule's under its five conditions. **A `REFUSED` means that it is not this payment corrected,** but another one or an order filled twice: it needs its own
 decision. If the new extra is 0, IBKR no longer holds the shares: take the entry out, run no command, and the stock trades again. Before the
 commit, for TY, delete `test_the_shipped_file_records_ty_at_the_extra_ibkr_shows` in `quantt/twin/tests/test_residues.py`, which is about
 the old figure. *Steps 4 and 6:* the script with `TY`; `residues.json` and that test change, beside what step 2 brought in, so `OUTSIDE THE REVIEW` names
@@ -2660,7 +2674,7 @@ has not booked them`. Read why.
 
 **If STK came WHOLE, between the send and the evening's verify,** the verify put it in quarantine: the probe has no line for it, only the
 board's `quarantine` line, a FAIL. The books that hold STK are held, and the quarantine ends only at the verify after the record, a day
-late. (RVT and RMT are held apart, whole or not.) Without the published price it is not recorded: no probe shows the count, so (c) cannot be
+late. (RVT and RMT are held apart, whole or not.) Without the published price, and the filed rule does not serve here, it is not recorded: no probe shows the count, so (c) cannot be
 met. Clock B. In step 8, after the move, take the entry out; C4 decides again at the next hour or half hour, and `send --dry` comes after
 that. The go of step 9 has to name this too. The command refuses if an execution was held back with the name, which a person settles first
 (§9.7):
