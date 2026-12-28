@@ -1,4 +1,4 @@
-"""C4's own rule rebuilt from its sleeve: as it is (`rule_copy`), and with AMLP against the energy partnership funds and the ceiling applied before the band (`hedge_ceiling`)."""
+"""C4's own rule rebuilt from its sleeve: as it is (`rule_copy`), and with AMLP against the energy partnership funds and the ceiling applied before the band (`hedge_ceiling`), and that with a repeated fund value held, not sold (`hedge_ceiling_hold`)."""
 from __future__ import annotations
 
 import copy
@@ -17,7 +17,7 @@ from src.deploy.sleeve import FLAT, MarketState
 from src.deploy.sleeves.cef_discount import CEFDiscountSleeve
 
 PLANS, CEF = "plans", "cef"                                # the book files' panel names; each book's own record is
-OWN_HEDGE, OWN_COPY = "own_hedge", "own_copy"              # named apart, as the scoreboard pairs on the names two books share
+OWN_HEDGE, OWN_COPY, OWN_HOLD = "own_hedge", "own_copy", "own_hold"              # named apart, as the scoreboard pairs on the names two books share
 SPEC = REPO / "ops" / "specs" / "c4_families.frozen.json"
 HEDGE = "AMLP"
 PARTNERSHIP = ("EMO", "KYN", "NML", "NXG")                # the energy partnership funds among C4's 74, by mandate
@@ -25,6 +25,7 @@ NO_FUND_VALUE = (HEDGE,)
 # THE NAMED EXCEPTION: AMLP is an ETF bought as a hedge, never judged on a discount, so it is decided on a close
 # alone. It is the only name allowed that. Any other name without a fund value is refused or kept (`_late`).
 HEDGE_STEP = 0.02                                          # of capital: AMLP trades only when further than this from its aim
+HOLD_MAX = 5                                               # sessions in a row a fund with a repeated value is left alone
 MAX_MOVE = 0.40                                            # as engine.SPLIT_GUARD: a larger move between decisions is not drift
 HOLDS = "cef: not opened, book holds"                      # how the sleeve says "too few funds: keep the book"
 # ALIGNMENT: the target for as-of A reads closes, volumes and fund values dated A or earlier (the sleeve's own rule;
@@ -89,12 +90,14 @@ def _late(asof: dt.date, d: pd.DataFrame, uni: list) -> dict:
     return {t: f"no close and fund value dated {asof}" for t in late}
 
 
+def _frames(d: pd.DataFrame) -> tuple:
+    f = d[~d["symbol"].isin(NO_FUND_VALUE)].rename(columns={"symbol": "ticker"})
+    return f.loc[f["close"].notna(), ["date", "ticker", "close", "volume"]], f.loc[f["nav"].notna(), ["date", "ticker", "nav"]]
+
+
 def target(asof: dt.date, d: pd.DataFrame, late: dict) -> "pd.Series | None":
     """The sleeve's target before band, ceiling and multiplier; None on a day its rule keeps the whole book."""
-    f = d[~d["symbol"].isin(NO_FUND_VALUE)].rename(columns={"symbol": "ticker"})
-    px = f.loc[f["close"].notna(), ["date", "ticker", "close", "volume"]]
-    nav = f.loc[f["nav"].notna(), ["date", "ticker", "nav"]]
-    s = _Target(spec(), px, nav)
+    s = _Target(spec(), *_frames(d))
     ts = pd.Timestamp(asof)
     extras = {"opening_session": True, "sleeve_nav": 1.0}
     if late:
@@ -106,6 +109,18 @@ def target(asof: dt.date, d: pd.DataFrame, late: dict) -> "pd.Series | None":
     if not np.isfinite(w.to_numpy()).all():
         raise ShadowError(f"the sleeve's target for {asof} is not finite: {sorted(w.index[~np.isfinite(w)])}")
     return w
+
+
+def repeated(asof: dt.date, d: pd.DataFrame, late: dict) -> set:
+    """Funds whose value has equalled the one before it for 1 to HOLD_MAX sessions, `asof` included, and that clear
+    the volume floor (its window ends the session before `asof`): `hedge_ceiling_hold` leaves them alone."""
+    s = _Target(spec(), *_frames(d))
+    px, nav, vol, N = s._read_panel(asof)
+    ok = s._discount_masks(N, px, vol, asof)["nav_repeat_mask"] & ((px * vol).rolling(63, min_periods=21).mean().shift(1) >= s._min_adv)
+    if ok.empty or ok.index[-1] != pd.Timestamp(asof):
+        raise Unmeasured(f"the fund panel has no row dated {asof}")
+    run = ok[::-1].cumprod().sum()                                      # sessions in a row, counted back from `asof`
+    return set(run.index[(run >= 1) & (run <= HOLD_MAX)]) - set(late)
 
 
 def held(asof: dt.date, plans: pd.DataFrame, own: pd.DataFrame, closes: pd.DataFrame) -> pd.Series:
@@ -141,8 +156,9 @@ def held(asof: dt.date, plans: pd.DataFrame, own: pd.DataFrame, closes: pd.DataF
 
 
 def trade(cur: pd.Series, tgt: pd.Series, keep, *, hedge: bool, ceiling_first: bool, band: float, cap: float,
-          step: float, dust: float) -> pd.Series:
+          step: float, dust: float, still=frozenset()) -> pd.Series:
     """Today's holdings and target to tonight's holdings, all before the multiplier. `keep`: funds that may not trade.
+    `still`: funds the band leaves alone; the ceiling still scales and counts them.
     The order is: scale the target with its hedge under `cap`; the band; the hedge; all that may trade under `cap` again."""
     names = sorted((set(cur.index) | set(tgt.index)) - {HEDGE})
     x, c, h = tgt.reindex(names, fill_value=0.0), cur.reindex(names, fill_value=0.0), float(cur.get(HEDGE, 0.0))
@@ -155,6 +171,10 @@ def trade(cur: pd.Series, tgt: pd.Series, keep, *, hedge: bool, ceiling_first: b
             x = x * (cap / g)
     gap = x - c
     out = c.where(gap.abs() <= band, x - np.sign(gap) * band)
+    if still and not (hedge and ceiling_first):
+        raise ShadowError("a fund with a repeated value is held only in a book with the hedge and the ceiling first")
+    q = [t for t in names if t in still]
+    out[q] = c[q]
     k = [t for t in names if t in keep]
     out[k] = c[k]
     if hedge:
@@ -170,7 +190,10 @@ def trade(cur: pd.Series, tgt: pd.Series, keep, *, hedge: bool, ceiling_first: b
     return out[out != 0.0]
 
 
-def _decide(asof: dt.date, panels: dict, own: str, *, hedge: bool, ceiling_first: bool) -> pd.Series:
+def _decide(asof: dt.date, panels: dict, own: str, *, hedge: bool, ceiling_first: bool,
+            hold: bool = False) -> pd.Series:
+    if hold and not (hedge and ceiling_first):
+        raise ShadowError("the hold may not run without the hedge and the ceiling first")
     if not is_trading_day(asof):
         raise ValueError(f"{asof} is not a trading day; the engine decides on sessions only")
     fz = spec()["frozen"]
@@ -188,13 +211,19 @@ def _decide(asof: dt.date, panels: dict, own: str, *, hedge: bool, ceiling_first
     if tgt is None:
         return cur
     out = trade(cur / m, tgt, set(late), hedge=hedge, ceiling_first=ceiling_first, band=float(fz["band_width"]),
-                cap=float(fz["max_gross_stress"]) / m, step=HEDGE_STEP / m, dust=float(fz["min_abs_weight"]))
+                cap=float(fz["max_gross_stress"]) / m, step=HEDGE_STEP / m, dust=float(fz["min_abs_weight"]),
+                still=repeated(asof, d, late) if hold else frozenset())
     return (out * m).sort_index()
 
 
 def hedge_ceiling(asof: dt.date, panels: dict) -> pd.Series:
     """C4's rule with the AMLP hedge, and the ceiling applied to the target before the band."""
     return _decide(asof, panels, OWN_HEDGE, hedge=True, ceiling_first=True)
+
+
+def hedge_ceiling_hold(asof: dt.date, panels: dict) -> pd.Series:
+    """`hedge_ceiling`, with a fund whose value repeats left alone for up to HOLD_MAX sessions."""
+    return _decide(asof, panels, OWN_HOLD, hedge=True, ceiling_first=True, hold=True)
 
 
 def rule_copy(asof: dt.date, panels: dict) -> pd.Series:

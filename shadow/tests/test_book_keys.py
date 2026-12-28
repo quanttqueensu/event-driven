@@ -23,7 +23,7 @@ LATER = ("cef_exdate_after_cap", "cef_exdate_before_after_cap", "units_exdate_af
          "bondcef_taxloss_season", "bondcef_taxloss_season_ief",     # pinned in test_bondcef_taxloss.py
          "specdiv_wait_median",     # 2026-12-28, pinned in test_specdiv_median.py
          # 2026-12-28, C4's rule with an AMLP hedge, and its copy: pinned in test_c4_amlp_hedge.py
-         "c4_amlp_hedge", "c4_rule_copy")
+         "c4_amlp_hedge", "c4_amlp_hedge_hold", "c4_rule_copy")
 BASE = {"slug": "t1", "card": "none", "signal": "shadow.tests._signals:last_return", "fill": "next_close",
         "panels": {}, "refresh": [], "notional_usd": 1_000_000, "started": "2026-01-05", "enabled": True}
 # 2026-12-29, the ex-date books in few names: pinned in test_cef_exdate_few.py

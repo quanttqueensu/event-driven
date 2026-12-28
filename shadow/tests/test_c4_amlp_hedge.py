@@ -63,7 +63,7 @@ def plans(asof, w, equity=100_000.0, cef=CEF):
 
 
 def panels(asof, plan, own=NO_OWN, cef=CEF):
-    return {sig.PLANS: plan, sig.CEF: cef[cef["date"] <= pd.Timestamp(asof)], sig.OWN_HEDGE: own, sig.OWN_COPY: own}
+    return {sig.PLANS: plan, sig.CEF: cef[cef["date"] <= pd.Timestamp(asof)], sig.OWN_HEDGE: own, sig.OWN_COPY: own, sig.OWN_HOLD: own}
 
 
 def record(rows):
@@ -162,6 +162,52 @@ def test_the_book_carries_the_hedge_and_stays_under_the_ceiling():
     w = sig.hedge_ceiling(A, panels(A, plans(PREV, START)))
     held = w.reindex(sig.PARTNERSHIP).fillna(0).sum()
     assert held != 0 and abs(w["AMLP"] + held) <= sig.HEDGE_STEP + 1e-12 and w.abs().sum() <= CAP + 1e-9
+
+
+# ------------------------------------------------------------------ a repeated fund value
+
+def repeat(fund, sessions):
+    """The world with `fund`'s value unchanged for the last `sessions` sessions to A."""
+    i, c = DAYS.index(A), CEF.copy()
+    old = c.loc[(c["symbol"] == fund) & (c["date"] == pd.Timestamp(DAYS[i - sessions])), "nav"].iloc[0]
+    c.loc[(c["symbol"] == fund) & c["date"].between(pd.Timestamp(DAYS[i - sessions + 1]), pd.Timestamp(A)), "nav"] = old
+    return c
+
+
+@pytest.mark.parametrize("sessions, kept", [(1, True), (5, True), (6, False)])
+def test_the_hold_book_leaves_a_repeated_fund_alone_for_five_sessions_and_the_hedge_book_sells_it(sessions, kept):
+    c, p = repeat("KYN", sessions), plans(PREV, START)
+    hold, sell = (f(A, panels(A, p, cef=c)) for f in (sig.hedge_ceiling_hold, sig.hedge_ceiling))
+    cl = c.pivot(index="date", columns="symbol", values="close").loc[:pd.Timestamp(A)]
+    now = sig.held(A, p, NO_OWN, cl)["KYN"]
+    assert sell["KYN"] < now - 0.1
+    assert (hold["KYN"] == pytest.approx(now)) if kept else (hold.to_dict() == sell.to_dict())
+    if kept:
+        assert abs(hold["AMLP"] + hold.reindex(sig.PARTNERSHIP).fillna(0).sum()) <= sig.HEDGE_STEP + 1e-12
+
+
+def test_the_hold_opens_nothing_and_changes_nothing_without_a_repeat_or_below_the_volume_floor():
+    p = plans(PREV, START)
+    assert sig.hedge_ceiling_hold(A, panels(A, p)).to_dict() == sig.hedge_ceiling(A, panels(A, p)).to_dict()
+    assert "NML" not in sig.hedge_ceiling_hold(A, panels(A, p, cef=repeat("NML", 1)))
+    c = repeat("KYN", 1)
+    c.loc[c["symbol"] == "KYN", "volume"] = 100.0
+    assert sig.hedge_ceiling_hold(A, panels(A, p, cef=c)).to_dict() == sig.hedge_ceiling(A, panels(A, p, cef=c)).to_dict()
+
+
+def test_a_held_fund_is_still_scaled_by_the_ceiling():
+    cur = pd.Series({"KYN": 1.0, "ADX": -0.4})
+    w = sig.trade(cur, pd.Series({"ADX": -0.4}), set(), hedge=True, ceiling_first=True, still={"KYN"}, **KW)
+    assert w.to_dict() == pytest.approx({k: v * 1.5 / 2.4 for k, v in {"KYN": 1.0, "ADX": -0.4, "AMLP": -1.0}.items()})
+
+
+@pytest.mark.parametrize("hedge, first", [(False, True), (True, False), (False, False)])
+def test_the_hold_refuses_without_the_hedge_and_the_ceiling(hedge, first):
+    t = pd.Series({"KYN": 0.3})
+    with pytest.raises(engine.ShadowError, match="hedge"):
+        sig.trade(t, t, set(), hedge=hedge, ceiling_first=first, still={"KYN"}, **KW)
+    with pytest.raises(engine.ShadowError, match="hedge"):
+        sig._decide(A, panels(A, plans(PREV, START)), sig.OWN_HOLD, hedge=hedge, ceiling_first=first, hold=True)
 
 
 # ------------------------------------------------------------------ the one name allowed without a fund value
@@ -308,13 +354,15 @@ def _nav_symbols():
 
 def test_the_book_files():
     all_ = {b.slug: b for b in book_mod.load_all(BOOKS)}
-    h, c, m = all_["c4_amlp_hedge"], all_["c4_rule_copy"], all_["c4_mirror"]
+    h, c, m, k = (all_[x] for x in ("c4_amlp_hedge", "c4_rule_copy", "c4_mirror", "c4_amlp_hedge_hold"))
     assert (h.compare_to, c.compare_to) == ("c4_rule_copy", "c4_mirror")
     assert (h.signal, c.signal) == ("shadow.signals.c4_amlp_hedge:hedge_ceiling", "shadow.signals.c4_amlp_hedge:rule_copy")
     names = lambda b: {p.name: p for p in b.panels}                                    # noqa: E731
     # the scoreboard pairs on the panels both books name: their own records must not be one of them
     assert set(names(h)) & set(names(c)) == {sig.PLANS, sig.CEF} and set(names(c)) & set(names(m)) == {sig.PLANS}
-    for b, own in ((h, sig.OWN_HEDGE), (c, sig.OWN_COPY)):
+    assert (k.compare_to, k.signal) == ("c4_amlp_hedge", "shadow.signals.c4_amlp_hedge:hedge_ceiling_hold")
+    assert set(names(k)) & set(names(h)) == {sig.PLANS, sig.CEF} and k.started == h.started
+    for b, own in ((h, sig.OWN_HEDGE), (c, sig.OWN_COPY), (k, sig.OWN_HOLD)):
         assert (b.public, b.decides, b.enabled, b.fill, b.notional_usd) == (False, "morning", True, "next_close", m.notional_usd)
         assert (names(b)[own].path, names(b)[own].required_asof) == (f"{b.slug}_own_v1.parquet", False)
         assert names(b)[sig.CEF].path == fetch.CEF_PANEL and names(b)[sig.PLANS] == names(m)[sig.PLANS]
