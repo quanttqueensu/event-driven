@@ -18,9 +18,11 @@ D = dt.date
 
 
 def _swapped(tmp_path, off, new):
-    """The released book file with `off` disabled and `new` = [(slug, full, capital)] added."""
+    """The released book file with `off` disabled and `new` = [(slug, full, capital)] on. `off` may
+    already be off and `new` already listed, so that a later release's own swap does not break this."""
     raw = json.loads(sr.BOOK_PATH.read_text())
-    assert set(off) <= {s["slug"] for s in raw["sleeves"] if s["enabled"]}
+    assert set(off) <= {s["slug"] for s in raw["sleeves"]}
+    raw["sleeves"] = [s for s in raw["sleeves"] if s["slug"] not in {n[0] for n in new}]
     for s in raw["sleeves"]:
         s["enabled"] = s["enabled"] and s["slug"] not in off
     raw["sleeves"] += [{"slug": s, "family": s.split("_")[0] + "_exdate", "full_capital_usd": f, "backtest_vol_annual": 0.05,
@@ -88,7 +90,7 @@ def test_why_the_setting_is_not_raised_instead_a_small_position_would_be_strande
 def test_nothing_that_trades_today_reads_the_new_books():
     """The no-op: the released file names no few book, and the live sleeves' signals are the old module's."""
     cfg = config.load(sr.BOOK_PATH)
-    assert {pair for pair, _ in BOOKS.values()} <= {s.slug for s in cfg.sleeves if s.enabled}
+    assert {pair for pair, _ in BOOKS.values()} <= set(cfg.slugs)
     assert not set(BOOKS) & set(cfg.slugs)
     assert all("cef_exdate_few" not in json.loads((engine.REPO / "shadow" / "books" / f"{s}.json").read_text())["signal"]
                for s in cfg.slugs)
