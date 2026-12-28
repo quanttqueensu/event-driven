@@ -218,3 +218,35 @@ def test_with_too_little_memory_it_does_not_look(monkeypatch, tmp_path):
     monkeypatch.setattr(W, "look", lambda *a, **k: pytest.fail("it looked"))
     out = io.StringIO()
     assert W.main([], out) == 3 and "MB free" in out.getvalue()
+
+
+def held(day, books_held, when=BEFORE):
+    st, d, env = day
+    stamp(st, hold_one_name={"switch": "on", "by": "x", "session_date": DAY, "at": when.astimezone(dt.timezone.utc).isoformat(),
+                             "symbols": {"GGT": {"since": DAY, "mark": "UNEXPLAINED", "books_held": books_held}}})
+
+
+def test_a_name_held_apart_is_named_with_the_book_it_stops(day):
+    """2026-12-28: it said that the positions matched and counted 184 orders, with two books held for one name."""
+    n = int(ask(day)[1].split("at most ")[1].split()[0])
+    held(day, ["events"])
+    code, text = ask(day)
+    assert code == 2 and "GGT is held apart (UNEXPLAINED)" in text, text
+    assert "events will not trade: the last send or dry run held it for GGT" in text
+    assert int(text.split("at most ")[1].split()[0]) < n
+
+
+def test_a_probe_judges_no_book_so_every_book_with_the_name_is_named(day):
+    held(day, None)
+    code, text = ask(day)
+    assert code == 2 and "It may hold every book that has it" in text, text
+
+
+def test_a_name_held_apart_that_nothing_has_read_since_is_not_known(day):
+    held(day, [], when=F.et(2026, 11, 26, 9, 0))
+    assert "nothing has read it since" in ask(day)[1]
+
+
+def test_no_name_held_apart_leaves_it_ready(day):
+    stamp(day[0], hold_one_name={"switch": "on", "by": "probe", "session_date": DAY, "at": BEFORE.astimezone(dt.timezone.utc).isoformat(), "symbols": {}})
+    assert ask(day)[0] == 0

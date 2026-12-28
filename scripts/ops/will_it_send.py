@@ -100,7 +100,7 @@ def look(env: dict, now: dt.datetime, *, unit_env, own_clone: Path, timer: dict,
     from ops.schedule.nyse_calendar import is_trading_day, previous_trading_day
     from quantt.session.gate import ET
     from quantt.sleeves import ledger
-    from quantt.twin import books, combine, config, guard, run
+    from quantt.twin import books, combine, config, guard, hold_one, quarantine, run
     now = now.astimezone(ET)
     F, out = now.date(), []
     say = lambda v, s: out.append((v, s))  # noqa: E731
@@ -178,7 +178,14 @@ def look(env: dict, now: dt.datetime, *, unit_env, own_clone: Path, timer: dict,
     elif c.get("why"):
         say(UNKNOWN, f"the positions could not be compared at {cat:%H:%M}: {c['why']}")
     else:
-        say(OK, f"IBKR's positions matched our record at {cat:%H:%M}")
+        say(OK, f"IBKR's positions matched our record at {cat:%H:%M}, names held apart left out")
+    # A name held apart (hold_one.py) is in none of that comparison, and holds the books it could put out. On
+    # 2026-12-28 this look counted 184 orders and named no holding while one short held two of the three books.
+    one = seen.get(hold_one.SECTION) or {}
+    apart = one.get("symbols") or {}
+    oat = dt.datetime.fromisoformat(one["at"]).astimezone(ET) if one.get("at") else None
+    if apart and (oat is None or oat < since):
+        say(UNKNOWN, f"{', '.join(sorted(apart))} was held apart, and nothing has read it since {since:%H:%M} today")
 
     # the record and the books
     pend = guard.pending_in_logs(state, now)               # rule 2: the send refuses while an earlier set is unfilled
@@ -190,10 +197,21 @@ def look(env: dict, now: dt.datetime, *, unit_env, own_clone: Path, timer: dict,
     led, _ = run.read_ledger(state)
     states = books.book_states(env)
     reads = books.read_books(states, F, previous_trading_day(F))
+    stopped = {}                                           # {book: the names held apart that hold it too}
+    for sym, e in sorted(apart.items()):
+        if e["books_held"] is None:                        # a probe wrote it, and a probe judges no book
+            has = sorted({b for slug, sh in ledger.shares_of(led).items() if sym in sh and (b := quarantine._book_of(slug))})
+            say(PART, f"{sym} is held apart ({e['mark']}) and gets no order. It may hold every book that has it: "
+                      f"{', '.join(has) or 'none'}. Only the send, or a dry one, judges which")
+        else:
+            say(PART, f"{sym} is held apart ({e['mark']}) and gets no order")
+            for b in e["books_held"]:
+                stopped.setdefault(b, []).append(sym)
     waiting = 0
     for name, r in list(reads.items()):
         off = books.book_not_armed(name, states[name], unit_env, (own_clone, clone)) \
-            or books.revert_barrier(name, states[name], F)
+            or books.revert_barrier(name, states[name], F) \
+            or (f"the last send or dry run held it for {', '.join(stopped[name])}" if name in stopped else None)
         if off:
             reads[name] = books.hold(name, off)
             say(PART, f"{name} will not trade: {off}")
