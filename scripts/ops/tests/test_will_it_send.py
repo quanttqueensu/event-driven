@@ -8,11 +8,13 @@ import json
 
 import pytest
 
-from quantt.twin import run
+from quantt.twin import hold_one, run, verify
 from quantt.twin.tests import fakes as F
+from quantt.twin.tests import test_hold_one as H
 from quantt.twin.tests.conftest import _no_residues, _nothing_announced  # noqa: F401  (autouse: no real residues)
 from quantt.twin.tests.test_book_holds import DAY, setup
 from quantt.twin.tests.test_send import A, S
+from quantt.sleeves import ledger
 from scripts.ops import will_it_send as W
 
 BEFORE = F.et(2026, 11, 27, 12, 23)
@@ -220,8 +222,13 @@ def test_with_too_little_memory_it_does_not_look(monkeypatch, tmp_path):
     assert W.main([], out) == 3 and "MB free" in out.getvalue()
 
 
-def held(day, books_held, when=BEFORE):
+def held(day, books_held, when=BEFORE, probe=True):
     st, d, env = day
+    if probe:
+        (st["twin"] / "probe").mkdir()
+        entry = {"ibkr": "10.5", "ledger": 10, "quarantined": False}
+        (st["twin"] / "probe" / "p.json").write_text(json.dumps(
+            {"at": when.astimezone(dt.timezone.utc).isoformat(), "hold_one_name": {"GGT": entry}}))
     stamp(st, hold_one_name={"switch": "on", "by": "x", "session_date": DAY, "at": when.astimezone(dt.timezone.utc).isoformat(),
                              "symbols": {"GGT": {"since": DAY, "mark": "UNEXPLAINED", "books_held": books_held}}})
 
@@ -250,3 +257,43 @@ def test_a_name_held_apart_that_nothing_has_read_since_is_not_known(day):
 def test_no_name_held_apart_leaves_it_ready(day):
     stamp(day[0], hold_one_name={"switch": "on", "by": "probe", "session_date": DAY, "at": BEFORE.astimezone(dt.timezone.utc).isoformat(), "symbols": {}})
     assert ask(day)[0] == 0
+
+
+def after_the_probe(st, d, now):
+    """The look on what the real probe left, for Monday 30 November's 15:30 slot."""
+    env = {**F.env_for(st, DRY_RUN="0"), "QUANTT_STATE_DIR": str(st["twin"]), "QUANTT_IBKR_PORT": "4002"}
+    found = W.look(env, now, unit_env=d.unit_env, own_clone=st["own_clone"], port_open=lambda p: True,
+                   timer={"ActiveState": "active", "NextElapseUSecRealtime": "Mon 2026-11-30 15:30:00 EST"})
+    out = io.StringIO()
+    return W.report(found, now, out), out.getvalue()
+
+
+def test_a_held_name_whose_last_order_is_unaccounted_stops_every_book(tmp_path):
+    """Review of 2026-12-28: it said PART here with an order count, and the real send refused every book."""
+    st, w, mk, d, _ = H.account(tmp_path)
+    H.announce("TY", 2.3050, 29.15, pay="2026-11-30")
+    H.past(st, "2026-11-20", TY=17)
+    assert run.send(d) == 0
+    H.close(w, mk, d)
+    assert verify.verify(d) == 0
+    w.positions["TY"], w.executions = 4.3443, []
+    n = H.monday(st, mk, d, w)
+    mk.now = F.et(2026, 11, 30, 15, 16, 30)
+    run.probe(d)
+    code, text = after_the_probe(st, d, mk.now)
+    assert code == 1 and "refuse every book: its last order in TY" in text and "4.3443" not in text, text
+    mk.now = F.et(2026, 11, 30, 15, 30, 5)
+    assert run.send(d) == run.EXIT_REFUSED and len(w.placed) == n
+
+
+def test_a_name_sold_out_last_session_still_names_its_book(day, monkeypatch):
+    """Review of 2026-12-28: it said "none", and the real send held C4, which had traded the name last."""
+    held(day, None)
+    monkeypatch.setattr(ledger, "shares_of", lambda led: {})
+    monkeypatch.setattr(hold_one, "last_orders", lambda state, day_, names: {s: {"books": {"c4": 1}} for s in names})
+    assert "It may hold every book that has it: c4." in ask(day)[1]
+
+
+def test_without_the_probes_own_file_it_does_not_know_whether_every_book_stops(day):
+    held(day, ["events"], probe=False)
+    assert "whether they stop every book is not known" in ask(day)[1]

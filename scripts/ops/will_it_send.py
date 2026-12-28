@@ -200,13 +200,27 @@ def look(env: dict, now: dt.datetime, *, unit_env, own_clone: Path, timer: dict,
     stopped = {}                                           # {book: the names held apart that hold it too}
     for sym, e in sorted(apart.items()):
         if e["books_held"] is None:                        # a probe wrote it, and a probe judges no book
-            has = sorted({b for slug, sh in ledger.shares_of(led).items() if sym in sh and (b := quarantine._book_of(slug))})
+            has = sorted({b for slug, sh in ledger.shares_of(led).items() if sym in sh and (b := quarantine._book_of(slug))}
+                         | set(hold_one.last_orders(state, F, [sym])[sym]["books"]))      # sold out last session: still its book's
             say(PART, f"{sym} is held apart ({e['mark']}) and gets no order. It may hold every book that has it: "
                       f"{', '.join(has) or 'none'}. Only the send, or a dry one, judges which")
         else:
             say(PART, f"{sym} is held apart ({e['mark']}) and gets no order")
             for b in e["books_held"]:
                 stopped.setdefault(b, []).append(sym)
+    if apart:
+        # The probe's own file has the figures that status.json leaves out, and the sender's rule needs them. It is the
+        # newest probe that was due, not the record's own writer: a dry run since then writes that record and no file.
+        files = [json.loads(p.read_text()) for p in sorted((state / "probe").glob("*.json"))]
+        last = max(files, key=lambda p: dt.datetime.fromisoformat(p["at"]), default=None)
+        full = (last or {}).get(hold_one.SECTION)
+        if full is None or set(full) != set(apart) or dt.datetime.fromisoformat(last["at"]).astimezone(ET) < since:
+            say(UNKNOWN, f"the {since:%H:%M} probe's own file on the names held apart is not there or names others, so whether "
+                         "they stop every book is not known")
+        else:
+            for why in run.held_unaccounted(state, F, full):   # its sentence has share counts, so only the name is said
+                say(STOP, f"the send would refuse every book: its last order in {why.split()[0]} is not accounted for, and a second "
+                          "fill cannot be told from a distribution. The probe's output says why")
     waiting = 0
     for name, r in list(reads.items()):
         off = books.book_not_armed(name, states[name], unit_env, (own_clone, clone)) \
