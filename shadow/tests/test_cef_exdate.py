@@ -285,3 +285,36 @@ def test_the_four_capped_book_files_mirror_their_uncapped_book():
         assert order.index(slug) == order.index(orig) + 1, (slug, orig)
         assert (c.started, c.enabled, c.public, c.decides, c.compare_to) == (D(2026, 12, 2), True, False, "any", orig)
         assert o.signal_fn() is getattr(sig, fn.replace("_capped", ""))     # the live books still read the uncapped rule
+
+
+# ---- the capped after-book with one ETF as its long leg
+
+def test_the_pcef_book_has_the_capped_books_shorts_and_one_long():
+    asof = DAYS[25]
+    px = _px(DAYS[:26])
+    for names in (["AAA"], ["AAA", "BBB"], ["AAA", "BBB", "CCC"]):
+        panels = {"px": px, "exdates": _ex([(DAYS[20], s, asof) for s in names])}
+        cap, w = sig.after_capped(asof, panels), sig.after_capped_pcef(asof, panels)
+        pd.testing.assert_series_equal(w[w < 0], cap[cap < 0])
+        assert list(w[w > 0].index) == ["PCEF"]
+        assert w.sum() == pytest.approx(0.0) and w.abs().sum() == pytest.approx(cap.abs().sum())
+
+
+def test_the_pcef_book_is_flat_when_the_capped_book_is():
+    asof = DAYS[25]
+    assert sig.after_capped_pcef(asof, {"px": _px(DAYS[:26]), "exdates": _ex([])}).empty
+
+
+def test_the_pcef_book_refuses_a_universe_that_holds_the_etf():
+    asof = DAYS[25]
+    panels = {"px": _px(DAYS[:26], SYMS + ["PCEF"]), "exdates": _ex([(DAYS[20], "AAA", asof)])}
+    with pytest.raises(ValueError, match="PCEF"):
+        sig.after_capped_pcef(asof, panels)
+
+
+def test_the_pcef_book_file_differs_from_the_capped_book_only_in_its_own_keys():
+    books = book_mod.Path(book_mod.__file__).parent / "books"
+    a, b = (json.loads((books / f"{s}.json").read_text()) for s in ("cef_exdate_after_cap", "cef_exdate_after_pcef"))
+    assert {k for k in a if a[k] != b[k]} == {"slug", "card", "signal", "started", "compare_to"}
+    assert b["signal"] == "shadow.signals.cef_exdate:after_capped_pcef" and b["compare_to"] == a["slug"]
+    assert b["public"] is False
