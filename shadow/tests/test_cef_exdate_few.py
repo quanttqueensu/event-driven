@@ -122,4 +122,4 @@ def test_each_book_is_paired_with_the_book_it_could_replace_on_the_same_panels()
         assert b.signal_fn() is fn and b.compare_to == pair
         assert (b.panels, b.fill, b.notional_usd, b.card) == (o.panels, o.fill, o.notional_usd, o.card)
         assert b.refresh == () and len(src.refresh) == 2 and order.index(src.slug) < order.index(slug)
-        assert (b.started, b.enabled, b.public) == (D(2026, 12, 28), True, False)
+        assert (b.started, b.enabled, b.public) == (D(2026, 12, 29), True, False)
