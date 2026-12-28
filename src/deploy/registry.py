@@ -611,64 +611,6 @@ def cef_sizing_multiplier(frozen):
 
 
 # ---------------------------------------------------------------------------
-# max_name_weight and cap_target_gross (Core improvement study, 2026-12-28; private)
-# ---------------------------------------------------------------------------
-
-CEF_NAME_CAP_KEY = "max_name_weight"
-CEF_TARGET_GROSS_KEY = "cap_target_gross"
-CEF_CEILING_KEYS = (CEF_NAME_CAP_KEY, CEF_TARGET_GROSS_KEY)
-
-
-def cef_ceilings(frozen):
-    """{"name": float | None, "target_gross": bool}: two ceilings on the TARGET. Absent or null: today's book.
-
-    `max_name_weight` is the most one fund's target may be, as a multiple of the ACCOUNT's NAV (the unit of
-    `max_gross_stress`; 0.6 is 60% of capital, and 60 is a percent and refused). `cap_target_gross`, exactly
-    true, applies the account's own `max_gross_stress` to the target before the no-trade band as well as to
-    the held book after it. What the sleeve does with each is in `cef_discount._cap_names` and at the call.
-
-    REFUSED: a name ceiling that is a bool, not a number, not finite, zero or below, or at or above
-    `max_gross_stress` (it could never bind); one set beside `group_cap`, because balancing the sides again
-    would move the net group weight the group cap has just set, and the pair was never scored;
-    `cap_target_gross` that is not exactly true or false, or true without `max_gross_stress`; and a frozen key
-    that looks like a misspelling of either (`cef_c4_near_miss`'s rule), because absent is today's book and a
-    misspelt ceiling would read as protection while giving none."""
-    import math
-    known = {k for c in CEF_CEILING_KEYS for k in (c, f"_{c}_note")}
-    for key in frozen:
-        if not isinstance(key, str) or key in known:
-            continue
-        stem = key.strip().lower().replace("-", "_").replace(" ", "_").strip("_")
-        if stem.endswith("_note"):
-            stem = stem[:-len("_note")].strip("_")
-        for want in CEF_CEILING_KEYS:
-            if (stem == want or stem.replace("_", "") == want.replace("_", "")
-                    or _osa_distance(stem, want) <= CEF_C4_NEAR):
-                raise ValueError(f"cef_discount frozen key {key!r} looks like a misspelling of {want!r}; the "
-                                 f"sleeve would ignore it and hold today's book. Spell it {want!r}, or delete it")
-    gross = frozen.get("max_gross_stress")
-    name = frozen.get(CEF_NAME_CAP_KEY)
-    if name is not None:
-        if isinstance(name, bool) or not isinstance(name, (int, float)) or not math.isfinite(name) or not name > 0:
-            raise ValueError(f"cef_discount {CEF_NAME_CAP_KEY} {name!r} must be a finite number above 0, a "
-                             f"multiple of the account's NAV (0.6 is 60% of capital)")
-        if gross in (None, "") or not name < float(gross):
-            raise ValueError(f"cef_discount {CEF_NAME_CAP_KEY} {name!r} must be below max_gross_stress "
-                             f"({gross!r}), or it can never bind; a percent written where a multiple belongs?")
-        if frozen.get("group_cap") not in (None, ""):
-            raise ValueError(f"cef_discount {CEF_NAME_CAP_KEY} and group_cap are both set; the name ceiling "
-                             f"would move the net group weight the group cap sets, and the pair was never scored")
-    tg = frozen.get(CEF_TARGET_GROSS_KEY)
-    if tg is not None:
-        if not isinstance(tg, bool):
-            raise ValueError(f"cef_discount {CEF_TARGET_GROSS_KEY} must be true or false, got {tg!r}")
-        if tg and gross in (None, ""):
-            raise ValueError(f"cef_discount {CEF_TARGET_GROSS_KEY} is true but max_gross_stress is not set; "
-                             f"there is no ceiling to apply")
-    return {"name": None if name is None else float(name), "target_gross": bool(tg)}
-
-
-# ---------------------------------------------------------------------------
 # level_signal (CEF trial 54, results/cef/PREREG_C4_LEVEL_2026-11-02.md)
 # ---------------------------------------------------------------------------
 
@@ -782,7 +724,6 @@ def _validate_cef_discount(spec):
     cef_below_min_names_floor(f)
     cef_thin_stop_levels(spec)      # CEF trial 55's K1-K3 report lines (risk block); absent: nothing
     cef_level_signal(f)
-    cef_ceilings(f)
     uni = f.get("universe")
     if not isinstance(uni, list) or len(uni) < 6:
         raise ValueError("cef_discount needs a frozen universe of >= 6 funds; "
