@@ -7374,6 +7374,6 @@ that adds it does not exist when it is written.
   - `ops/sleeves/events_sleeves.json`, `quantt/` outside its tests, and `shadow/signals/cef_exdate.py` are byte-identical before and after; a test asserts that no listed sleeve reads the new module [V]
   - the move of a live sleeve onto one of these books is rehearsed on the released book file in `quantt/sleeves/tests/test_exdate_few_swap.py`: the old positions close, one set of orders, inside the limits. It is not made here [V]
   - not done: the books start when the first commit reaches the branch `shadow`; the ten clean sessions of the promotion rule come after that; any change of what trades is the team lead's [U]
-- source: `shadow/signals/cef_exdate_few.py` and `quantt/sleeves/tests/test_exdate_few_swap.py` on this pull request
+- source: `shadow/signals/cef_exdate_few.py` @ `4d224970`; `quantt/sleeves/tests/test_exdate_few_swap.py` @ `e8d9d3c0`
 - supports: §5
-- status: open; not reviewed, not merged
+- status: current
