@@ -72,8 +72,9 @@ def main(argv=None) -> int:
     for name in ("flex-check", "flex-read"):
         f = sub.add_parser(name, help="IBKR's Flex statement for one day (quantt/twin/flex.py); read-only")
         f.add_argument("--date", type=dt.date.fromisoformat, required=True)
-    cb = sub.add_parser("check-books-clone", help="read the books' clone's book files as the send does "
-                        "(run.check_books_clone); read-only, no network, no state; the twin installer's check")
+    cb = sub.add_parser("check-books-clone", help="read the books' clone's book files (run.check_books_clone) and "
+                        "this tree's ops/twin/residues.json as the send does; read-only, no network, no state; the "
+                        "twin installer's check")
     cb.add_argument("--clone", required=True)
     fd = sub.add_parser("feed", help="B10: read-only IBKR bars (and intraday quotes) into the feed directory")
     fd.add_argument("--slot", required=True, choices=("after-close", "evening", "intraday"))
@@ -95,9 +96,14 @@ def main(argv=None) -> int:
         return feed.run(fdeps, slot=args.slot, require_sandbox=args.require_sandbox)
     if args.cmd == "check-books-clone":
         from pathlib import Path
+        from quantt.twin import residues
         from quantt.twin import run as trun
         try:
             got = trun.check_books_clone(Path(args.clone))
+            # An entry without its figure refuses every send, so the release that carries one is refused here,
+            # before the twin's clone moves to it (2026-12-24; docs/RUNBOOK.md 9.10).
+            got["residues"] = {s: e["shares"] for s, e in residues.load().items()}
+            got["stock_distributions"] = {s: str(e["shares"]) for s, e in residues.load_stock_distributions().items()}
         except Exception as e:           # any refusal: named, exit 1 (the installer dies on it)
             print(f"FAIL check-books-clone {args.clone}: {type(e).__name__}: {e}")
             return 1
