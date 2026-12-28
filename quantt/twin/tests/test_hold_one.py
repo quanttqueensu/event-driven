@@ -1175,6 +1175,17 @@ def test_hold_a_second_send_the_same_day_sends_nothing(tmp_path):
 
 # -- the verify --------------------------------------------------------------------------------------------
 
+def test_hold_a_book_that_was_held_is_named_before_the_name_held_back(tmp_path):
+    """The board shows 200 characters: a whole book that sent nothing must not sit behind one odd name."""
+    st, w, mk, d, out = account(tmp_path, TY=7.3443)
+    (st["c4"] / DAY / "plan.json").unlink()
+    assert run.send(d) == 0, out.getvalue()
+    close(w, mk, d)
+    assert verify.verify(d) == 1
+    reason = booked(st)["reason"]
+    assert reason.startswith("HELD c4: ") and "HELD BACK UNEXPLAINED TY" in reason
+
+
 def test_hold_the_verify_books_every_other_name_and_fails_naming_the_one(tmp_path):
     st, w, mk, d, out = account(tmp_path, TY=7.3443)
     assert run.send(d) == 0

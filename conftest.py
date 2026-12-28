@@ -91,6 +91,16 @@ catches the honest mistake, which is the only kind this repo has made.
 
 from __future__ import annotations
 
+import os as _os
+
+# A GIT VARIABLE THAT POINTS EVERY git CALL AT ONE REPOSITORY (E-2026-12-23-05). The fixtures make their
+# own repositories in tmp_path; with GIT_DIR set, their commits, branches and config went into the real
+# one. Refused before collection, because by the first test it is too late.
+_GIT_ENV = [k for k in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE") if k in _os.environ]
+if _GIT_ENV:
+    raise RuntimeError(f"{', '.join(_GIT_ENV)} set: the tests' git calls would act on that repository, not "
+                       "on their own. Unset it, or run from a clone")
+
 import functools
 import hashlib
 import os

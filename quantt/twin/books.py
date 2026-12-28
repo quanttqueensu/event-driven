@@ -17,8 +17,8 @@ THE SLUGS (team lead 2026-11-25, through the coordinator: "copy all our existing
 3 sleeves and strategies"). The core and C4 are one strategy each: slugs `cef` and `c4`, whose
 targets are `targets[sym]["target"]`. The events book is eight sleeves; each is its own slug,
 `events/<slug>`, with the sleeve's own post-scale whole-share targets from `plan["sleeves"]`, which
-must sum to the book's `targets[sym]["target"]` on every symbol or the twin refuses naming the
-symbols. An events sleeve whose `action` is not `decided` (hold, flatten) takes the targets the
+must sum to the book's `targets[sym]["target"]` on every symbol or the twin holds the events book, naming
+the symbols. An events sleeve whose `action` is not `decided` (hold, flatten) takes the targets the
 plan already gives it: the plan is never re-decided here. `legacy` is the account's positions at
 the twin's epoch (`run.epoch`): no plan, target zero, flattened by the first session.
 
@@ -143,11 +143,24 @@ def _closes(plan: dict, where: str) -> dict:
     return {s: float(p) for s, p in out.items()}
 
 
+def _notes(plan: dict) -> dict:
+    """The plan's notes, {name: [text]}, checked here so a malformed one holds its own book: `record` reads
+    them for every book at once, and a bad one there ended the send (review of 465c3cbc)."""
+    notes = dict(plan.get("notes") or {})
+    for sym, ns in notes.items():
+        if not isinstance(ns, (list, tuple)) or not all(isinstance(x, str) for x in ns):
+            raise TwinRefused(f"the notes for {sym} are not a list of texts")
+    return notes
+
+
 def _equity(plan: dict) -> float | None:
     """The equity the plan says it was sized on, or None when it states no finite number above zero:
     the one reader (quantt/twin/hold_one.py) holds the book on None."""
     v = plan.get("equity")
-    ok = not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v) and v > 0
+    try:
+        ok = not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v) and v > 0
+    except OverflowError:                # a whole number too long to be a float states no equity either
+        return None
     return float(v) if ok else None
 
 
@@ -244,14 +257,14 @@ def read_session_book(name: str, state: Path, F: dt.date, asof: dt.date) -> Book
     try:
         bad = target_integrity(plan)
         t = _whole_targets(plan["targets"], str(path))
-        closes = _closes(plan, str(path))
-    except (KeyError, TypeError, AttributeError, TwinRefused) as e:
+        closes, notes = _closes(plan, str(path)), _notes(plan)
+    except (KeyError, TypeError, AttributeError, ValueError, OverflowError, TwinRefused) as e:
         return hold(name, f"the plan's targets cannot be read ({type(e).__name__}: {e})")
     if bad:
         return hold(name, "the plan's orders and targets disagree: " + "; ".join(bad[:8]))
     return BookRead(book=name, status="decided", why="", plan_sha=plan["plan_sha"], asof=plan["asof"],
                     slugs=(SlugPlan(name, "decided", "", t),), closes=closes,
-                    notes=dict(plan.get("notes") or {}), book_targets=t, equity=_equity(plan))
+                    notes=notes, book_targets=t, equity=_equity(plan))
 
 
 def read_events_book(state: Path, F: dt.date, asof: dt.date) -> BookRead:
@@ -271,7 +284,23 @@ def read_events_book(state: Path, F: dt.date, asof: dt.date) -> BookRead:
         return hold("events", f"not a sendable plan: {type(e).__name__}: {e}")
     if plan.get("asof") != asof.isoformat():
         return hold("events", f"the plan's as-of {plan.get('asof')} is not the session before {F} ({asof})")
-    book_t = _whole_targets(plan["targets"], str(path))
+    # A plan that cannot be read, or split between its sleeves, HOLDS THIS BOOK, as the core's and C4's
+    # reader above does. Until 2026-12-24 these raised, so one bad field in the events plan refused the
+    # core's and C4's orders as well.
+    try:
+        slugs, book_t, closes = _split_events(plan, f"{F}/plan.json")   # short: the health board shows 200 characters
+        notes = _notes(plan)
+    except (KeyError, TypeError, AttributeError, ValueError, OverflowError, TwinRefused) as e:
+        return hold("events", f"the plan cannot be split between its strategies ({type(e).__name__}: {e})")
+    return BookRead(book="events", status="decided", why="", plan_sha=plan["plan_sha"],
+                    record_sha=plan["record_sha"], asof=plan["asof"], slugs=tuple(slugs),
+                    closes=closes, notes=notes, book_targets=book_t,
+                    equity=_equity(plan))
+
+
+def _split_events(plan: dict, path: str) -> tuple:
+    """(slug plans, the book's targets, closes) of the events plan; raises naming what is wrong."""
+    book_t = _whole_targets(plan["targets"], path)
     slugs, total = [], {}
     for s in plan["sleeves"]:
         tg = s.get("targets")
@@ -284,11 +313,8 @@ def read_events_book(state: Path, F: dt.date, asof: dt.date) -> BookRead:
     bad = sorted(sym for sym in set(total) | set(book_t) if total.get(sym, 0) != book_t.get(sym, 0))
     if bad:
         raise TwinRefused(f"{path}: the sleeves' targets do not sum to the book's targets in {bad}; the "
-                          "plan cannot be split between its strategies, so nothing is sent")
-    return BookRead(book="events", status="decided", why="", plan_sha=plan["plan_sha"],
-                    record_sha=plan["record_sha"], asof=plan["asof"], slugs=tuple(slugs),
-                    closes=_closes(plan, str(path)), notes=dict(plan.get("notes") or {}), book_targets=book_t,
-                    equity=_equity(plan))
+                          "book's orders cannot be attributed")
+    return slugs, book_t, _closes(plan, path)
 
 
 def read_books(states: dict, F: dt.date, asof: dt.date) -> dict:

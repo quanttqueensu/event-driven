@@ -1,0 +1,34 @@
+{
+  "_note": "Distributions that IBKR may pay in shares, prepared before they arrive (ops/record_prepared_distribution.py; docs/RUNBOOK.md 9.10). THE TWIN DOES NOT READ THIS FILE. What it reads is ops/twin/residues.json, and nothing here may be copied there before IBKR shows the shares: an entry for shares IBKR does not list yet stops every book, as an unrecorded fraction does. The figure that is missing is IBKR's own less the ledger's; the command asks for it, checks its size against the terms below and writes the entry. `price` is the close of the pricing day, or the lowest and the highest close that can be it when the notice gives none. Then the command needs the price that the fund published, or the three conditions of the one exception; it needs that price also whenever an order in the name could be a tenth of the payment. `record_date` and `ex_date` are the days whose count the payment goes by. `since` is the first session IBKR is expected to show them. `ruling_until` is the last day the ruling on the name holds (desk/DECISIONS.md, 2026-12-24: one payment for each of the three). When the command records a name it writes `recorded` beside its terms, and refuses the name from then on. No count of shares belongs here: this repository is public. Delete a name known to have been paid in cash.",
+  "RVT": {
+    "amount": "1.254",
+    "price": "15.11",
+    "record_date": "2026-12-11",
+    "ex_date": "2026-12-11",
+    "since": "2026-12-30",
+    "slug": "in the private record (desk/DECISIONS.md)",
+    "corporate_action": "Royce Small-Cap Trust's distribution for the fourth quarter of 2026, $1.254 a share, payable in shares, or in cash by the stockholder's election; record and ex-date 2026-12-11, payable 2026-12-29. The price of the shares is set on 2026-12-18, by a method the notice does not give, so `price` is that day's close. The fund's announcement of 2026-12-01, read 2026-12-24 at https://finviz.com/news/428738/royce-small-cap-trust-inc-nyse-rvt-declares-fourth-quarter-common-stock-distribution-of-1254-per-share [V]",
+    "ruling_until": "2027-01-08"
+  },
+  "RMT": {
+    "amount": "1.58",
+    "price": "10.80",
+    "record_date": "2026-12-11",
+    "ex_date": "2026-12-11",
+    "since": "2026-12-30",
+    "slug": "in the private record (desk/DECISIONS.md)",
+    "corporate_action": "Royce Micro-Cap Trust's distribution for the fourth quarter of 2026, $1.58 a share, payable in shares, or in cash by the stockholder's election; record and ex-date 2026-12-11, payable 2026-12-29. The price of the shares is set on 2026-12-18, by a method the notice does not give, so `price` is that day's close. The fund's announcement of 2026-12-01, read 2026-12-24 at https://finviz.com/news/428739/royce-micro-cap-trust-inc-nyse-rmt-declares-fourth-quarter-common-stock-distribution-of-158-per-share [V]",
+    "ruling_until": "2027-01-08"
+  },
+  "STK": {
+    "amount": "13.2298",
+    "price": "39.09 to 51.32",
+    "record_date": "2026-12-02",
+    "ex_date": "2026-12-23",
+    "since": "2026-12-28",
+    "slug": "in the private record (desk/DECISIONS.md)",
+    "corporate_action": "Columbia Seligman Premium Technology Growth Fund's special distribution of 2026, $13.2298 a share, paid in shares unless a holder on the record date, 2026-12-02, elected cash by 2026-12-16; paid 2026-12-22, with due bills until that day's close, so the ex-date is 2026-12-23. The release gives neither the price of the shares nor what happens to fractions; the closes were 51.32 on 2026-12-22, the last day with the distribution, and 39.09 on 2026-12-23. The fund's release of 2026-11-20, read 2026-12-24 at https://finance.yahoo.com/markets/stocks/articles/columbia-seligman-premium-technology-growth-191100413.html [V]",
+    "ruling_until": "2027-01-08",
+    "recorded": "2026-12-28"
+  }
+}

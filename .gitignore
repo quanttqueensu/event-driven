@@ -2,6 +2,9 @@
 config/.env
 config/.env.*
 .env
+.env.*
+*.pem
+*.key
 
 # Market data (gigabytes). Rebuilt by the fetchers in scripts/cef/.
 # LEADING SLASH IS LOAD-BEARING: a bare `data/` would also match any src/**/data/.

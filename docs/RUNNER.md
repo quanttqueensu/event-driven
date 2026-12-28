@@ -692,7 +692,7 @@ books run byte-identically, and the twin only imports their checks and the ledge
 - **What it trades.** Each book's own saved `<state>/<F>/plan.json`, checked with that book's own
   loader (`load_decided_plan`; events `load_plan` with `record_sha`), never re-decided. Targets
   are `targets[sym]["target"]` (core, C4) and each events sleeve's own `targets`, which must sum
-  to the book's on every symbol or the send refuses naming the symbols. A plan that is missing,
+  to the book's on every symbol or the events book is held, naming the symbols. A plan that is missing,
   refused, hand-edited, stale (as-of not the session before F) or halted (`ops/HALT_<book>.md`,
   `<state>/HALT`) HOLDS that book at the twin ledger's shares. Labelled differences from the
   Alpaca books: the twin trades to target where the core skipped an unborrowable short, deferred
@@ -748,7 +748,16 @@ books run byte-identically, and the twin only imports their checks and the ledge
   (15:30, 15:34, 15:40; 12:30, 12:34, 12:40 on a 13:00 close, which 2026-11-27 is), refused from close − 15,
   the batch stopped at close − 12; verify at 17:45, the same day (IBKR keeps only today's
   executions).
-- **The gates at the send**: DRY_RUN exactly "0" (rule 4); not staging (`QUANTT_TWIN_STAGING`
+- **A read that gets no answer** (`run.send`, 2026-12-24). When EVERY refusal of a run is a request that
+  timed out or a Gateway or Alpaca read that could not be reached, and no order has gone, the run starts
+  again from the top every 10 s until a minute before the next slot (in the last slot, a minute before
+  close − 15). Each try is a whole send, every gate and rule 2 included, and leaves its own
+  `send_<HHMM>_<n>.json`. None follows a STARTED. Any other refusal is final at once.
+- **An empty list with a book held is not "nothing to send"** (2026-12-24). With no order to send and an
+  armed book whose plan is missing or cannot be used, the send is REFUSED [no_plans] and writes no DONE, so
+  a later slot sends the plan that arrives, and verify FAILs the day if none does. An events plan that cannot be read or split holds the events book alone.
+- **The gates at the send**: DRY_RUN exactly "0" (rule 4), in the process and in the loaded send unit, which
+  is read again on every try and just before STARTED, so DRY_RUN=1 set while a run waits stops it; not staging (`QUANTT_TWIN_STAGING`
   set refuses whatever else is set); armed (`<state>/AUTO_ARMED`, or `<F>/APPROVED` naming this
   plan_sha and session F, from `approve --session F --sha` after `send --dry --session F`); no
   global or twin halt; the Gateway

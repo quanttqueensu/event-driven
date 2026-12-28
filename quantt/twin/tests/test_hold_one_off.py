@@ -115,6 +115,8 @@ def test_the_send_and_verify_records_are_those_of_the_commit_before(tmp_path, of
     for case in CASES:
         got[case]["printed"] = [x for x in got[case]["printed"] if x not in added[case]]
         assert got[case]["files"]["status.json"].pop(run.COMPARED)["names"] == ([] if case in ("whole", "recorded") else ["TYX"])
+        # The verify's `held_books` (2026-12-24, the books the twin held and why): one empty key on a day that traded.
+        assert got[case]["files"][f"{DAY}/verify.json"].pop("held_books", {}) == {}
         for part in want[case]:
             assert got[case][part] == want[case][part], (case, part)
     assert got["whole"]["codes"] == [0, 0, 0] and len(got["whole"]["placed"]) >= 5     # the day traded

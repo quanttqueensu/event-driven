@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from dashboard import build as B, export as E
+from dashboard.fixtures import make_fixture
 from dashboard.tests import synth
 
 DASH = Path(__file__).resolve().parents[1]
@@ -20,7 +21,7 @@ FIXTURE = DASH / "fixtures" / "sample_snapshot.json"
 
 @pytest.fixture
 def snap():
-    return synth.at_ibkr(json.loads(FIXTURE.read_text()))
+    return synth.at_ibkr(make_fixture.alpaca_era())
 
 
 @pytest.fixture(autouse=True)
@@ -111,11 +112,11 @@ def test_the_portfolio_shows_the_regular_figures_and_needs_twenty_sessions_for_r
               "Volatility, annualised", "Sharpe ratio", "Sortino ratio", "Maximum drawdown", "Current drawdown")
     table = h.split("Key figures", 1)[1].split("</table>", 1)[0]
     assert re.findall(r"<tr><td>([^<]+)</td>", table) == list(labels)
-    assert re.findall(r'colspan="\d+">([^<]+)</td>', table) == ["Return", "Risk"]
+    assert re.findall(r'<tr class="grp"><td>([^<]+)</td>', table) == ["Return", "Risk"]
     assert "needs 20 sessions, has 4" in h                       # the fixture's portfolio has 4 sessions
     kpis = h.split('class="figures kpis"', 1)[1].split("</div></div></div>", 1)[0]
-    assert kpis.count('class="fig"') == 5                         # AUM first (team lead, 2026-11-24)
-    for gone in ("Drawdown from the peak", "Monthly returns", "Correlation of daily returns", "Contribution to",
+    assert kpis.count('class="fig"') == 5                         # paper capital first
+    for gone in ("Drawdown from the peak", "Correlation of daily returns", "Contribution to",
                  "Value at risk", "Skewness", "Profit factor", "Calmar"):
         assert gone not in h, gone
 
@@ -175,12 +176,12 @@ def test_build_refuses_a_malformed_snapshot(snap, tmp_path):
 def test_cli_builds_the_fixture(tmp_path):
     out = tmp_path / "index.html"
     assert B.main([str(FIXTURE), "-o", str(out)]) == 0
-    assert "Live performance" in out.read_text()
+    assert "Paper-Trading Results" in out.read_text()
 
 
 # ------------------------------------------------------------ read-only ----
 STDLIB = {"__future__", "argparse", "csv", "datetime", "json", "math", "os", "re", "shutil", "sys", "html",
-          "pathlib", "tempfile", "zoneinfo", "hashlib", "contextlib", "dashboard"}
+          "pathlib", "tempfile", "typing", "zoneinfo", "hashlib", "contextlib", "dashboard"}
 CODE = ["build.py", "snapshot.py", "export.py", "metrics.py", "charts.py", "layout.py", "site.py"]
 
 
@@ -233,7 +234,7 @@ def test_a_record_not_at_ibkr_is_left_out_and_never_shown():
     """Team lead 2026-12-03, "make our site only ibkr pnl": the fixture as the exporter writes it from the
     Alpaca-era synthetic state (Alpaca end-of-day histories, the Event Book on its account's readings) puts
     no book on the page; each is named as left out, and no Alpaca figure or name appears."""
-    raw = json.loads(FIXTURE.read_text())
+    raw = make_fixture.alpaca_era()
     h = page(raw)
     assert B.portfolio(raw)["books"] == []
     assert h.count(B.NOT_AT_IBKR) >= 3 and "Alpaca" not in h
@@ -326,14 +327,15 @@ def _kpis(h):
 
 
 def test_aum_is_the_first_headline_figure_and_sums_the_books_at_the_newest_session(snap):
-    """Team lead, 2026-11-24: "it should show our capital at the top (or AUM)", then "AUM". The fixture's
+    """Team lead, 2026-11-24: "it should show our capital at the top (or AUM)", then "AUM"; the
+    label is "Paper capital" since 2026-12-24 (team lead: "Yes, change it"). The fixture's
     newest portfolio session is 20 Nov (23 Nov is left out: the core books have no row for it), when the
     Fixed Income Book held $100,050 and the Equity Cross-Asset Book $100,300; the Event Book starts later."""
     pf = B.portfolio(snap)
     assert pf["aum"] == ("2026-11-20", 100050.0 + 100300.0)
     k = _kpis(page(snap))
-    assert k.index('<div class="l">AUM</div>') < k.index("Return, time-weighted")
-    assert '<div class="n ">$200,350</div><div class="l">AUM</div>' in k
+    assert k.index('<div class="l">Paper capital</div>') < k.index("Return, time-weighted")
+    assert '<div class="n ">$200,350</div><div class="l">Paper capital</div>' in k
 
 
 def _evening_of_the_23rd(snap):
@@ -432,7 +434,7 @@ def _figures(h):
     """(headline AUM, headline total P&L, key-figures P&L row, positioning portfolio capital or None,
     latest-session bars {label: text}) as printed."""
     k = _kpis(h)
-    aum = re.search(r'<div class="n [^"]*">([^<]+)</div><div class="l">AUM</div>', k).group(1)
+    aum = re.search(r'<div class="n [^"]*">([^<]+)</div><div class="l">Paper capital</div>', k).group(1)
     tot = re.search(r'<div class="n [^"]*">([^<]+)</div><div class="l">Total P&amp;L</div>', k).group(1)
     kf = h.split("Key figures", 1)[1].split("</table>", 1)[0]
     row = re.findall(r'<td class="r"><span class="[^"]*">([^<]+)</span></td>',
@@ -583,10 +585,11 @@ def test_a_book_that_did_not_trade_shows_its_records_newest_row_and_its_position
     assert ps["total"]["pnl"] == pytest.approx(pf["dated"][-1][2]) == pytest.approx(-46.0)
     assert ps["total"]["positions"] is None and ps["pos_why"] == "they are not all from one session"
     pos = _positioning_html(B.render(snap))
+    pos = re.sub(r'<p class="scroll-cue".*?</p>', "", pos)
     assert pos.startswith('<p class="meta">After the close of 24 Nov 2026.</p>'
             '<p class="meta">Event Book: positions and exposure as of 23 Nov 2026.</p>'
             '<p class="meta">No portfolio total for positions and exposure: they are not all from one session.</p>'
-            '<div class="tbl-wrap">')
+            '<div class="tbl-wrap wide-tbl"')
     # Its ledger's P&L by strategy is dated too; nothing of the core books is.
     assert re.findall(r"[^>]*as of [^<]*", pos) == ["Event Book: positions and exposure as of 23 Nov 2026."]
     assert "Event Book: P&amp;L by strategy at IBKR since 23 Nov 2026, to 23 Nov 2026" in pos

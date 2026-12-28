@@ -128,7 +128,7 @@ live path follows `docs/TEAM.md` §2 and reaches the VM only in a release.
 | 7.8 | A VM-failure procedure per account; a quarterly timed rehearsal; one tested rebuild | A9.1, A9.2, A9.3 | 8 | A; TL runs the rehearsal | open |
 | 7.9 | A daily off-VM copy of every state directory, with its own verdict | A6.3 | 9 | A, TL chooses the storage | open |
 | 7.10 | One rollback command to an older tag, replay first, refused in send windows; rehearsed | A8.3 | 10 | A | open |
-| 7.11 | A verdict per job per run, MISSED for a timer that did not fire; then the dashboard page | A5.1, A5.2 | 11 | A | open |
+| 7.11 | A verdict per job per run, MISSED for a timer that did not fire; then the dashboard page | A5.1, A5.2 | 11 | A | built 2026-12-24 on branch `work-ops`, tested on synthetic replies only and not yet run against the VM: `ops.health_board` judges every timer (MISSED, disabled or gone, UNMEASURED after a reboot) and `ops.operator_page` writes the one private page. Still open: the verdicts are worked out when a person runs them, so no job writes a verdict per run, a missed firing before one that ran is not seen, and no history is kept |
 | 7.12 | Core and C4 verify against targets; a FAIL stops the next send until acknowledged; verify can run late; a broker outage reads MISSED | A6.1, A9.4 | 12 | A | open |
 
 **7c. Order and data controls.**

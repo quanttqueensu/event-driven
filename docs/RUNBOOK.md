@@ -933,6 +933,20 @@ a fault with a dated open item in its `KNOWN` list, printed and counted; anythin
 It exits 0 on CLEAR, 1 on ATTENTION, 2 when the VM cannot be read. Read it before
 `systemctl --failed`, whose list is mostly normal outcomes.
 
+It also judges every timer: **MISSED** is a firing that was due and whose job has not run since;
+FAIL a timer that is disabled, stopped or gone; UNMEASURED one nobody can judge, which after a
+reboot is every job until its next firing. `TWIN ARMED BUT DRY`, at the top, means AUTO_ARMED is
+there and the loaded send unit has DRY_RUN other than 0: no book's orders go, though verify passes.
+A timer turned off with a book that is disarmed (halting step 4) is WATCH. A unit removed for good
+goes in the board's `RETIRED` list, or it reads FAIL.
+
+**The operator page:** `python3 -m ops.operator_page` (read-only, two ssh calls) writes one private
+HTML page to `~/quantt_state_view/operator.html` and prints its path: today's sends per book,
+judged from the last send slot (12:40 on a 13:00 close), open breaks, reconciliation, P&L, every
+job's last and next run, releases and arming. It exits 0 only when the verdict is OK. It does not
+refresh itself, so read its "Measured" time. It refuses to write inside a git worktree, under
+`/srv`, or into a directory other users can open. Never copy it to the site.
+
 **Tonight's plan:** `python3 -m ops.orient` PROD prints the VM's `newest plan`:
 its date, status, order count, whether it was sent, and its evening pre-flight.
 `PRE-FLIGHT WARNING` means a day as bad as the worst of the last year would get
@@ -1584,6 +1598,22 @@ journalctl -u quantt-site.service -n 20 --no-pager      # "published .../builds/
 readlink /srv/quantt-site/current
 ```
 
+**The status page, `/status/` (team lead, 2026-12-24, "Yes, build the page").** The same unit first runs
+`python3 -m ops.public_status write`, which runs the morning health board on the VM itself and
+publishes its verdicts as a page and as `/status/status.json`. It is public, so it holds only a
+closed list of words, dates and release tags: never a position, an order count, an amount, an account
+or an error text (`ops/public_status.py`; a record with anything else is refused). It is the way to
+read the machine without the laptop, from anywhere:
+
+```bash
+python3 -m ops.public_status check --url https://event-driven.quantt.ca/status/status.json
+# exit 0 well; 1 needs attention, naming what; 2 older than 45 minutes, unreachable or not in the agreed form
+```
+
+An old page means the machine, the unit or this step stopped: `journalctl -u quantt-site.service`
+names which. The page needs the Caddyfile this installer renders, so re-run the installer (above) on
+the release that carries it; moving the clone alone is not enough.
+
 A failed build leaves the last good site in place and marks only `quantt-site.service`
 failed. The usual causes are a record format change in a runner (the exporter names the file
 and field as UNMEASURED, which still builds) or a privacy refusal (`snapshot refused`: a
@@ -1989,6 +2019,13 @@ the viewer leaves or after 15 minutes. **Record at the first login whether the p
 asked for 2FA**: if it did, IBC cannot log in unattended and the stored login does not help.
 A login made by hand lasts until 03:03 the next night, when the Gateway closes and IBC logs in again (§9.3):
 while IBC cannot, a person must log in every day.
+
+**Will today's session send?** (2026-12-28.) `scripts/ops/will_it_send.py` answers in one word, with every
+reason, before the first slot: the Gateway's port and last login, the switches, the halts, each book's plan,
+the positions' last comparison, and whether the orders fit the time. Read only, from the laptop, nothing to
+install: `git show <reviewed commit>:scripts/ops/will_it_send.py | ssh quantt-vm 'cd / && sudo -n -u quantt
+nice -n 10 /home/quantt/venv-twin/bin/python -B -I -'`. At 13:15, 14:30 and 15:23 on every trading day; any answer but READY, or none,
+goes to the team lead at once.
 
 ### 9.6 Human-run tools (TL)
 
@@ -2398,6 +2435,351 @@ booked from Flex until `flex-check` has matched a statement against a day the tw
 4. **A lost day**: `python3 -m quantt.twin flex-read --date <day>` saves `<day>/ibkr_flex.json` (no
    account id, no XML), then the verify books it on its next run, its net-liquidation residual
    UNMEASURED that day. Delete the day's `UNBOOKED.json` first if the last slot had passed (§9.7).
+
+### 9.10 STK, RVT and RMT: a distribution prepared before it arrives (2026-12-24)
+
+**Two texts of this section exist, on two branches. THIS ONE IS FOR THE RELEASE WITH `hold_one_name` ON.** The health board's
+`settings` line says which holds: `hold_one_name on` is branch `fallback-on-hold-on`, `hold_one_name off` is `fallback-on-hold-rule`.
+Follow the 9.10 of that branch, and merge no other.
+
+IBKR may pay these in shares: STK from Monday 2026-12-28, RVT and RMT from Tuesday evening, 2026-12-29. **Record nothing before IBKR
+shows the shares: that stops every book too.**
+
+**When a count may be recorded.**
+A count is recorded in ops/twin/residues.json only when that name's shares have arrived AND the name is stopping at least one book from sending; while the hold rule carries the name, nothing is published. This covers STK, RVT and RMT, and correcting TY's existing record. Any other name needs its own decision.
+
+**STK only at the price that the fund itself published** for the new shares, on its page or in a filing, and only when IBKR's count then
+agrees with the exact one, to the share. *Or, for STK alone, at the price that the fund's filed plan fixes by a rule,* if all five hold,
+each stated in the private record with its evidence: (1) the filing is saved, its rule is quoted whole, and no later notice found amends it
+or excludes this distribution; (2) the rule gives one price, with every branch worked out and the reason the others do not apply; (3) the
+NYSE close and the net asset value are both of the ex-date, and the net asset value is the same to the cent on the fund's page, or on the
+pages of two different publishers, each saved with its address, date and time read; (4) IBKR shows a fraction, and its difference is the
+held count x the amount / that price **to all four decimals** (0.0001), with no other branch or neighbouring day's figure fitting; whole
+shares are not recorded this way; (5) the checker of step 4 has worked out the rule, its branch and the price from the filing, and read the
+net asset value again, without being given the owner's price. If one fails, STK is not recorded. `--source` begins with
+`PRICE BY THE FUND'S FILED RULE, NOT PUBLISHED:`. If the fund publishes its price later, compare the record with it once.
+So look for the price each morning, before the steps, and save the
+page with its address in the private repository, `desk/twin/notices/<date>/`. The command refuses any other name too in which an order that
+could have filled again unseen is more than a tenth of the payment.
+*One exception, for STK while its price cannot be read,* if all three hold; the command checks them, and the private record states each with
+its evidence: (a) on an evening without an STK order, after the last one, IBKR held the ledger's count (the verify's read, or on a day without
+a send a probe after 17:00), and no STK order was sent since; (b) the shares are what a price between the closes of 12-22 and 12-23 makes,
+51.32 and 39.09; (c) two probes of the day, 30 minutes apart or more, show the same count. It is not used when the filed rule gives a price
+outside the two closes. **Otherwise STK is not recorded, and C4 stays
+held** (every book, if it came whole). Report it the same morning: it needs a decision.
+
+**Each morning, 09:00 to 09:10: is any book stopped?** Read the 09:00 probe (`/var/log/quantt-twin/`, or run it: step 1), the board's
+`held_name`, `positions` and `quarantine` lines, and `books held` and `is held too` of the last send. Figures made up:
+| what came | the probe | stopped | do |
+|---|---|---|---|
+| nothing | exit 0, no line with `HELD BACK`, `OFF THE LEDGER`, `CANNOT COMPARE` or `FAIL` | nothing | nothing |
+| RVT or RMT | exit 0, `PROBE HELD BACK ANNOUNCED RVT: IBKR shows 8.2991, the ledger +0, ...` | no book, unless the send names one | nothing, although the line asks a person to record it |
+| STK, a fraction | exit 0, `PROBE HELD BACK UNEXPLAINED STK: IBKR shows -133.8445, the ledger -100, ...` | C4, and another book if its last order in it was large | the steps, clock B |
+| STK, a small fraction with the other sign than the ledger's count | the same line, or exit 1 | C4 at most, often no book; every book if no ledger of the last 30 sessions had that sign | nothing, or clock B; clock A if every book |
+| STK in whole shares (if the evening's verify saw them first: "If STK came WHOLE", below), or a fraction of 35% or more of the count (it would be about 34%); two fractions that nothing explains | exit 1, `PROBE FAIL` or `PROBE OFF THE LEDGER` | every book | the steps, clock A |
+| RVT or RMT in whole shares, after a buy at least as large in the last session that sent | exit 1 | every book | compare that session's executions with its order: the command refuses it too |
+| a second difference in a recorded stock, TY included | exit 1, `..., recorded +7.9074, ...` | every book, with the switch on too | "A correction", below |
+| no answer | `PROBE CANNOT COMPARE with the ledger: <why>`, or a Gateway that is busy, logged out or unresponsive | not known | settle that (below, §9.5), and probe again |
+
+A name that stops no book is carried: the board and the evening's verify say FAIL every day, the day is still booked, and nothing is
+recorded. Read the whole line each time, because a second cause may stand behind it. Which books are held only the send says. In the
+morning, work it out: the difference (for STK, plus its last order) x the close, above 0.25% of a book's equity.
+
+**Two clocks.** New York. No session closes at 13:00 from 12-28 to 2027-01-08, when the ruling ends.
+| | A: every book is stopped | B: at least one book still trades |
+|---|---|---|
+| steps 1 to 7 | the same day, the second probe by 14:20 | the same day, after the 12:00 probe; the twin is not touched |
+| steps 8 to 10 | straight on: step 8 begins by 15:03, and never from 12:20 to 13:00; on again before 15:20 | the next session's morning, from 09:50, when the events book's list is there, and on again by 12:00 |
+| what is missed | nothing, if in time | the first day, for the book that is stopped |
+
+IBKR must show the same count at 09:00 and on both probes of step 1. If they differ, it is still booking the payment: wait a day.
+
+**The steps.** "Owner" is the agent running the release. `TW`, `PY` and `T` as in §9.3. Steps 2 to 7 on the laptop run in the new folder.
+
+1. **IBKR shows the shares.** *Owner, 2 minutes, on the VM,* in one paste, the first line with it: nothing else says the day. Twice, at
+   least 30 minutes apart, the first when the 12:00 probe has ended. Keep both outputs.
+   ```bash
+   TZ=America/New_York date '+PROBE OF %Y-%m-%d %H:%M New York'
+   sudo sh $TW/quantt/deploy/vm/run_twin.sh --tree $TW --python $PY probe
+   ```
+   Pass: a `HELD BACK` or `OFF THE LEDGER` line for the name (none for a name in quarantine: then the board's `quarantine` line), and it
+   stops a book.
+2. **A branch from the installed tag, and the reviewed commit merged into it.** *Owner, 2 minutes.* Never from `main`, and never a rebase.
+   ```bash
+   R=<the full hash the review said GO on>; I=<the tag the twin's clone is on>; N=paid-$(date +%m%d)      # another N for a second one that day
+   lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }      # lim 120 <command>: stopped after two minutes
+   lim 120 git fetch -q --tags origin && git worktree add -q -b $N ~/$N "$I^{commit}" && cd ~/$N
+   git merge --no-ff --no-edit $R
+   git diff --quiet $I HEAD -- ops/twin/ibkr_twin.json quantt/twin/hold_one.py && echo SAME SWITCH
+   git diff --stat $R HEAD -- ops/record_prepared_distribution.py ops/record_stock_distribution.py ops/twin quantt/twin ':!ops/twin/residues.json' ':!ops/twin/prepared_distributions.json'
+   git diff --name-only $I HEAD      # what the merge brings in
+   ```
+   Pass: no conflict; `SAME SWITCH`; the `--stat` line prints nothing; the last prints this file, the prepared entries, their command,
+   `quantt/twin/__main__.py` and two test files, six in all. (Once a first name is installed: `Already up to date`, and no file.)
+   **Anything else means that this branch was built on another release: stop.** It is rebuilt and reviewed before a newer release goes on
+   the twin's clone, never on the day.
+3. **The command takes the figures.** *Owner, 2 minutes,* once for each name that stops a book:
+   ```bash
+   RULING="main lead, 2026-12-24, under the team lead's paper ruling of the same day; desk/DECISIONS.md"
+   F=~/$N.txt          # outside this repository, it has our counts: both outputs of step 1, and the script's (below) from now, whole
+   python3 -m ops.record_prepared_distribution --symbol STK --read $F --held -100 --price 39.09 --source "<the fund's page or filing, its date>" --ruling "$RULING"
+   #   while it cannot be read, in place of --price and --source: --unpublished "<where it was looked for, and when>"
+   python3 -m ops.record_prepared_distribution --symbol RVT --read $F --held 100 --ruling "$RULING"
+   git diff --stat          # ops/twin/residues.json and ops/twin/prepared_distributions.json, nothing else
+   git commit -qam "Record <names>, paid in shares"; C=$(git rev-parse HEAD); echo $C      # everything below is about this commit
+   { git rev-parse HEAD; git status --porcelain; python3 -m pytest -q; echo "pytest exit $?"; } > ~/$N.tests 2>&1; tail -1 ~/$N.tests      # the complete suite, 10 minutes, beside step 4
+   ```
+   `--held` is IBKR's count at the close before the ex-date (12-11 for RVT and RMT, 12-23 for STK), negative on a short: `IBKR held` on the
+   script's last line before that day. If the difference has the other sign, the count of the record date (12-02 for STK): `IBKR held` less
+   `executed` on the first line after it. Add `--since <day>` if the evening read first had the shares on another day than the prepared one.
+   With a price by the filed rule, the command's words "published" and "NOTHING ASSUMED" do not hold, and the private entry must correct them.
+   Pass: `RECORDED` for each name, and `pytest exit 0`. A `REFUSED` ends it: no other figure, command or hand edit gets round it. The second
+   line says which of the two counts it went by. **Copy the printed lines and `$F` into the private record** (`desk/DECISIONS.md`, this
+   ruling's entry): they are in no file here.
+4. **Someone else rebuilds the difference.** *`independent-checker`, or any agent that built none of it; 10 minutes.* How: below. Pass:
+   CONFIRMED for each name, and the private entry has the size of what the command printed as `ASSUMED`, if it did.
+5. **Push, and open the pull request.** *Owner, 1 minute, then up to 9 for GitHub.* **Not before CONFIRMED and a passed suite: the push
+   publishes the count,** nothing takes it back, and with the price anybody can work out what we held. Read the rule at the top once more:
+   each name in the change has its shares at IBKR and is stopping a book today.
+   ```bash
+   lim 120 git push -u origin $N
+   lim 120 gh pr create --base main --head $N --title "Record <names>, paid in shares" --body "docs/RUNBOOK.md 9.10; merge commit only"
+   lim 120 gh pr checks $N          # again until `checks` says pass; `Workers Builds` is the site's, and failed on every recent one
+   ```
+   Pass: `checks` passed. If the branch conflicts with `main`, GitHub runs none: then the suite of step 3 stands in, and the record says so.
+   No count goes in a title, a text or a commit message. **It is not merged yet.**
+6. **The release check.** *the agent of step 4, or another that built none of it; 3 minutes.* How: below. Pass: `RELEASE CHECK: GO`, with
+   the full commit, in this ruling's entry in the private record. `order-approver` refuses without it.
+7. **Tag it, and try it beside the clone.** *Owner, 4 minutes.* The twin is still on, on its old tag.
+   ```bash
+   git tag -a $T -m "<names> recorded, paid in shares" $C && lim 120 git push origin $T          # laptop
+   sudo -u quantt timeout 120 git -C $TW fetch -q --tags origin          # from here on the VM; T is today's date and the next free number
+   sudo -u quantt git -C $TW rev-parse "$T^{commit}"          # the commit of the release check
+   sudo -u quantt git -C $TW diff --stat HEAD $T
+   sudo -u quantt mkdir /home/quantt/twin-check
+   sudo -u quantt sh -c "git -C $TW archive $T | tar -x -C /home/quantt/twin-check"
+   sudo -u quantt git -C /home/quantt/prod/quantt-alpaca describe --tags          # the books' tag; it may be newer than the twin's
+   sudo -u quantt env HOME=/home/quantt sh -c "cd /home/quantt/twin-check && $PY -B -m quantt.twin check-books-clone --clone /home/quantt/prod/quantt-alpaca"
+   sudo sh $TW/quantt/deploy/vm/run_twin.sh --tree /home/quantt/twin-check --python $PY probe
+   sudo rm -r /home/quantt/twin-check
+   ```
+   Pass: that commit; `PASS check-books-clone` with each name and its extra under `stock_distributions`; the probe has exit 0 and no line
+   for the names recorded.
+   **Clock B stops here for the day.** The next morning go on only if the 09:00 probe still has the same IBKR figure.
+8. **Off, then the clone, then the list.** *Owner, 5 minutes, one line at a time.* Turning the twin off needs nobody's go. **From here until
+   step 10 it sends nothing for any book.**
+   ```bash
+   U=/etc/systemd/system/quantt-twin-send.service
+   loaded() { systemctl show -p Environment quantt-twin-send.service | grep -o 'DRY_RUN=[01]'; }      # as systemd has it, not the file
+   loaded                                                                        # must print DRY_RUN=0
+   sudo sed -i 's/^Environment=DRY_RUN=0$/Environment=DRY_RUN=1/' $U; sudo systemctl daemon-reload
+   [ "$(loaded)" = DRY_RUN=1 ] && echo OFF || echo "STILL ON: STOP, do not move the clone"
+   ```
+   **If the first `loaded` prints `DRY_RUN=1`:** go on if the private entry shows that our own step 8 turned the twin off on an earlier day.
+   **Otherwise someone else has: stop, and report it.** It is not yours to turn on again. After `OFF`, write it in the private entry, with the
+   time.
+   **Only after `OFF`:** once the events book has decided, `sudo systemctl stop quantt-events-plan.timer` (why: at the end). Then §9.3, step
+   2, without its `fetch`. That `send --dry` says `REFUSED [dry_run]` proves nothing: its script sets that itself. Pass: `git describe --tags`
+   prints the new tag; the probe is as in step 7; `send --dry` prints the list and its `plan_sha`, with no other refusal; and `loaded` still
+   prints `DRY_RUN=1`.
+9. **The go.** *`order-approver`, 10 minutes,* on the installed tag and the list made from it. Give it the tag, `$C`, where step 6's GO is,
+   and step 8's whole output. Tell it which names are recorded, and so get no order, and which the hold rule carries (`HELD BACK`): in both
+   IBKR's count differs from the ledger's, and a target may have no order. Pass: its record in `desk/approvals/` says `verdict: GO` for `book:
+   twin`, this session, tag, full commit and `plan_sha`.
+10. **On again, and the proof.** *Owner, 1 minute, only with that GO, in the clock's time.* No `approve` (§9.3).
+   ```bash
+   sudo sed -i 's/^Environment=DRY_RUN=1$/Environment=DRY_RUN=0/' $U; sudo systemctl daemon-reload; loaded      # must print DRY_RUN=0
+   ```
+   Before the first send slot, 15:30, compare each book's `plan_sha` in its `plan.json` of the day with the list that has the GO. If one differs,
+   the GO does not cover it: off again, as in step 8. After the close, `sudo systemctl start quantt-events-plan.timer`.
+   Pass: `DRY_RUN=0`, read back; at the next send `send.json` has the names under `stock_distributions` and no refusal; the evening's
+   verify says PASS. **Then merge the pull request into `main`, with a merge commit, before any other release is cut:** a twin release without
+   this entry stops every book. A conflict with `main` is settled in the pull request; the tag stays as it is.
+11. **The next morning, from 09:05 and before 09:30: the executions again.** *the same; 5 minutes.* Step 1's two lines, then the
+   script. Pass: no line for the name; `PROBE gateway logged in` says `0 execution(s) today`; the script's line for the evening before, if
+   the twin sent, says `sent 0 executed 0`. Write the result in the private entry, with the time and with what could not be shown.
+   *What it cannot show:* IBKR's API gives the current day's executions only, so a fill dated on the evening of the last order is in none of
+   these. **That reading counts as not made, and the name is held that day.** Nothing has to be done for it: no order goes in a recorded
+   name. When an IBKR statement for those days is at hand, compare it with the record once, and correct the record if it differs. The same,
+   once, when the fund publishes a price that could not be read on the day.
+   *If one more execution appears:* the fill belongs in the ledger, and the extra is too large by it. A correction (below), with the fill
+   counted in `--ledger`, and in step 8, before `send --dry`, a person books it by hand (§9.7): with one of the two alone every book is
+   refused.
+
+**When it stops.** Whatever fails, record nothing by another way.
+| where | the twin is | do |
+|---|---|---|
+| steps 1 to 7 fail | on, on its old tag, as it was | leave it, close the pull request, miss the session. Nothing went into `main` |
+| step 7 passed, and there is no time left for step 8 | the same | the next morning, from 09:50: if the 09:00 probe has the same IBKR figure and the clone is still on `$I`, go on at step 8 with the same tag. If not, leave the tag unused, close the pull request, and begin at step 1 with another `N` |
+| step 8 prints `STILL ON` | **on**, on its old tag | undo the edit of the unit file, or a later reload turns the twin off and nobody notices. In the same shell: `sudo sed -i 's/^Environment=DRY_RUN=1$/Environment=DRY_RUN=0/' $U; sudo systemctl daemon-reload; loaded; grep ^Environment=DRY_RUN $U`. Both must say `DRY_RUN=0`. No GO is needed: it was never off. Then as in the row above, once it is known why |
+| step 8 fails after `OFF`, or a NO-GO | **off** | the clone back on the tag written down (§9.3, step 3), still off, and close the pull request. Clock B: it needs a GO on that tag's own list before it sends, and there is time for that before 15:20. Clock A: that tag refuses every book, so it has no list and there can be no GO on it: it stays off. The next day start again at step 1, with another `N`; at step 8 go on, because the private entry shows that our own step 8 turned it off |
+| no GO in time | **off** | leave it off. Every book misses the session. Ask for the GO the next morning, on the list of that day |
+
+On a day that the twin was off, the evening's verify says `PASS twin not sent by choice (dry_run)`: that is not a day that traded. The
+board shows it: ARMING says `WATCH twin quantt-twin-send.service: not armed (DRY_RUN=1, AUTO_ARMED present)`, and each book's `sent` line
+`FAIL no STARTED for the twin`.
+
+**For the checker.** Everything here only reads, and needs no knowledge of this code. *The rows,* on the VM: the day, then for each name
+the ledger's count and one line for each evening since 12-01 on which the twin had sent orders, or, for a day on which it sent none, the
+last probe after 17:00, if there was one.
+```bash
+sudo -u quantt python3 -I - STK RVT RMT <<'EOF'
+import json, sys
+from datetime import datetime
+from decimal import Decimal as D
+from pathlib import Path
+from zoneinfo import ZoneInfo
+T = Path("/home/quantt/quantt_state/twin")
+NY, last = ZoneInfo("America/New_York"), {}
+print(datetime.now(NY).strftime("SCRIPT OF %Y-%m-%d %H:%M New York"))
+def read(p): return json.loads(p.read_text())
+for p in sorted((T / "probe").glob("*.json")):
+    r = read(p); at = datetime.fromisoformat(r["at"]).astimezone(NY)
+    if at.hour >= 17: last[at.date().isoformat()] = r      # an evening's
+led = read(T / "ledger.json")
+for s in sys.argv[1:]:
+    print(s, "ledger", sum(v["shares"].get(s, 0) for v in led["sleeves"].values()), "booked to", led["session"])
+    for day in [T / d for d in sorted({d.name for d in T.glob("20??-??-??")} | set(last))]:
+        if day.name < "2026-12-01": continue
+        if not (day / "STARTED").exists():
+            r = last.get(day.name)
+            if r and not r["open_orders"] and not r["executions_today"]:
+                now = r.get("hold_one_name", {}).get(s, {}).get("ibkr") or D(r["positions_by_symbol"].get(s, 0)) + D(r.get("stock_distributions", {}).get(s, "0"))      # saved since 12-23
+                print("  ", day.name, "sent 0 executed 0 in 0 order(s), IBKR held", now)
+            continue
+        sent = sum(o["qty"] * (1 if o["side"] == "buy" else -1) for o in read(day / "STARTED")["orders"] if o["symbol"] == s)
+        if not (day / "ibkr_raw.json").exists(): print("  ", day.name, "sent", sent, "NO ROWS SAVED"); continue
+        raw = read(day / "ibkr_raw.json")
+        held = sum(D(str(r["position"])) for r in raw["positions"] if r["local_symbol"] == s)
+        ex = [r for r in raw["executions"] if r["local_symbol"] == s and r["time"] >= raw["since"]]
+        done = sum(D(str(r["shares"])) * (1 if r["side"] == "BOT" else -1) for r in ex)
+        print("  ", day.name, "sent", sent, "executed", done, "in", len({r["perm_id"] for r in ex}), "order(s), IBKR held", held)
+EOF
+```
+
+*Step 4: did IBKR's count change by this much with no trade behind it, and is that what the fund announced?*
+- *IBKR's count now:* run the probe yourself; for a name in quarantine, which has no line, `IBKR held` on the last line.
+- *A. No trade behind it.* E is the last evening on which IBKR held a whole count without the shares, normally the last line. The difference
+  is IBKR's count now, less what IBKR held on E, less everything executed after E. Made up: `2026-12-24 sent -10 executed -10.0 in 1 order(s),
+  IBKR held -100.0`, and IBKR shows -133.8445 now: -133.8445 - (-100) - 0 = -33.8445. Pass: it is the figure recorded, to the last decimal.
+- *B. No order filled twice.* Pass: on the last line with an order `executed` equals `sent`, in 1 order; on no line since the ex-date is it
+  more; from each line to the next `IBKR held` moves by exactly what was executed; IBKR's count on E is the ledger's; no line after E says
+  `NO ROWS SAVED`; and the probe says 0 executions today. **Whole shares, no larger than the last order and on its side: NOT CONFIRMED,**
+  because such a fill looks just like them.
+- *C. The size.* IBKR's count at the close before the ex-date, or on the record date: say which one fitted. That count x the dollars a
+  share, over the price. Any name recorded with `--price`: read the price yourself in the saved copy of the fund's page or filing. STK at the price
+  of the filed rule: check the five conditions yourself, the price before you look at the owner's, and the agreement to four decimals; the
+  command checks only to half a share. IBKR's
+  difference has to agree to the share: a fraction, less than half a share from the exact count; whole shares, the exact count without its
+  fraction (100 x 13.2298 / 39.09 = 33.8445: 33.8445 or 33, never 34 or 34.8445). STK recorded with `--unpublished`: check the exception's
+  three conditions yourself, (b) for 100 held is 25.7790 to 33.8445 shares, or 25 to 33 whole ones, and look for the price once more. RVT
+  and RMT without `--price`: the count x the dollars over the difference is between 13.60 and 16.62 for RVT, 9.72 and 11.88 for RMT, and one
+  share more may fit when the shares are whole. The dollars and the ex-date are in the saved notices, `desk/twin/notices/2026-12-24/`.
+- *Assumed, not excluded,* for a name without `--price`, unless there was no order in it on E or later: that no order filled again after the
+  evening's read at 17:45. Such a fill is in no line, and A, B and C pass with it. It can be as large as the orders in the name on E and
+  later. Work the figure out yourself, and say it.
+- *Answer* CONFIRMED only if A, B and C pass for every name; otherwise NOT CONFIRMED, with the line that fails.
+
+*Step 6: is this commit the installed release, the reviewed fallback and the day's entry, and nothing else?* In `~/$N`, with `$I` read by
+you on the VM (`git -C $TW describe --tags`), `$R` from the review and `$C` from the owner:
+```bash
+git diff --name-only $I $C                # step 2's six files and ops/twin/residues.json, or after a first release only the two of step 3
+git merge-base --is-ancestor $R $C && git diff --quiet $R $C -- $(git diff --name-only $R~1 $R | grep -v -e RUNBOOK -e 'distributions.json') && echo AS REVIEWED
+X=$(git diff --name-only $I $C | grep -vxF -e "$(git diff --name-only $R~1 $R)" -e ops/twin/residues.json); echo "OUTSIDE THE REVIEW: ${X:-nothing}"
+git diff $R $C -- docs/RUNBOOK.md      # nothing, or only the text reviewed and recorded by hash in desk/DECISIONS.md
+git diff $I $C -- ops/twin/residues.json      # one entry for each name CONFIRMED, with that figure, and nothing else
+git log -1 --format=%H $C; head -2 ~/$N.tests; tail -1 ~/$N.tests; lim 120 gh pr checks $N      # `lim` as in step 2
+```
+GO needs: only those files; `AS REVIEWED` and `OUTSIDE THE REVIEW: nothing`, both; the count that step 4 CONFIRMED; `pytest exit 0`, in an
+output that begins with `$C` and no changed file; and GitHub's `checks` passed, or a conflict with `main`
+as the reason that there are none. GitHub tests the branch merged with `main`, not this commit.
+
+**A correction: a second difference in a stock that is already recorded (TY today).** The hold rule never carries a recorded stock, so every
+book is stopped, with the switch on too, and clock A holds. Say IBKR paid cash for the fraction. Made up: `PROBE OFF THE LEDGER TY: IBKR
+47.0, recorded +7.9074, the ledger +40, difference -0.9074`, with a `PROBE FAIL`; the word `recorded` is the sign.
+The same steps, with these changes. *Step 3:* the new extra is IBKR's figure less the ledger's, all of it (47 - 40 = 7), which is also the old
+extra plus the difference (7.9074 - 0.9074). Take the old entry out, which prints it, and let the command write it again with the same terms:
+```bash
+python3 - TY <<'EOF'
+import json, sys
+p, s = "ops/twin/residues.json", sys.argv[1]
+doc = json.load(open(p))
+print(json.dumps({s: doc["stock_distributions"].pop(s)}, indent=2))
+open(p, "w").write(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+EOF
+python3 -m ops.record_stock_distribution --symbol TY --ibkr 47 --ledger 40 --shares 7 --held 100 --amount 2.3050 --price 29.15 --since 2026-12-23 --slug "<the old entry's>" --action "<the old entry's, without our counts; corrected on <date>: what IBKR did>" --ruling "$RULING"
+```
+`--held` is the count at the ex-date, as in the old entry; for STK, RVT and RMT the terms are the prepared file's, and STK's `--price` the
+published one, or the filed rule's under its five conditions. **A `REFUSED` means that it is not this payment corrected,** but another one or an order filled twice: it needs its own
+decision. If the new extra is 0, IBKR no longer holds the shares: take the entry out, run no command, and the stock trades again. Before the
+commit, for TY, delete `test_the_shipped_file_records_ty_at_the_extra_ibkr_shows` in `quantt/twin/tests/test_residues.py`, which is about
+the old figure. *Steps 4 and 6:* the script with `TY`; `residues.json` and that test change, beside what step 2 brought in, so `OUTSIDE THE REVIEW` names
+that one test file.
+
+**If the evening before was not booked,** the probe says `CANNOT COMPARE with the ledger: the session(s) of <day> sent orders and the verify
+has not booked them`. Read why.
+- *Something else stopped it* (the Gateway, a missing close): settle that, `run_twin.sh ... verify --date <day>`, probe, then step 1.
+- *The arrival stopped it* (the verify names the stock): it cannot be booked before the record is on the clone. **Begin by 14:05:** no
+  book decides until the day is booked, and the last time they try is 15:00. In steps 7 and 8 the probe passes with this one `CANNOT
+  COMPARE` line. In step 8, after the move and before 15:00: delete `<day>/UNBOOKED.json`, run `run_twin.sh ... verify --date <day>`,
+  probe again, now without that line, and run `send --dry` once the books have decided. If one name came that evening and another in the
+  night, the saved rows have only the first: make two releases, the first with that name alone.
+
+**If STK came WHOLE, between the send and the evening's verify,** the verify put it in quarantine: the probe has no line for it, only the
+board's `quarantine` line, a FAIL. The books that hold STK are held, and the quarantine ends only at the verify after the record, a day
+late. (RVT and RMT are held apart, whole or not.) Without the published price, and the filed rule does not serve here, it is not recorded: no probe shows the count, so (c) cannot be
+met. Clock B. In step 8, after the move, take the entry out; C4 decides again at the next hour or half hour, and `send --dry` comes after
+that. The go of step 9 has to name this too. The command refuses if an execution was held back with the name, which a person settles first
+(§9.7):
+```bash
+sudo -u quantt python3 -I - STK <<'EOF'
+import json, os, sys
+from pathlib import Path
+p, s = Path("/home/quantt/quantt_state/twin/quarantine.json"), sys.argv[1]
+doc = json.loads(p.read_text())
+if s not in doc["symbols"]: sys.exit(f"REFUSED: {s} is not in quarantine")
+if doc["symbols"][s].get("held_back_executions"): sys.exit(f"REFUSED: executions in {s} were held back")
+del doc["symbols"][s]
+new = p.with_name(p.name + ".new")
+new.write_text(json.dumps(doc, indent=2))
+os.replace(new, p)
+print("taken out:", s, "| still in quarantine:", sorted(doc["symbols"]) or "none")
+EOF
+```
+
+**If the twin also ordered the name on the evening it arrived,** the verify can hold those executions back with it. The ledger then lacks them
+and the command refuses (`the ledger may lack an execution`). A person settles that first (§9.7).
+
+**Why it is done this way, and what else to know.**
+- *What allows it:* the main lead's ruling of 2026-12-24 (`desk/DECISIONS.md`; paper only), one payment for each name, until 2027-01-08; the
+  command refuses after that day. Its five conditions are steps 1, 2, 3, 4 and 9. No order filled twice is met with a late second fill
+  assumed, not excluded, if the entry states its size and step 11 is done; with the published price it is excluded, because one share off
+  is refused.
+- *How long a name can be carried:* the announcement explains the difference until 2027-02-12, 45 days after the pay date; from the next day
+  RVT and RMT count as unexplained, and two of those stop every book. STK is unexplained from the first day: it has no entry among the
+  announced payments, because its notice gives no price and no pricing date (§9.7).
+- *Recording takes the hold's protection away:* the twin then expects exactly the ledger's count plus the extra, and any other figure stops
+  every book, with the switch on too. A name that is carried stays out of the file, even when another one goes in.
+- *Why clock B waits for the morning:* the go is on a list. The core and C4 decide from 22:00, the events book at 09:45 (its 15:20 run saved
+  the list within two minutes on every day of December), so the day's list is whole from about 09:50. From there step 8 takes 5 minutes, the
+  go 10, and it is on by about 10:10, long before the first send slot at 15:30. Until then the twin sends for the other books as it did.
+- *Why the events book's planning timer is stopped:* the book decides again at 10:15, 10:45, 11:15, 11:45, 12:15 and 15:20, with the day's
+  short-sale flags, and an armed twin would send that list, not the one with the GO. A precaution: over 19 sessions the later runs never
+  changed the plan. The order is: the book has decided, stop the timer, make the list, ask for the GO, compare the plans' hashes before
+  the first send slot, start the timer again after the close. Stop it before the list is made, never after the GO; start it again without a
+  GO too, or the book has no plan the next day. If a run was missed, the start makes it at once: it is REFUSED, because the send window has
+  opened, writes no plan, and its service shows as failed until 09:45.
+- *The minutes.* From 14:20: steps 1 to 3 until 14:26; the checker, with the suite beside it, until 14:36; the push and GitHub until 14:46;
+  the release check until 14:49; step 7 until 14:53; step 8 until 14:58; the go until 15:08; on at 15:09, ten minutes before the last
+  moment. Measured: the suite 10 minutes, with another one beside it; GitHub's `checks` 4.4 to 8.5 minutes, half of them
+  under 6.6 (53 runs to 2026-12-24); the laptop's commands 1 to 3 seconds. The rest is estimated: write down the real ones. The probe, the dry send and the verify stop by themselves after
+  10 minutes. A line that `lim` or `timeout` stops is tried once more; if it fails again, the step has failed. **No step opens a web page.**
+- *Why a branch from the installed tag:* `main` moves on every day. So the difference from what is installed is always the reviewed fallback
+  and the day's entry. Moving the clone needs only a `release-` tag on GitHub, not a commit on `main`.
+- *A fraction, "to the share":* no notice says what becomes of one. IBKR may show it, as it did TY's, or whole shares, with cash for it. An
+  order is whole shares, so one filled again is at least a share off, and refused in both. So are whole shares rounded UP: they look the
+  same.
+- **While a name is recorded no order goes in it,** whatever a plan wants. To trade the name, or sell the extra, is a ruling (§9.7).
 
 ## Open questions (for the TL)
 
