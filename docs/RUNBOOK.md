@@ -2009,6 +2009,13 @@ asked for 2FA**: if it did, IBC cannot log in unattended and the stored login do
 A login made by hand lasts until 03:03 the next night, when the Gateway closes and IBC logs in again (§9.3):
 while IBC cannot, a person must log in every day.
 
+**Will today's session send?** (2026-12-28.) `scripts/ops/will_it_send.py` answers in one word, with every
+reason, before the first slot: the Gateway's port and last login, the switches, the halts, each book's plan,
+the positions' last comparison, and whether the orders fit the time. Read only, from the laptop, nothing to
+install: `ssh quantt-vm 'cd / && sudo -n -u quantt /home/quantt/venv-twin/bin/python -B -I -' <
+scripts/ops/will_it_send.py`. At 13:15, 14:30 and 15:23 on every trading day; any answer but READY, or none,
+goes to the team lead at once.
+
 ### 9.6 Human-run tools (TL)
 
 - Cancel every resting order on the account (rule 1: the list first, then the go):
