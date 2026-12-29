@@ -139,7 +139,7 @@ from quantt.session.run import (EXIT_AT_IBKR, EXIT_DRY, EXIT_FAIL, EXIT_IDLE, EX
                                 approval_for, asof_for, hard_to_borrow_short_opens,
                                 load_decided_plan, order_table)
 from quantt.session.verify import DELIBERATE_GATES, RecordError, _session_window, parse_fill
-from quantt.sleeves import config, fit, inputs, ledger, net, prices
+from quantt.sleeves import config, crash_budget, fit, inputs, ledger, net, prices
 from src.deploy.sleeve import EQUITY, FLAT, LONG, SHORT, PositionTarget
 
 REPO = Path(__file__).resolve().parents[2]
@@ -272,6 +272,22 @@ def _at_ibkr_ledger(deps: "Deps", state: Path, setting, D: dt.date, F: dt.date) 
     return {"positions": sw.holdings(bview), "ledger": led, "bview": bview,
             "record": {"twin_state": str(twin), "ledger_booked_through": booked,
                        "slugs": sorted(bview), "stale_sessions_from": "the newest earlier plan.json"}}
+
+
+def _core_and_c4(deps: "Deps", D: dt.date, at_ibkr: bool) -> tuple:
+    """({book: {symbol: shares}}, {symbol: close of D}) of the two fund books, for the crash budget: the twin's ledger,
+    whose booking through D `_at_ibkr_ledger` has just checked, and this runner's own price source."""
+    if not at_ibkr:
+        raise crash_budget.BudgetError("this session is not at IBKR, so there is no one ledger holding Core and C4")
+    from quantt.twin import ledger_view
+    twin = sw.twin_state_dir(deps.env)
+    view = ledger_view(twin)
+    shares = {}
+    for b in crash_budget.BOOKS:
+        sw.refuse_quarantined(twin, b, view)           # its share count may be wrong until a person settles it
+        shares[b] = sw.holdings(sw.book_view(view, b))
+    names = sorted({s for x in shares.values() for s in x})
+    return shares, (prices.closes(deps.client, names, D, deps.utcnow()) if names else {})
 
 
 def _session(client, cfg):
@@ -550,6 +566,10 @@ def _plan(deps: Deps, preview: bool) -> int:
     plans = net.plan_sleeves(cfg, decs, ledger.shares_of(led),
                              {slug: r["stale_sessions"] for slug, r in led["sleeves"].items()}, cl,
                              lambda s: flags[s]["can_short"], lambda s: flags[s]["can_buy"])
+    budget = None
+    if cfg.crash_budget is not None:          # quantt/sleeves/crash_budget.py; absent in a book without the key
+        plans, budget = crash_budget.run(cfg.crash_budget, plans, ledger.shares_of(led), cl, Path(deps.book_path).parent,
+                                         lambda: _core_and_c4(deps, D, at_ibkr))
     plans, factor, gross = net.apply_limits(cfg, plans, valued, equity, frozen=stale)
     nt = net.net_targets(plans)
     universe = sorted(held | set(nt))
@@ -619,6 +639,8 @@ def _plan(deps: Deps, preview: bool) -> int:
     }
     if bp_scale is not None:
         record["bp_scale"] = bp_scale            # not in SHA_FIELDS: a record of the fit, not an input
+    if budget is not None:
+        record["crash_budget"] = budget          # not in SHA_FIELDS: why the targets, which are, were cut
     if at_ibkr:                                  # not in SHA_FIELDS: the switch's record
         record["broker"] = {**sw.record(setting, F), **ibkr["record"]}
     record["record_sha"] = _record_sha(record)
@@ -633,6 +655,8 @@ def _plan(deps: Deps, preview: bool) -> int:
         print(f"  AT IBKR from {setting.start}: holdings and equity from the twin ledger ({len(b['slugs'])} "
               f"sleeve slug(s), capital ${b['capital_usd']:,.2f} + ledger P&L ${b['ledger_pnl_usd']:,.2f}; "
               f"booked through {b['ledger_booked_through']['asof']}); the twin sends this plan as MOC", file=out)
+    if budget is not None:
+        print(crash_budget.line(budget), file=out)
     for sym, v in stale.items():
         print(f"  STALE PRICE {sym}: no daily bar on {D}; held, and valued at {v['price']} from {v['source']}", file=out)
     for sym, ns in sorted(decision.notes.items()):

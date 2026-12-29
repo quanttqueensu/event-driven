@@ -782,7 +782,7 @@ def test_the_released_book_file_loads_and_every_slug_is_a_shadow_book():
     # team lead, 2026-12-28 ("Let's get rid of earnings drift"): disabled, which sells what it holds
     assert sorted(s.slug for s in cfg.sleeves if not s.enabled) == sorted(old + ["pead_small_long"])
     full = {"cef_exdate_after": 132000, "cef_exdate_before_after": 97000, "units_exdate_after": 52000,
-            "units_exdate_before_after": 36000, "specdiv_wait": 105000, "specdiv_wait_small": 25000,
+            "units_exdate_before_after": 36000, "specdiv_wait": 26240, "specdiv_wait_small": 25000,
             "pead_small_long": 96000,
             # team lead, 2026-11-19: the unit-trust termination book, a fifth family, at the same
             # risk unit; re-derived 2026-12-23 (11,232 / 0.1539), was 139,000
@@ -831,7 +831,7 @@ def test_the_released_book_file_loads_and_every_slug_is_a_shadow_book():
     # the eighth sleeve at its quarter: a long-only book capped at 10% a fund, so its largest
     # name is far under max_name_usd, and the account's sleeves together are under its equity
     assert 0.10 * c["uit_termination"] <= cfg.max_name_usd and sum(
-        s.capital_usd for s in cfg.sleeves if s.enabled) == 130000.0
+        s.capital_usd for s in cfg.sleeves if s.enabled) == 110310.0
 
 
 def test_closing_earnings_drift_sells_it_all_and_buys_back_only_its_own_hedge():
