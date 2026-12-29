@@ -17,6 +17,7 @@ LATER = ("cef_exdate_after_cap", "cef_exdate_before_after_cap", "units_exdate_af
          "c4_fee_cut_cefetf", "c4_pcef_hedge", "c4_pcef_const",
          # 2026-12-05, the CEF after-ex variants: pinned in test_cef_exdate_variants.py
          "cef_exdate_after_yield", "cef_exdate_after_cap_yield", "cef_exdate_after_cap_risk", "cef_exdate_after_pcef",
+         "cef_exdate_dear_pcef",      # 2026-12-28: pinned in test_cef_exdate_dear.py
          # 2026-12-24, three more unit-trust sponsors: pinned in test_uit_termination_other.py
          "uit_termination_other",
          "bondcef_taxloss_season", "bondcef_taxloss_season_ief",     # pinned in test_bondcef_taxloss.py
