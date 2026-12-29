@@ -15,6 +15,8 @@ LATER = ("cef_exdate_after_cap", "cef_exdate_before_after_cap", "units_exdate_af
          "units_exdate_before_after_cap", "specdiv_wait_beta", "core_rates_hedge", "borrow_collect")
 BASE = {"slug": "t1", "card": "none", "signal": "shadow.tests._signals:last_return", "fill": "next_close",
         "panels": {}, "refresh": [], "notional_usd": 1_000_000, "started": "2026-01-05", "enabled": True}
+# the fund books hedged with one ETF, on `shadow` since 2026-12-24 and -29: pinned in test_cef_exdate.py and test_cef_exdate_dear.py
+LATER += ("cef_exdate_after_pcef", "cef_exdate_dear_pcef",)
 
 
 def _write(d, **over):

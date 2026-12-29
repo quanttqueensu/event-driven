@@ -7487,3 +7487,19 @@ that adds it does not exist when it is written.
 - source: `ops/specs/c4_families.frozen.json` @ `fe7b3a31` (before the change); the CIO's decisions of 2026-12-28 and 2026-12-29
 - supports: §5
 - status: current
+
+### E-2026-12-29-04 · Release record, fourth part of the night of 2026-12-29: one fund ex-date sleeve hedged with PCEF takes the place of two; not installed when written
+- kind: release
+- era: ALPACA
+- date: 2026-12-29
+- figures:
+  - `cef_exdate_after_cap` (33,000 USD) and `cef_exdate_before_after_cap` (24,250 USD) go off, and `cef_exdate_dear_pcef` comes on at 33,000 USD: it shorts only the dearest third of the funds and is hedged with one ETF, PCEF [V]
+  - why: the CIO's decision of 2026-12-28, to pay for one book instead of two that trade nearly the same funds [S]
+  - the PCEF order may not pass 16,500 USD, and the old sleeves' fund positions and hedges are closed in the same session [S]
+  - the old names must read "flatten" and the new one "decided" on the day, and again until the old ones are empty in the ledger; otherwise the events book is not sent [S]
+  - the condition of ten clean simulated sessions is dropped for paper by the team lead's words of 2026-12-29 (E-2026-12-29-01) [S]
+  - the crash budget's `other_loss_usd` goes from 3,000 to 1,900 USD with it, because one fund book loses less in the modelled fall than two [S]
+  - going back after it has traded is a new release with the switches reversed, never the old tag [S]
+- source: `ops/sleeves/events_sleeves.json` @ `fe7b3a31` (before the change); the CIO's decisions of 2026-12-28
+- supports: §5
+- status: current

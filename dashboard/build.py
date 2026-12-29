@@ -483,6 +483,8 @@ STRATEGY_NAMES = {
     "cef_exdate_before_after_cap": "Fund ex-date, both sides, capped",
     "units_exdate_after_cap": "Unit ex-date, short after, capped",
     "units_exdate_before_after_cap": "Unit ex-date, both sides, capped",
+    "cef_exdate_after_pcef": "Fund ex-date, short after, one ETF hedge",
+    "cef_exdate_dear_pcef": "Fund ex-date, short after, dearest third, one ETF hedge",
     "specdiv_wait": "Special dividend",
     "specdiv_wait_small": "Special dividend, small caps",
     "pead_small_long": "Earnings drift",
