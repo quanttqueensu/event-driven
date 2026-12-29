@@ -7451,9 +7451,9 @@ that adds it does not exist when it is written.
 - era: ALPACA
 - date: 2026-12-29
 - figures:
-  - three messages of the team lead in the project chat, 11:21, 11:26 and 11:30 ET, quoted in `docs/SYSTEM.md` §5 with the reading taken of them [V for the last two, read in the chat; S for the first, read as the CIO quotes it]
-  - what one release holds as prepared: `pead_small_long` off; `specdiv_wait` from $26,250 to $6,560 (full size $105,000 to $26,240); the twin's send asks again when the broker is silent; the wrong-price guard at 0.30 for the core and C4 books; the crash budget's code without its settings key, so it is not in use [V: the diff of this branch against `62b59dea`]
+  - three messages of the team lead in the project chat, 11:21, 11:26 and 11:30 ET, quoted in `docs/SYSTEM.md` §5 with the reading taken of them; the first is read as the CIO's note quotes it, the other two in the chat itself [S]
+  - what one release holds as prepared: `pead_small_long` off; `specdiv_wait` from $26,250 to $6,560 (full size $105,000 to $26,240); the twin's send asks again when the broker is silent; the wrong-price guard at 0.30 for the core and C4 books; the crash budget's code without its settings key, so it is not in use (the diff of `4acb2034` against `62b59dea`) [V]
   - not installed when this was written [V]
-- source: the project chat, 2026-12-29; `ops/sleeves/events_sleeves.json`, `ops/books/cef_discount_book.json`, `ops/books/c4_families_book.json` on this branch
+- source: the project chat, 2026-12-29; `ops/sleeves/events_sleeves.json`, `ops/books/cef_discount_book.json`, `ops/books/c4_families_book.json` @ `4acb2034`
 - supports: §5
 - status: current
