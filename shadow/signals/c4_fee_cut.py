@@ -17,7 +17,7 @@ FEE_MAX_AGE = 5               # sessions: a fee older than this is unknown
 WINDOW, LAGS, MIN_OBS = 252, 1, 200
 CANDIDATES = ("HYG", "JNK", "LQD", "MUB", "BKLN", "PFF", "IEF", "TLT", "EMB",      # the core study's nine, in its order
               "SPY", "QQQ", "EFA", "XLU", "XLV", "XLK", "XLF", "XLE", "AMLP", "VNQ")  # equity: C4's equity families
-OWN_HEDGE = "AMLP"            # C4's own hedge leg, in its plan from 2027-01-06: never cut, and a proxy leg in it is netted
+OWN_HEDGE = "AMLP"            # C4's own hedge leg, when its plan holds one: never cut, and a proxy leg in it is netted
 CEF_TAXABLE = "PCEF"
 CEF_ETFS = (CEF_TAXABLE,)
 # No muni CEF ETF is held: XMPT, the muni one, lists on Cboe BZX (Alpaca's asset table, 2026-12-06), which the marks

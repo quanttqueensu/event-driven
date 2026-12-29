@@ -123,9 +123,10 @@ def repeated(asof: dt.date, d: pd.DataFrame, late: dict) -> set:
     return set(run.index[(run >= 1) & (run <= HOLD_MAX)]) - set(late)
 
 
-def held(asof: dt.date, plans: pd.DataFrame, own: pd.DataFrame, closes: pd.DataFrame) -> pd.Series:
+def held(asof: dt.date, plans: pd.DataFrame, own: pd.DataFrame, closes: pd.DataFrame, hedge: bool = True) -> pd.Series:
     """What the book holds at `asof`'s close, as weights after the multiplier: this book's last on-time decision,
-    or before its first one C4's own plan, moved by each name's closes since."""
+    or before its first one C4's own plan, moved by each name's closes since. A rule without
+    the hedge starts from C4's funds alone: the live plan may hold one."""
     w = None
     if len(own):
         o = own.assign(d=pd.to_datetime(own["asof"]).dt.date)
@@ -143,6 +144,7 @@ def held(asof: dt.date, plans: pd.DataFrame, own: pd.DataFrame, closes: pd.DataF
             raise Unmeasured(f"the C4 feed holds no plan before {asof} to start from")
         since = days[-1]
         w = plan_weights(since, plans)
+        w = w if hedge else w[w.index != HEDGE]
     if w.empty:
         return w
     cl = closes.reindex(columns=w.index)
@@ -203,7 +205,7 @@ def _decide(asof: dt.date, panels: dict, own: str, *, hedge: bool, ceiling_first
     if hedge and not (HEDGE in closes and np.isfinite(closes[HEDGE].get(pd.Timestamp(asof), np.nan))):
         raise Unmeasured(f"{HEDGE} has no close dated {asof}")
     late = _late(asof, d, uni)
-    cur = held(asof, panels[PLANS], panels[own], closes)
+    cur = held(asof, panels[PLANS], panels[own], closes, hedge)
     stray = sorted(set(cur.index) - set(uni) - set(NO_FUND_VALUE))
     if stray:
         raise ShadowError(f"the book holds {stray}, neither C4's funds nor the hedge")

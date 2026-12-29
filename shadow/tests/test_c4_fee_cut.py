@@ -258,7 +258,7 @@ def test_a_plan_holding_a_candidate_etf_refuses():
 # ------------------------------------------------------------------ through the engine
 
 def test_c4s_own_amlp_hedge_is_kept_never_cut_and_does_not_refuse():
-    """From 2027-01-06 C4's plan holds AMLP, which is also a candidate: the book refused every such plan. The leg
+    """C4's plan can hold AMLP, which is also a candidate: the book refused every such plan. The leg
     is C4's, so it is carried whole, with no fee asked about it, and a proxy leg in AMLP adds to it."""
     px, _ = world_px()
     px = px[px["date"] <= pd.Timestamp(A)]

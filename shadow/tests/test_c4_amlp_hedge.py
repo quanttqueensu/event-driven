@@ -266,6 +266,14 @@ def test_the_start_is_the_last_on_time_decision_moved_by_the_closes():
         sig.held(A, plans(A, START), NO_OWN, cl)
 
 
+def test_the_plain_copy_starts_from_c4s_funds_when_the_live_plan_already_holds_a_hedge():
+    """The live hedge may go in before these books start: the copy refused every night then, because it holds none."""
+    P = DAYS[DAYS.index(A) - 1]
+    with_leg, without = plans(P, {**START, "AMLP": -0.3}), plans(P, START)
+    pd.testing.assert_series_equal(sig.rule_copy(A, panels(A, with_leg)), sig.rule_copy(A, panels(A, without)))
+    assert "AMLP" in sig.hedge_ceiling(A, panels(A, with_leg)).index
+
+
 def test_a_day_with_too_few_funds_keeps_the_whole_book():
     thin = CEF.assign(volume=np.where(CEF["symbol"].isin(UNI[5:]), 10.0, CEF["volume"]))
     p = plans(PREV, START)
