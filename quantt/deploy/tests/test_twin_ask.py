@@ -184,8 +184,10 @@ def test_mode_write_asks_nobody_and_needs_no_key(tmp_path, tag):
     assert subprocess.run(["git", "-C", desk.repo, "for-each-ref"], capture_output=True).stdout == b""
 
 
-def test_the_shipped_setting_is_write():
-    assert A.settings(REPO / "ops/twin/ask.json") == "write"
+def test_it_ships_calling_only_with_a_ruling_that_is_recorded():
+    d = json.loads((REPO / "ops/twin/ask.json").read_text())
+    assert A.settings(REPO / "ops/twin/ask.json") == "call"
+    assert f"### Team lead, {d['ruling']} — the machine switches paper sending on by itself" in (REPO / "docs/SYSTEM.md").read_text()
 
 
 @pytest.mark.parametrize("setting", [{"mode": "call", "ruling": None}, {"mode": "on", "ruling": "2027-01-06"}, {}])
@@ -707,7 +709,7 @@ def test_it_runs_alone_from_roots_own_directory(tmp_path):
     for f in (VM / "twin_ask.py", VM / "twin_seal.py", VM / "twin_switch.py", REPO / "ops/twin/ask.json"):
         shutil.copy(f, tmp_path)
     r = subprocess.run(["/usr/bin/python3", "-I", "-B", str(tmp_path / "twin_ask.py"), "print-mode"], capture_output=True, text=True, cwd="/")
-    assert (r.returncode, r.stdout) == (0, "write\n"), r.stderr
+    assert (r.returncode, r.stdout) == (0, "call\n"), r.stderr
     for f in ("twin_ask.py", "twin_seal.py"):
         assert not re.search(r"(?m)^\s*(from|import) (quantt|ops)", (VM / f).read_text())
 

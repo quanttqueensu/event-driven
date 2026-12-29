@@ -2839,8 +2839,8 @@ account: the job knows one port, the paper one. **Making it act** takes the team
 
 **What it is.** The machine writes down today's order list and what explains it, and leaves that question in a private
 repository, `switch-mail`. A scheduled check runs elsewhere at 13:12 and 14:12, answers it there, and the machine files
-the verdict where §9.11's switch reads it. As shipped (`ops/twin/ask.json`, mode `write`) it makes the question,
-keeps it here and asks nobody; mode `call` asks. What an answer proves: `quantt/deploy/vm/twin_seal.py`.
+the verdict where §9.11's switch reads it. It asks since the ruling of 2026-12-29 (`ops/twin/ask.json`, mode `call`; mode
+`write` makes the question, keeps it here and asks nobody). What an answer proves: `quantt/deploy/vm/twin_seal.py`.
 **Whoever can read `switch-mail` could make a GO.** It could only release the machine's own list to the paper account. The
 repository has no other use, and is never shared. The check answers one question only: today's, asked in the last 20
 minutes. Both schedules are in New York time, so the change of the clocks on 14 March moves neither.
