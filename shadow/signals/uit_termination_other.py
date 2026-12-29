@@ -6,7 +6,7 @@ same clause: the trustee sells over the nine business days up to the Mandatory T
 SmartTrust say "nine business days prior to, but no later than"; Invesco the same in its own words).
 
 THE RULE is `uit_termination._targets`, called and not copied: the same floors at T-10, the same decision after T-1's close, entry at T's
-close, exit at T+3's, weights by number of trusts, 10% cap, long only.
+close, exit at T+3's, weights by number of trusts, 10% cap, long only, and no listed lender: SmartTrust's calendar holds 21 of them.
 
 ONLY NEW EVENTS. A fund is left out when First Trust or Guggenheim terminates a trust holding it within APART sessions of this T: the
 first book already holds it then, and this book is meant to show what the extra sponsors add and not to count a sale twice.
@@ -47,4 +47,4 @@ def new_events(calendar: list[dict], desk: list[dict]) -> list[dict]:
 def all_events(asof: dt.date, panels: dict) -> pd.Series:
     """Every eligible event of the three sponsors that the first book does not already hold, long only."""
     cal = new_events(base.read_calendar(base._csv(CALENDAR)), base.read_calendar(base._csv(base.CALENDAR)))
-    return base._targets(asof, panels[base.PX], cal, None)
+    return base._targets(asof, panels[base.PX], cal, None, base.read_kinds(base._csv(base.FUNDS)))

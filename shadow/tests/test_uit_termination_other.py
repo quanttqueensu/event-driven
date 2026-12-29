@@ -40,6 +40,8 @@ def test_the_book_decides_as_the_first_book_would_on_the_new_events_only(monkeyp
     rows, desk = [_cal("AAA", T), _cal("BBB", T)], [_cal("AAA", T, "0001445546-25-000001")]
     monkeypatch.setattr(base, "_csv", lambda p: p)
     monkeypatch.setattr(base, "read_calendar", lambda p: rows if p == sig.CALENDAR else desk)
+    kinds = {"AAA": base.FUND, "BBB": base.FUND}
+    monkeypatch.setattr(base, "read_kinds", lambda p: kinds)
     days = [T]
     while len(days) < 40:
         days.insert(0, previous_trading_day(days[0]))
@@ -47,6 +49,14 @@ def test_the_book_decides_as_the_first_book_would_on_the_new_events_only(monkeyp
     early, eve = days[-3], days[-2]
     assert sig.all_events(early, {"px": px[px["date"] <= pd.Timestamp(early)]}).empty
     assert sig.all_events(eve, {"px": px[px["date"] <= pd.Timestamp(eve)]}).to_dict() == {"BBB": base.CAP}
+    kinds["BBB"] = base.LENDER                                             # a listed lender is never held
+    assert sig.all_events(eve, {"px": px[px["date"] <= pd.Timestamp(eve)]}).empty
+
+
+def test_every_fund_of_the_committed_calendar_is_classified_and_its_lenders_are_marked():
+    kinds = base.read_kinds(base._csv(base.FUNDS))
+    lenders = {r["symbol"] for r in base.read_calendar(base._csv(sig.CALENDAR)) if base.is_lender(r["symbol"], kinds, r["who"])}
+    assert {"ARCC", "KBDC", "MSDL", "NCDL", "PSBD"} <= lenders and len(lenders) == 21
 
 
 def test_the_committed_calendar_is_whole_and_apart_from_the_first():

@@ -121,7 +121,7 @@ def main(argv=None) -> int:
     ev = []
     for T in Ts:
         rows_T = [r for r in cal if r["T"] == T]
-        elig = sig._targets(sig.previous_trading_day(T), panel, rows_T, None)
+        elig = sig._targets(sig.previous_trading_day(T), panel, rows_T, None, {r["symbol"]: sig.FUND for r in rows_T})      # as it ran: before any bar
         i = pos[T]
         ctrl = [s for s in A.columns if s != "PCEF" and all(abs(pos.get(t, 10 ** 6) - i) > CONTROL_GAP for t in own_T.get(s, ()))]
         def bench(i0, i1, names):
