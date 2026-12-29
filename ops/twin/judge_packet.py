@@ -32,7 +32,7 @@ import twin_seal as seal  # noqa: E402
 
 from quantt.deploy import install_vm as iv  # noqa: E402
 from quantt.sleeves.config import load as load_events  # noqa: E402
-from quantt.twin.books import EVENTS_SEND_UNIT  # noqa: E402
+from quantt.twin.books import EVENTS_PREFIX, EVENTS_SEND_UNIT  # noqa: E402
 from quantt.twin.combine import TwinOrder, order_ref, plan_sha  # noqa: E402
 
 NY = ZoneInfo("America/New_York")
@@ -75,6 +75,26 @@ def may_be_armed(books: dict) -> set:
         if b["stands_down"] is True:
             ok |= {EVENTS_SEND_UNIT} if name == "events" else {j.service for j in iv.VM_BOOKS[name].jobs}
     return ok
+
+
+def swaps(strategies: dict, sleeves) -> tuple:
+    """(failed, to explain): does each event strategy do what the settings at the books' commit say?
+
+    WHY (review of ce08d0de, 2026-12-29). A swap switches one strategy off and another on by name. An old one with a
+    single holding that has no close HOLDS everything (quantt/sleeves/net.py) while its replacement opens in full, so
+    the book is there twice, and nothing in the runner stops that. A new one with no decision leaves the opposite: the
+    old one gone and nothing in its place. Either forbids a GO. A strategy that is switched on and undecided on a day
+    when none is being closed happens (a halted fund, a late file) and doubles nothing: it has to be explained."""
+    on = {EVENTS_PREFIX + s.slug: s.enabled for s in sleeves}
+    mine = {n: s for n, s in strategies.items() if n.startswith(EVENTS_PREFIX)}
+    bad = [f"{n}: in the settings and not in the list" for n in sorted(set(on) - set(mine))]
+    closing = {n: s for n, s in mine.items() if not on.get(n, False)}
+    bad += [f"{n}: switched off, and it reads {s['action']}, not flatten" for n, s in sorted(closing.items()) if s["action"] != "flatten"]
+    # small leftovers under the minimum order stay where they are for days: that is no swap
+    swap = any(s["action"] != "flatten" or s["held"] != s["targets"] for s in closing.values())
+    undecided = [f"{n}: switched on, and it reads {s['action']}, not decided" for n, s in sorted(mine.items())
+                 if on.get(n) and s["action"] != "decided"]
+    return (bad + [f"{u}, on a day that closes another strategy" for u in undecided], []) if swap else (bad, undecided)
 
 
 def checks(p: dict, qid: str, now: dt.datetime, repo: Path = REPO, earlier: list | None = None) -> tuple:
@@ -153,6 +173,10 @@ def checks(p: dict, qid: str, now: dt.datetime, repo: Path = REPO, earlier: list
             say(max(usd.values(), default=0) <= ev.max_name_usd, "events: a name above its limit")
         else:
             say(gross <= most_usd[name], f"{name}: gross above its limit")
+    if d["books"]["events"]["status"] == "decided":     # a book that holds opens nothing; it is explained above
+        wrong, odd_ones = swaps(d["strategies"], ev.sleeves)
+        bad += wrong
+        explain += odd_ones
     say(len(orders) <= ev.max_orders, "more orders than one session may send")
     # 6 the size of the change, and whether the past the machine tells is the past that was approved
     total = round(sum(o.est_notional for o in orders))

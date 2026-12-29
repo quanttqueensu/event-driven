@@ -139,7 +139,8 @@ def build(state: Path, states: dict, clone: Path, sha: str) -> dict:
         raise TwinRefused("packet: the orders do not hash to the list's own plan_sha")
     held: dict = {}
     from quantt.twin.run import read_ledger
-    for shares in ledger.shares_of(read_ledger(state)[0]).values():
+    by_slug = ledger.shares_of(read_ledger(state)[0])
+    for shares in by_slug.values():
         for sym, q in shares.items():
             held[_fit(SYMBOL, sym, "a held ticker")] = held.get(sym, 0) + _whole(q, sym)
     slugs = {}
@@ -148,7 +149,8 @@ def build(state: Path, states: dict, clone: Path, sha: str) -> dict:
             raise TwinRefused("packet: a strategy's action is not one this twin has")
         slugs[_fit(SLUG, s["slug"], "a strategy's name")] = {
             "action": s["action"], "targets": {_fit(SYMBOL, y, "a target's ticker"): _whole(q, y)
-                                               for y, q in sorted(s["targets"].items())}}
+                                               for y, q in sorted(s["targets"].items())},
+            "held": {y: q for y, q in sorted(by_slug.get(s["slug"], {}).items()) if q}}
     if len(slugs) != len(r["slugs"]):
         raise TwinRefused("packet: a strategy is there twice")
     apart = sorted({*quarantine.load(state), *((r.get(HOLD_ONE) or {}).get("held") or {})})

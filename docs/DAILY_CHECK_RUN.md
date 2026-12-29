@@ -23,6 +23,8 @@ answer NO-GO.
    ```
    Read `tag` in `/tmp/check/work/packet.json`, `git checkout --detach <that tag>`, and run it again. Judge the second answer.
    A line under FAILED means NO-GO.
+   It also refuses a half-finished swap: an event strategy that is switched off must read `flatten`, and on such a day every one
+   that is switched on must read `decided`.
 4. **What you measure yourself.** Do not take these from the packet.
    - The release check: `<quantt-research>/desk/release_checks/<tag>.md`, on its main branch, says `verdict: GO` and
      names the commit, for the twin's tag and for the books' tag. No such file, or another commit, is NO-GO.

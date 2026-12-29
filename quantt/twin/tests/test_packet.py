@@ -1,6 +1,7 @@
 """The record a checker elsewhere judges (quantt/twin/packet.py), made from a real dry send on the twin's fakes."""
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import json
 
@@ -34,6 +35,25 @@ def test_it_holds_the_list_and_what_explains_every_order(tmp_path):
         assert p["holdings"].get(sym, 0) == before and (qty if side == "buy" else -qty) == after - before
     assert p["books"]["cef"]["status"] == "decided" and p["books"]["cef"]["equity"] > 0
     assert set(p["books"]["cef"]["prices"]) == {"PDI", "NAD"} and p["would_refuse"] == []
+
+
+def test_each_strategy_carries_what_the_twins_ledger_says_it_holds(tmp_path):
+    st, d, f, r = made(tmp_path)
+    f_led = st["twin"] / "ledger.json"
+    led = json.loads(f_led.read_text())
+    names = [s["slug"] for s in r["slugs"]][:2]
+    for n, sh in zip(names, ({"PDI": 7, "NAD": 0}, {"PDI": -2, "IWM": -3})):      # two hold one name, on both sides
+        led["sleeves"].setdefault(n, {"shares": {}, "cash": 0.0, "stale_sessions": 0})["shares"] = sh
+    f_led.write_text(json.dumps(led))
+    p = packet.build(st["twin"], book_states(d.env), books_clone(d.env), r["plan_sha"])
+    for n, s in p["strategies"].items():
+        assert s["held"] == {y: q for y, q in (led["sleeves"].get(n) or {"shares": {}})["shares"].items() if q}
+    assert p["strategies"][names[0]]["held"] == {"PDI": 7} and p["holdings"] == {"PDI": 5, "IWM": -3}
+    tot = {}
+    for s in p["strategies"].values():
+        for y, q in s["held"].items():
+            tot[y] = tot.get(y, 0) + q
+    assert {y: q for y, q in tot.items() if q} == p["holdings"]
 
 
 def test_no_free_text_and_no_account_reach_it(tmp_path):
@@ -109,10 +129,15 @@ def test_the_command_prints_one_line_and_hides_an_unexpected_errors_words(tmp_pa
     assert capsys.readouterr().out == "FAIL packet: KeyError\n"
 
 
-def test_the_check_at_the_other_end_reads_this_very_packet(tmp_path, tag):
+def test_the_check_at_the_other_end_reads_this_very_packet(tmp_path, tag, monkeypatch):
     """The two ends must know the same fields, and an ordinary dry send must pass the check's floor."""
     st, d, f, r = made(tmp_path)
     day = json.loads(json.dumps(packet.build(st["twin"], book_states(d.env), books_clone(d.env), r["plan_sha"])))
+    # the fakes' event strategies are their own, so the settings the check reads are given their names
+    real, names = J.load_events, {n.removeprefix("events/"): s["action"] for n, s in day["strategies"].items() if n.startswith("events/")}
+    assert names
+    monkeypatch.setattr(J, "load_events", lambda path: dataclasses.replace(real(path), sleeves=tuple(
+        dataclasses.replace(real(path).sleeves[0], slug=n, enabled=a != "flatten") for n, a in names.items())))
     p = whole(session=day["session"], plan_sha=day["plan_sha"], day=day)
     bad, _, _ = J.checks(p, "a" * 32, ny(12, 0, day=dt.date.fromisoformat(day["session"])), tag, None)
     assert bad == ["the last session is not booked, or did not agree with the broker"]      # a first day has none

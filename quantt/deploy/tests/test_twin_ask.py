@@ -30,6 +30,16 @@ import twin_seal as seal  # noqa: E402
 from ops.twin import judge_packet as J  # noqa: E402
 
 
+def events_strategies():
+    """Every event strategy of the shipped settings on a quiet day; the first that is on holds a hedge."""
+    out = {}
+    for s in json.loads((REPO / J.EVENTS_FILE).read_text())["sleeves"]:
+        out["events/" + s["slug"]] = {"action": "decided" if s["enabled"] else "flatten", "targets": {}, "held": {}}
+    first = next(n for n, s in out.items() if s["action"] == "decided")
+    out[first].update(targets={"IWM": 5}, held={"IWM": 5})
+    return out
+
+
 def day_packet(qty=100):
     orders = [TwinOrder("PDI", "buy", qty, order_ref(DAY, "PDI"), 10, 10 + qty, 20.0),
               TwinOrder("NAD", "sell", 40, order_ref(DAY, "NAD"), 0, -40, 12.0)]
@@ -39,8 +49,8 @@ def day_packet(qty=100):
         "order_type": "MOC", "tif": "DAY", "columns": J.COLUMNS,
         "orders": [[o.symbol, o.side, o.qty, o.current, o.target, o.est_price, o.leg] for o in orders],
         "holdings": {"PDI": 10, "IWM": 5}, "strategies": {
-            "cef": {"action": "decided", "targets": {"PDI": 10 + qty}}, "c4": {"action": "decided", "targets": {"NAD": -40}},
-            "events/pead_small_long": {"action": "decided", "targets": {"IWM": 5}}},
+            "cef": {"action": "decided", "targets": {"PDI": 10 + qty}, "held": {"PDI": 10}},
+            "c4": {"action": "decided", "targets": {"NAD": -40}, "held": {}}, **events_strategies()},
         "books": {"cef": {"status": "decided", "stands_down": True, "plan_sha": "1" * 64, "equity": 1e5, "prices": {"PDI": 20.0}},
                   "c4": {"status": "decided", "stands_down": True, "plan_sha": "2" * 64, "equity": 1e5, "prices": {"NAD": 12.0}},
                   "events": {"status": "decided", "stands_down": True, "plan_sha": "3" * 64, "equity": 1e5, "prices": {"IWM": 230.0}}},
@@ -498,6 +508,50 @@ def test_what_does_not_add_up_forbids_a_go(tag, edit, why):
     p = whole()
     edit(p)
     assert any(why in b for b in judged(p, tag)[0])
+
+
+def swapped(old: dict, new: dict):
+    """An ordinary packet in which one strategy is closed and another opens in its place."""
+    p = whole()
+    st = p["day"]["strategies"]
+    names = {on: [n for n, s in st.items() if n.startswith("events/") and (s["action"] == "decided") is on] for on in (True, False)}
+    st[names[False][0]].update(old)
+    st[names[True][1]].update(new)
+    for s, h in ((names[False][0], old), (names[True][1], new)):
+        for sym, q in h.get("held", {}).items():
+            p["day"]["holdings"][sym] = p["day"]["holdings"].get(sym, 0) + q
+    return p, names[False][0], names[True][1]
+
+
+HOLDS = {"action": "hold", "targets": {"IWM": 3}, "held": {"IWM": 3}}
+
+
+def test_a_closed_strategy_that_stays_on_forbids_a_go(tag):
+    """Review of ce08d0de: one holding without a close, and the old book stays while the new one opens in full."""
+    p, old, _ = swapped(HOLDS, {})
+    bad = judged(p, tag)[0]
+    assert bad == [f"{old}: switched off, and it reads hold, not flatten"]
+
+
+def test_a_new_strategy_without_a_decision_forbids_a_go_on_the_day_the_old_one_closes(tag):
+    p, _, new = swapped({"action": "flatten", "targets": {}, "held": {"IWM": 3}}, {"action": "hold"})
+    assert f"{new}: switched on, and it reads hold, not decided, on a day that closes another strategy" in judged(p, tag)[0]
+
+
+def test_an_undecided_strategy_on_an_ordinary_day_is_explained_and_not_refused(tag):
+    # the closed one's leftover is under the minimum order, so it is carried for days: that is not a swap
+    p, _, new = swapped({"action": "flatten", "targets": {"IWM": 1}, "held": {"IWM": 1}}, HOLDS)
+    bad, explain, _ = judged(p, tag)
+    assert bad == [] and explain == [f"{new}: switched on, and it reads hold, not decided"]
+
+
+def test_a_strategy_missing_from_the_list_or_unknown_to_the_settings_forbids_a_go(tag):
+    p = whole()
+    gone = next(n for n in p["day"]["strategies"] if n.startswith("events/") and p["day"]["strategies"][n]["targets"] == {})
+    del p["day"]["strategies"][gone]
+    p["day"]["strategies"]["events/not_there"] = {"action": "decided", "targets": {}, "held": {}}
+    assert judged(p, tag)[0] == [f"{gone}: in the settings and not in the list",
+                                 "events/not_there: switched off, and it reads decided, not flatten"]
 
 
 def test_a_large_change_must_be_explained_and_the_past_is_compared_with_earlier_approvals(tag):
