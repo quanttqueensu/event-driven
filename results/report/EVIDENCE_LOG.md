@@ -7520,3 +7520,21 @@ that adds it does not exist when it is written.
 - source: `ops/sleeves/events_sleeves.json` @ `8d662024` (before the change); pull request 175 into `shadow`; the CIO's order of releases for 2026-12-29
 - supports: §5
 - status: current
+
+### E-2026-12-29-06 · Release record, sixth part of the night of 2026-12-29: one small units ex-date sleeve takes the place of two; not installed when written
+- kind: release
+- era: ALPACA
+- date: 2026-12-29
+- figures:
+  - `units_exdate_after_cap` (13,000 USD) and `units_exdate_before_after_cap` (9,000 USD) go off, and `units_exdate_before_after_few` comes on at 2,250 USD, full 9,000: the capped before-and-after rule in fewer, larger positions. The other 19,750 USD goes to no sleeve [V]
+  - why: the CIO's decision of 2026-12-28, because the two sleeves cost more in modelled commission than they earn; the small one keeps real fills and refused shorts on record [S]
+  - it adds the signal `shadow/signals/cef_exdate_few.py` and its three shadow books as pull request 173 has them at `f4b758bb`; only the units one is read by a live sleeve [V]
+  - the crash budget's `other_loss_usd` goes from 1,900 to 1,150 USD with it: the units part of the modelled fall goes from 852 to 98 USD [S]
+  - every old units sleeve that holds shares must read "flatten" and the new one "decided" on the day, and again until the old ones are empty in the ledger; otherwise the events book is not sent [S]
+  - the condition of ten clean simulated sessions is dropped for paper by the team lead's words of 2026-12-29 (E-2026-12-29-01) [S]
+  - `backtest_vol_annual` 0.0344 is the capped rule's on the 48 partnerships, 2013 to 2025, not measured on the smaller list [S]
+  - the enabled sleeves' capital becomes 107,560 of a stated 170,500 USD [V]
+  - going back after it has traded is a new release with the switches reversed, never the old tag [S]
+- source: `ops/sleeves/events_sleeves.json` @ `fe7b3a31` (before the change); the CIO's decisions of 2026-12-28
+- supports: §5
+- status: current
