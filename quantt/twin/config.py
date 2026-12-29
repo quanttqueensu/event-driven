@@ -97,6 +97,10 @@ SEND_PLACE_MARGIN_S = 90
 # The port filter's verdict, written by root's check (quantt/deploy/vm/ibgw_check_firewall.sh --status)
 # into root's own directory, never into the twin's state, which quantt owns (final check, 2026-11-25).
 FIREWALL_STATUS = Path("/run/quantt-ibgw-status/firewall.json")
+# A PERSON SAYS OFF (docs/RUNBOOK.md 9.11). While this file exists no send transmits, on any setting: a person makes
+# it and only a person removes it. It is not DRY_RUN=1, which is also how sending rests between sessions, so the
+# job that may turn sending on (quantt/deploy/vm/twin_switch.py) could not tell a person's stop from a rest.
+PERSON_OFF = Path("/etc/quantt-twin/PERSON_SAYS_OFF")
 SEND_RUN_LIMIT_S = (SEND_SLOT_MIN[0] - STOP_BATCH_MIN) * 60
 
 

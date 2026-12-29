@@ -689,3 +689,27 @@ def test_an_announced_payment_with_a_price_from_before_its_pricing_date_is_a_wat
     got = board(t(D1, 9), announced=None if kw is None else announced_file(**kw))["twin"]["announced"]
     assert got["verdict"] == getattr(hb, verdict) and word in got["text"]
     assert "emit twin_announced /home/quantt/prod/quantt-twin/ops/twin/announced_distributions.json" in hb.remote_script(D0, D1)
+
+
+@pytest.mark.parametrize("day,hh,mm,dry,ran,verdict,word", [
+    (D0, 9, 0, "1", "Tue 2026-12-01 16:05:01 EST", "PASS", "ran at"),
+    (D0, 15, 30, "0", "Tue 2026-12-01 16:05:01 EST", "PASS", "DRY_RUN=0"),            # armed for today's send
+    (D0, 16, 6, "0", "Tue 2026-12-01 16:05:01 EST", "PASS", "DRY_RUN=0"),             # within two minutes of its time
+    (D0, 16, 30, "0", "Tue 2026-12-01 16:05:01 EST", "FAIL", "did not run"),
+    (D0, 18, 0, "0", "Wed 2026-12-02 16:05:01 EST", "FAIL", "sending is ON"),
+    (dt.date(2026, 12, 5), 10, 0, "0", "Fri 2026-12-04 16:05:01 EST", "FAIL", "sending is ON"),
+    (dt.date(2026, 12, 6), 10, 0, "1", "Fri 2026-12-04 16:05:01 EST", "PASS", "12-04"),
+    (D0, 9, 0, "1", "", "FAIL", "did not run")])
+def test_a_send_left_on_after_the_close_or_a_switch_off_that_never_ran(day, hh, mm, dry, ran, verdict, word):
+    us = hb.units("\n".join([unit_line("quantt-twin-switch-off.service", exited=ran),
+                             unit_line("quantt-twin-send.service", dry=dry)]))
+    s = hb.send_is_off(us, t(day, hh, mm))
+    assert s["verdict"] == verdict and word in s["text"], s
+    us["quantt-twin-switch-boot.service"] = {**us["quantt-twin-switch-off.service"], "exited": t(day, hh, mm)}
+    if word == "did not run" and dry == "1":
+        assert hb.send_is_off(us, t(day, hh, mm))["verdict"] == "PASS"              # a restart turned it off
+    del us["quantt-twin-switch-off.service"]
+    s = hb.send_is_off(us, t(day, hh, mm))
+    assert s["verdict"] == "FAIL" and "timer is not running" in s["text"]          # its timer was stopped
+    del us["quantt-twin-switch-boot.service"]
+    assert hb.send_is_off(us, t(day, hh, mm)) is None                              # not installed: no line

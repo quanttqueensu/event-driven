@@ -1,0 +1,6 @@
+{
+ "_note": "Read by quantt/deploy/vm/twin_ask.py, the job that asks for the daily check of the IBKR twin's PAPER order list (docs/RUNBOOK.md 9.12). mode \"write\": it makes the question, saves it on this machine and calls nobody. mode \"call\" also starts the check and reads its answer; it needs the date of the team lead's ruling in \"ruling\". Any other value refuses. No agent changes this file without that ruling.",
+ "mode": "write",
+ "ruling": null,
+ "mailbox": "git@github.com:simonjarviss/switch-mail.git"
+}

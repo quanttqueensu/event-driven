@@ -2781,6 +2781,110 @@ and the command refuses (`the ledger may lack an execution`). A person settles t
   same.
 - **While a name is recorded no order goes in it,** whatever a plan wants. To trade the name, or sell the extra, is a ruling (§9.7).
 
+### 9.11 The machine turns the twin's paper sending on and off (built 2026-12-29; NOT INSTALLED)
+
+**What it is.** Three jobs on the VM, so that a session needs no laptop. As shipped, the one that could turn sending
+on only writes down what it would have done (`ops/twin/switch.json`, mode `record`).
+
+| job | when, New York | what it does |
+|---|---|---|
+| `quantt-twin-switch-off` | 16:05 Mon-Fri | `DRY_RUN=1` in the send's unit, and proof that systemd has it loaded |
+| `quantt-twin-switch-boot` | every start of the machine, before the send's timer | the same; if it fails, the send's timer does not start |
+| `quantt-twin-switch` | 13:00, 14:00, 15:24 Mon-Fri | every check in `quantt/deploy/vm/twin_switch.py`; one that fails or cannot be read means off |
+
+**To stop sending and keep it stopped, a person makes one file.** It wins over every setting, at the send itself too:
+
+```bash
+sudo touch /etc/quantt-twin/PERSON_SAYS_OFF      # off until a person removes it; no program does
+sudo rm /etc/quantt-twin/PERSON_SAYS_OFF         # allows sending again; it does not turn it on
+```
+
+It stops a send that has not begun. A send already placing its orders is not cut short, and orders already at IBKR
+stay (§9.6). The folder exists once the switch-off is installed; the twin must be at a release that has this section.
+`DRY_RUN=1` still stops sending at once (order-path rule 4), but it is also how sending rests between sessions. Set by
+hand after the job turned sending on, it holds for that day, and so does the switch-off run by hand; set before, the
+job cannot know a person meant it.
+
+**Install** (sudo, outside 12:20-14:10 and 15:20-16:10 on a weekday; the installer refuses inside). Both clones first
+move to the release that has it: the books' installer refuses beside units it does not know.
+```bash
+TW=/home/quantt/prod/quantt-twin
+sudo sh $TW/quantt/deploy/install_twin_switch.sh off --tree $TW
+sudo sh $TW/quantt/deploy/install_twin_switch.sh on --tree $TW --python /home/quantt/venv-twin/bin/python
+```
+`off` can go in alone, first. **From then on a send armed by hand is off again at 16:05 and after every restart, so
+each session has to be armed.** `on` refuses until `off` is in. A new release of these files is in force only after
+the installer is run again: root runs its own copies in `/opt/quantt-twin-switch`, never a file quantt owns.
+
+**The approval reaches the machine as a file only root can write**, under the approver's own name for it, `_2` and
+later included. All of the session's files go, a NO-GO too: a gap in the numbers refuses.
+```bash
+sudo install -o root -g root -m 600 2027-01-08_twin.md /var/lib/quantt-twin-switch/approvals/2027-01-08_twin.md
+```
+Who carries it there without a laptop: §9.12.
+
+**Read it.** `sudo tail /var/log/quantt-twin/switch.record`, one line a run: the time, the result
+(`WOULD-TURN-ON`, `WOULD-STAY-OFF`; when it acts, `ON`, `OFF`, `NOT-SHOWN-OFF`), and every reason. `TIMER-STOPPED`
+from the switch-off means that `DRY_RUN=1` could not be proved, so it stopped the send's timer: read the unit and see
+that `/run/quantt-twin/ibkr.env` is one line, then `sudo systemctl start quantt-twin-send.timer`. The health board's
+"send off" line fails when sending is on after the close or the switch-off did not run.
+
+**What it does not cover.** A day that closes at 13:00, whose sends are at 12:30 to 12:40: sending stays off. A real
+account: the job knows one port, the paper one. **Making it act** takes the team lead's ruling, a release that changes
+`ops/twin/switch.json` and `on` run again.
+
+*To take it out:* `sudo sh $TW/quantt/deploy/install_twin_switch.sh uninstall`. It turns sending off first.
+
+### 9.12 The daily check asks and answers without a laptop (built 2026-12-29; NOT INSTALLED)
+
+**What it is.** The machine writes down today's order list and what explains it, and leaves that question in a private
+repository, `switch-mail`. A scheduled check runs elsewhere at 13:12 and 14:12, answers it there, and the machine files
+the verdict where §9.11's switch reads it. As shipped (`ops/twin/ask.json`, mode `write`) it makes the question,
+keeps it here and asks nobody; mode `call` asks. What an answer proves: `quantt/deploy/vm/twin_seal.py`.
+**Whoever can read `switch-mail` could make a GO.** It could only release the machine's own list to the paper account. The
+repository has no other use, and is never shared. The check answers one question only: today's, asked in the last 20
+minutes. Both schedules are in New York time, so the change of the clocks on 14 March moves neither.
+
+| job | when, New York | what it does |
+|---|---|---|
+| `quantt-twin-ask` | 13:05, 14:05 Mon-Fri | one question about the list the send would make now; the second only after no answer, or a GO for a list that changed |
+| `quantt-twin-look` | every 5 minutes 13:10-15:15, and 15:23 | reads the answers and files a genuine one; any NO-GO ends the day |
+
+**Install** (after §9.11's `on` from the same release, at its hours): `sudo sh $TW/quantt/deploy/install_twin_switch.sh ask
+--tree $TW --python /home/quantt/venv-twin/bin/python`. `on` run again replaces the switch only; run `ask` after it.
+
+**Read it.** `sudo tail /var/log/quantt-twin/switch.record`, jobs `ask` and `look`. In mode `write` each packet is in
+`/var/lib/quantt-twin-switch/questions/packet_<date>_<n>.json`: names and share counts, so it stays on the machine.
+A failed question or a day with no answer leaves the unit failed, which the health board shows.
+
+**At the other end** the check follows `docs/DAILY_CHECK_RUN.md`: the approver opens the question with `python3 -m ops.twin.judge_packet` in a clone of this
+repository at the installed tag. That program refuses a GO while the list does not add up, whatever the approver thinks.
+
+**Before mode `call`** (ruled for the paper account on 2026-12-29, `docs/SYSTEM.md` §5): the set-up below; a rehearsal
+that comes back genuine; and proof that no other machine is armed for this account, which the packet cannot
+see. **Paper only.** Real money needs another design.
+
+**The set-up for mode `call`.** There is no token and no vault entry.
+1. The private repository that `ask.json` names, in the team lead's account.
+2. `sudo sh $TW/quantt/deploy/install_twin_switch.sh mail-key` makes the machine's key once and prints its public half,
+   which goes on that repository as a deploy key with write access.
+3. A scheduled task (`CRON_TZ=America/New_York 12 13,14 * * 1-5`), each run in a new session, told to follow
+   `docs/DAILY_CHECK_RUN.md`.
+4. The `ask` step, from the release with mode `call`.
+5. With the market closed, never 12:55 to 16:15 on a weekday, the rehearsal: `sudo python3 -I -B
+   /opt/quantt-twin-switch/twin_ask.py rehearse --tree $TW --python /home/quantt/venv-twin/bin/python --session <the last
+   session> --sha <its last dry send's plan_sha>`. A task scheduled for within 15 minutes after it, not one started by hand, does the check
+   with `--rehearsal`; then the same command with
+   `rehearsed`. **It passes only if** that says `GENUINE` and `NO-GO`, the answer came within 40 minutes, and `failed` in the check's totals file
+   (`desk/approvals/<session>_twin_totals_*.json`) holds one line, the one about time. It files nothing.
+
+**While the switch acts, the way round it is a file, not `sed`.** At 13:00, 14:00 and 15:24 it turns sending off unless a
+GO for this very list is filed. So when no answer has come by 14:45, `order-approver` judges from the laptop as before, and
+its GO or NO-GO is filed by hand before 15:23 (the approvals command in §9.11); the switch at 15:24 still does the arming. Never
+after a NO-GO of the day, and nobody arms the send from the laptop. **To go back to the laptop for good:** `install_twin_switch.sh uninstall`.
+
+**If the rehearsal fails,** run `uninstall` the same evening, so that the next session goes the old way.
+
 ## Open questions (for the TL)
 
 1. **Timezone:** set this Mac to `America/New_York`, or accept `America/Toronto`

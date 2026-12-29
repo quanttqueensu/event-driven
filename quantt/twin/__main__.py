@@ -1,4 +1,4 @@
-"""`python3 -m quantt.twin {probe,epoch,send,approve,verify,compare,cancel-open,feed,flex-check,flex-read,check-books-clone}`
+"""`python3 -m quantt.twin {probe,epoch,send,approve,packet,verify,compare,cancel-open,feed,flex-check,flex-read,check-books-clone}`
 (quantt/twin/__init__.py).
 
 Environment (every one required where the phase reads it; none has a default):
@@ -63,6 +63,8 @@ def main(argv=None) -> int:
     a.add_argument("--session", type=dt.date.fromisoformat, required=True,
                    help="YYYY-MM-DD: the session this list is approved for (required; no default)")
     a.add_argument("--sha", required=True)
+    pk = sub.add_parser("packet", help="the last dry send's list and what explains it, one line; no broker (packet.py)")
+    pk.add_argument("--sha", required=True)
     v = sub.add_parser("verify")
     v.add_argument("--date", type=dt.date.fromisoformat, default=None)
     c = sub.add_parser("compare")
@@ -117,6 +119,13 @@ def main(argv=None) -> int:
             return fn(env, rec.state_dir_from_env(env), args.date, out=sys.stdout)
         except Exception as e:  # noqa: BLE001 -- named, exit FAIL; the message never holds the token
             print(f"{args.date} FAIL {args.cmd}: {type(e).__name__}: {e}")
+            return 20
+    if args.cmd == "packet":
+        from quantt.twin import packet
+        try:
+            return packet.show(env, sha=args.sha, out=sys.stdout)
+        except Exception as e:  # noqa: BLE001 -- by type alone: a message could hold what a record holds
+            print(f"FAIL packet: {type(e).__name__}{': ' + str(e) if str(e).startswith('packet: ') else ''}")
             return 20
     if args.cmd == "compare":
         from quantt.session import records as rec

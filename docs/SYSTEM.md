@@ -1389,6 +1389,16 @@ Three messages in the project chat. Words left out are marked "...".
 | Whether the core, C4 and the losing event sleeves close on paper (2026-12-27) | **"NO WE KEEP OUR SYSTAMTIC STRATGIES LIVE"**, and on the card **"Keep them live"**. Earnings drift was closed separately, on 2026-12-28 |
 | The modelled loss in a repeat of March 2020 (decision card, 2026-12-29, 11:19 New York) | **"Accept 7.2% on paper".** 6.8% stays the limit before any real money, and the crash budget still aims at it |
 
+### Team lead, 2026-12-29 — the machine switches paper sending on by itself
+
+Asked for by the team lead the day before ("make everything autonomous, shouldnt need me"); answered on a decision card.
+
+| question | ruling |
+|---|---|
+| Whether the trading machine may switch paper sending on by itself (`docs/RUNBOOK.md` §9.11, §9.12) | **"Yes, paper only."** The card said: the order check then relies on the machine's own report; a stop file always blocks sending and only a person can remove it; and all agents share the team lead's Claude account, so a rogue one could fake an approval. The card had it start only after clean trial days. Real money is not covered |
+| How soon | The plan then had a rehearsal on 2 January, a trial day on 4 January and the machine alone from 5 January. The same day: **"bro your jan 1-5 should all be done in about 1-2 hours TONIGHT"** and **"it should all be done TONIGHT"**. So there is no trial day: the rehearsal with the market closed must succeed first, and the review of the exact commit stays |
+| The set-up | The team lead did not want to do it by hand: **"its fine its paper trading, not that deep"**. *Reading, by the project's coordinator (a Claude session):* the agents do it, for the paper account. So the check runs on a schedule and reads the question from a private repository, with no token and no vault entry. The cost: whoever can read that repository could fake an approval |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |
@@ -1466,3 +1476,4 @@ Three messages in the project chat. Words left out are marked "...".
 | 2026-12-28 | §5 records the close of the earnings-drift sleeve in the paper events book, and the message on data-backed decisions with the reading taken of it. | the paper book, for the team lead |
 | 2026-12-29 | §5 records that no paper change waits for a count of simulated sessions, and that reviewed changes go in together after the close of 2026-12-29. | the paper books, for the team lead |
 | 2026-12-29 | §5 records the unit-trust size and rule, that every strategy stays live, and the crash loss accepted on paper. | the paper books, for the team lead |
+| 2026-12-29 | §5 records the team lead's ruling that the trading machine may switch paper sending on by itself, at once and with no trial day; `order-approver` gains a section on judging the machine's packet. | team lead, on a decision card |

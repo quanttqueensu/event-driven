@@ -135,8 +135,15 @@ def host_memory() -> dict:
 
 def twin_halts(deps, books_clone: Path) -> list:
     """ops/HALT.md (every book) and ops/HALT_twin.md, in the twin's own clone AND the books' clone
-    (re-review N1): a halt a person wrote where the books run stops the twin too."""
-    return books.halts_in(deps.own_clone, "twin") + books.halts_in(books_clone, "twin")
+    (re-review N1): a halt a person wrote where the books run stops the twin too. And the person's stop file
+    (config.PERSON_OFF), read here so that it wins at the send itself, whatever turned sending on. lstat, not
+    exists: only "no such file" is a no, and a file that cannot be looked for raises, so nothing is sent."""
+    try:
+        config.PERSON_OFF.lstat()
+        person = [f"a person says off: {config.PERSON_OFF} exists"]
+    except FileNotFoundError:
+        person = []
+    return person + books.halts_in(deps.own_clone, "twin") + books.halts_in(books_clone, "twin")
 
 
 def staging(env) -> bool:

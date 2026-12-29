@@ -1,0 +1,5 @@
+{
+ "_note": "Read by quantt/deploy/vm/twin_switch.py, the job that may turn the IBKR twin's PAPER sending on for one session (docs/RUNBOOK.md 9.11). mode \"record\": it runs every check and writes down what it would have done, and changes nothing. mode \"act\" needs the date of the team lead's ruling in \"ruling\" (CLAUDE.md order-path rules 1 and 4); any other value refuses. No agent changes this file without that ruling.",
+ "mode": "record",
+ "ruling": null
+}

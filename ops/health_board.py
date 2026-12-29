@@ -722,6 +722,34 @@ def compared(c: dict, now: dt.datetime) -> dict:
     return _step(PASS, f"every position the send compares was at the ledger's count at {when:%m-%d %H:%M}")
 
 
+SWITCH_OFF, SWITCH_BOOT = "quantt-twin-switch-off.service", "quantt-twin-switch-boot.service"
+OFF_AT = dt.time(16, 5)            # quantt/deploy/install_twin_switch.sh, the switch-off's timer
+
+
+def send_is_off(us: dict, now: dt.datetime) -> dict | None:
+    """Whether the twin's send went off when it should have (docs/RUNBOOK.md 9.11), or None while that job is not
+    installed. WHY A LINE OF ITS OWN (review of ee510fa6): the ARMING line calls DRY_RUN=0 a pass at any hour, so a
+    switch-off that never ran would have looked like a book ready to trade. One that ran and failed is in JOBS."""
+    if SWITCH_OFF not in us:
+        # systemd lists a service only while something holds it, and a stopped timer no longer does. The start-up
+        # unit is held by the send's own timer, so seeing it alone means the switch-off's timer is not running.
+        return _step(FAIL, "the switch-off is installed and its timer is not running") if SWITCH_BOOT in us else None
+    dry = (us.get(SEND_UNIT["twin"]) or {}).get("dry_run")
+    if dry not in ("0", "1"):
+        return _step(UNMEASURED, "the send's DRY_RUN could not be read")
+    now = now.astimezone(ET)
+    grace = dt.timedelta(minutes=2)
+    due = at(now.date(), OFF_AT)                                      # the last time it was due, Monday to Friday
+    while due + grace > now or due.weekday() > 4:
+        due = at(due.date() - dt.timedelta(days=1), OFF_AT)
+    ran = max((u["exited"] for u in (us.get(SWITCH_OFF), us.get(SWITCH_BOOT)) if u and u["exited"]), default=None)
+    if ran is None or ran < due:
+        return _step(FAIL, f"the switch-off due {due:%m-%d %H:%M} did not run (last: {ran and f'{ran:%m-%d %H:%M}'})")
+    if dry == "0" and (now >= at(now.date(), OFF_AT) + grace or not is_trading_day(now.date())):
+        return _step(FAIL, "sending is ON after the close: DRY_RUN=0, and it should be 1 until the next session")
+    return _step(PASS, f"the switch-off ran at {ran:%m-%d %H:%M}; DRY_RUN={dry} now")
+
+
 # ------------------------------------------------------------------ the board
 
 def build(raw: str, now: dt.datetime, d0: dt.date, d1: dt.date) -> dict:
@@ -754,6 +782,9 @@ def build(raw: str, now: dt.datetime, d0: dt.date, d1: dt.date) -> dict:
                      "disarmed": auto is False or (dry is not None and dry != "0")}     # measured, never assumed
     tw, twhy = _json(got, missing, "twin_status")
     twin = {}
+    off = send_is_off(us, now)
+    if off:
+        twin["send off"] = off
     if tw is None:
         twin["gateway"] = _step(UNMEASURED, twhy)
     else:
