@@ -257,6 +257,21 @@ def test_a_plan_holding_a_candidate_etf_refuses():
 
 # ------------------------------------------------------------------ through the engine
 
+def test_c4s_own_amlp_hedge_is_kept_never_cut_and_does_not_refuse():
+    """From 2027-01-06 C4's plan holds AMLP, which is also a candidate: the book refused every such plan. The leg
+    is C4's, so it is carried whole, with no fee asked about it, and a proxy leg in AMLP adds to it."""
+    px, _ = world_px()
+    px = px[px["date"] <= pd.Timestamp(A)]
+    fees = fees_frame([(D1, "AAA", 25.0, True), (D1, "CCC", 1.0, True)])
+    rows = [("AAA", -100, 20.0), ("CCC", -50, 20.0)]
+    base = sig.fee_cut(A, _panels(plans_frame(A, rows), fees, px))
+    got = sig.fee_cut(A, _panels(plans_frame(A, rows + [("AMLP", -30, 50.0)]), fees, px))
+    pd.testing.assert_series_equal(got.drop("AMLP"), base, check_names=False)
+    assert got["AMLP"] == pytest.approx(-0.15) and got.index.is_unique
+    uncut = sig.fee_cut(A, _panels(plans_frame(A, rows[1:] + [("AMLP", -30, 50.0)]), fees, px))
+    assert dict(uncut) == pytest.approx({"CCC": -0.1, "AMLP": -0.15})
+
+
 def _state(tmp, plans, px, fees):
     st = tmp / "state"
     (st / "panels").mkdir(parents=True)

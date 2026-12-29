@@ -17,6 +17,7 @@ FEE_MAX_AGE = 5               # sessions: a fee older than this is unknown
 WINDOW, LAGS, MIN_OBS = 252, 1, 200
 CANDIDATES = ("HYG", "JNK", "LQD", "MUB", "BKLN", "PFF", "IEF", "TLT", "EMB",      # the core study's nine, in its order
               "SPY", "QQQ", "EFA", "XLU", "XLV", "XLK", "XLF", "XLE", "AMLP", "VNQ")  # equity: C4's equity families
+OWN_HEDGE = "AMLP"            # C4's own hedge leg, in its plan from 2027-01-06: never cut, and a proxy leg in it is netted
 CEF_TAXABLE = "PCEF"
 CEF_ETFS = (CEF_TAXABLE,)
 # No muni CEF ETF is held: XMPT, the muni one, lists on Cboe BZX (Alpaca's asset table, 2026-12-06), which the marks
@@ -124,19 +125,22 @@ def _cut(asof: dt.date, panels: dict, held_etfs, fit) -> pd.Series:
     if not is_trading_day(asof):
         raise ValueError(f"{asof} is not a trading day; the engine decides on sessions only")
     w = plan_weights(asof, panels[PLANS])
+    own = w[w.index == OWN_HEDGE]
+    w = w.drop(own.index)
     clash = sorted(set(w.index) & set(held_etfs))
     if clash:
         raise ShadowError(f"C4's plan with as-of {asof} holds {clash}; the ETF leg would net into it")
     shorts = w[w < 0]
     if shorts.empty:
-        return w
+        return pd.concat([w, own])
     fee = fee_known(asof, panels[FEES], list(shorts.index))
     cut = sorted(fee.index[fee.isna() | (fee >= CUTOFF_PCT)])
     if not cut:
-        return w
+        return pd.concat([w, own])
     proxy, beta = fit(asof, panels[PX], cut)
     etf = (w[cut] * beta[cut]).groupby(proxy[cut]).sum()
-    return pd.concat([w.drop(cut), etf]).astype(float).sort_index()
+    out = pd.concat([w.drop(cut), etf, own]).astype(float)
+    return out.groupby(level=0).sum().sort_index()
 
 
 def fee_cut(asof: dt.date, panels: dict) -> pd.Series:
