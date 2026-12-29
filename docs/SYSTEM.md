@@ -1371,6 +1371,16 @@ Two messages in the project chat, word for word.
 | 17:37 New York: **"Let’s get rid of earnings drift"** | The sleeve `pead_small_long` closes in the paper events book: everything it holds is sold, its part of the shared IWM hedge is bought back, and its record is kept. Planned for the session of 2026-12-30, with 2026-12-31 and 2027-01-04 in reserve. The change to the book's file has its own review, and the order list its own GO from `order-approver` |
 | 17:38 New York: **"I though I said fully be autonomous, agents and workers should answer this with data backed decisions to make more returns and alpha for the portfolio"** | *A reading, by the project's coordinator and its CIO (Claude sessions), not the team lead's words:* the CIO decides the sizes, swaps and dates of the paper book, from data. It does not cover real money, broker accounts, deleting data or publishing, and it changes no check: the independent review, `order-approver`'s GO and every limit stand |
 
+### Team lead, 2026-12-29 — no session counts on the paper book, and the finished changes go in now
+
+Three messages in the project chat. Words left out are marked "...".
+
+| message | what it decides |
+|---|---|
+| 11:21 New York: **"we dont need 10 - 20 sessions rules ... we are paper trading"** | *Reading, by the project's coordinator and its CIO (Claude sessions):* on the paper books, no change waits for a count of clean simulated sessions, and no replay holds up a date. The independent review of the exact commit, the tests and `order-approver`'s recorded GO on the day's list stay, and so does every limit. Real money is not covered |
+| 11:26 New York: **"Can we just put all the new stuff in now"** | *Same readers:* several reviewed changes may go into one release. One change a day is no longer required, and a fault may be harder to trace |
+| 11:30 New York: **"I want us to push all our fixes / changes to our live trading stratgie after the market closes"** | The changes that have passed review are installed on the paper books after the close of 2026-12-29, once that day is booked. What has not passed review waits |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |
@@ -1446,3 +1456,4 @@ Two messages in the project chat, word for word.
 | 2026-12-24 | §5 records the team lead's ruling of 2026-12-24 to turn the hold rule (`hold_one_name`) on for the paper account once its order-safety review passes. | team lead, in the session |
 | 2026-12-28 | §5 records "From now on" for the daily paper sends, each on that day's recorded GO and off after the close, and the stricter test for STK's share payment. | paper sends, for the team lead |
 | 2026-12-28 | §5 records the close of the earnings-drift sleeve in the paper events book, and the message on data-backed decisions with the reading taken of it. | the paper book, for the team lead |
+| 2026-12-29 | §5 records that no paper change waits for a count of simulated sessions, and that reviewed changes go in together after the close of 2026-12-29. | the paper books, for the team lead |

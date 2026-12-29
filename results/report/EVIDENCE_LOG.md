@@ -7445,3 +7445,15 @@ that adds it does not exist when it is written.
 - source: the team lead's answers and messages in the project, 2026-12-28; `docs/SYSTEM.md` §5; `docs/RUNBOOK.md` @ `62b59dea`
 - supports: §5
 - status: current
+
+### E-2026-12-29-01 · Ruling: no session counts on the paper books, and the reviewed changes go in together after the close of 2026-12-29
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-29
+- figures:
+  - three messages of the team lead in the project chat, 11:21, 11:26 and 11:30 ET, quoted in `docs/SYSTEM.md` §5 with the reading taken of them [V for the last two, read in the chat; S for the first, read as the CIO quotes it]
+  - what one release holds as prepared: `pead_small_long` off; `specdiv_wait` from $26,250 to $6,560 (full size $105,000 to $26,240); the twin's send asks again when the broker is silent; the wrong-price guard at 0.30 for the core and C4 books; the crash budget's code without its settings key, so it is not in use [V: the diff of this branch against `62b59dea`]
+  - not installed when this was written [V]
+- source: the project chat, 2026-12-29; `ops/sleeves/events_sleeves.json`, `ops/books/cef_discount_book.json`, `ops/books/c4_families_book.json` on this branch
+- supports: §5
+- status: current
