@@ -84,6 +84,15 @@ diffed before and after on 1,758 real-panel date-books (the commit message).
 Each key is parsed once, in `src/deploy/registry.py`, and a malformed value
 raises naming it.
 
+ONE MORE OPTIONAL KEY HEDGES C4's ENERGY PARTNERSHIP FUNDS: `partnership_hedge`
+(`registry.cef_partnership_hedge`, `_hedge_facts`, `_ceiling_first`, `_hedge_step`). Those few funds
+fall together in a crash, whatever their discounts say. Absent, today's book; no spec sets it. Set,
+the book holds one ETF against their net holding, and the gross ceiling is applied to the target
+before the band too, so the hedge fits under it. The ETF has no discount, so it is not in the
+universe: `target_positions` returns one more target for it, and the runner passes its close and
+whether it can be borrowed in `extras["partnership_hedge"]`. ON A DAY IT CANNOT BE BORROWED OR HAS
+NO CLOSE, no partnership fund is bought: the exposure may shrink but never grow without its hedge.
+
 ONE MORE OPTIONAL KEY SIZES THE ACCOUNT, NOT THE STRATEGY: `sizing_multiplier`
 (CEF trial 53, results/cef/PREREG_VOLTARGET_2026-10-30.md, approved 2026-11-01).
 The account holds m times the UNIT book, which is the book this spec builds at its
@@ -202,7 +211,7 @@ import pandas as pd
 
 from ..registry import (CEF_MASK_KEYS, cef_below_min_names, cef_below_min_names_floor,
                         cef_level_signal, cef_mask_flag, cef_optional_keys,
-                        cef_panel_source, cef_sizing_multiplier, register)
+                        cef_panel_source, cef_partnership_hedge, cef_sizing_multiplier, register)
 from ..sleeve import ETF, FLAT, LONG, OK, SHORT, HALVE, KILL
 from ..sleeve import MarketState, PositionTarget, RiskVerdict, Sleeve
 
@@ -563,6 +572,58 @@ def _tag_short(targets: list, info: dict) -> list:
             for t in targets]
 
 
+def _hedge_facts(market_state, last: pd.Timestamp, symbol: str) -> dict:
+    """What the runner measured about the hedge today: {"asof", "close", "can_trade", "can_short"}.
+
+    `close` is its last close; `can_trade` is False when that close is not dated the signal date (the
+    hedge then keeps its shares); `can_short` is the broker's own answer for the session. Every field is
+    required and no default is read: a hedge nobody measured is a refusal, never "borrowable"."""
+    v = (getattr(market_state, "extras", None) or {}).get("partnership_hedge")
+    if not isinstance(v, dict) or set(v) != {"asof", "close", "can_trade", "can_short"}:
+        raise ValueError(f"cef: extras['partnership_hedge'] must carry asof, close, can_trade and can_short for {symbol}, got {v!r}")
+    if pd.Timestamp(v["asof"]).normalize() != pd.Timestamp(last).normalize():
+        raise ValueError(f"cef: {symbol} was measured for {v['asof']} but the sleeve decides on {last.date()}")
+    if type(v["can_trade"]) is not bool or type(v["can_short"]) is not bool:
+        raise ValueError(f"cef: {symbol} can_trade and can_short must be exactly True or False, got {v!r}")
+    c = v["close"]
+    if isinstance(c, bool) or not isinstance(c, (int, float)) or not np.isfinite(c) or c <= 0:
+        raise ValueError(f"cef: {symbol} has no usable close ({c!r})")
+    return v
+
+
+def _ceiling_first(w: pd.Series, funds: tuple, cap: float, dust: float) -> pd.Series:
+    """The target scaled so that it and the hedge it calls for fit under `cap` together. Never scales up. A target
+    under `dust`, too small for the book to open, takes none of the room: the simulated book's rule, matched exactly."""
+    w = w.where(w.abs() >= dust, 0.0)
+    g = float(w.abs().sum()) + abs(float(w.reindex(funds).fillna(0.0).sum()))
+    return w * (cap / g) if g > cap else w
+
+
+def _hedge_step(w: pd.Series, cur: dict, h: float, funds: tuple, fixed: float, step: float,
+                can_trade: bool, can_short: bool) -> tuple:
+    """(fund weights, hedge weight, {funds whose purchase was dropped}) after the band and before the ceiling.
+
+    `cur` is what the book holds, `h` the hedge held, `fixed` the net of partnership funds the stale-NAV hold
+    keeps out of `w`. The aim is minus the partnership funds' net; inside `step` of it the hedge is left alone.
+    WHEN THE AIM CANNOT BE REACHED (no close, or it needs a larger short and none can be borrowed) every
+    purchase of a partnership fund is dropped, since a purchase is what raises the unhedged net; sales go
+    ahead, and the hedge moves as far as it may without a new short."""
+    net = lambda x: fixed + float(x.reindex(funds).fillna(0.0).sum())      # noqa: E731
+    aim, stopped = -net(w), {}
+    if abs(aim - h) <= step:
+        return w, h, stopped
+    if not can_trade or (aim < min(h, 0.0) and not can_short):
+        stopped = {t: float(cur.get(t, 0.0)) for t in funds if t in w.index and w[t] > float(cur.get(t, 0.0))}
+        w = w.copy()
+        for t, v in stopped.items():
+            w[t] = v
+        aim = -net(w)
+        if not can_trade or abs(aim - h) <= step:
+            return w, h, stopped
+        aim = aim if can_short else max(aim, min(h, 0.0))
+    return w, aim, stopped
+
+
 def _held_target(tk: str, market_state, reason: str, order_type: str) -> PositionTarget:
     """The target that keeps `tk` at exactly its current shares: a qty target
     (decide uses it as given, so the delta is zero and nothing is sent), or FLAT
@@ -632,6 +693,7 @@ class CEFDiscountSleeve(Sleeve):
         cef_optional_keys(self.frozen)
         cef_sizing_multiplier(self.frozen)      # a malformed multiplier refuses at construction
         cef_level_signal(self.frozen)           # so does a malformed level_signal or family map
+        cef_partnership_hedge(self.frozen)      # and a hedge that names no close, funds or step
         cef_below_min_names_floor(self.frozen)  # and a floor beside the wrong rule (CEF trial 55)
         if account is not None and not (type(account) is str and account == "paper"):
             raise ValueError(
@@ -1045,6 +1107,18 @@ class CEFDiscountSleeve(Sleeve):
             done = lambda out: out                                       # noqa: E731
         else:
             done = lambda out: self._thin_record(out, thin, rec, market_state)  # noqa: E731
+        hz = cef_partnership_hedge(self.frozen)
+        if hz is not None:
+            # A return that keeps or closes the whole book does the same to its hedge; the full build
+            # below writes the hedge's own target, and `done` then adds nothing.
+            def done(out):
+                if any(t.instrument == hz["symbol"] for t in out):
+                    return out
+                if all(t.side == FLAT for t in out):
+                    return [*out, PositionTarget(instrument=hz["symbol"], side=FLAT, kind=ETF,
+                                                 reason="cef hedge: the book holds no fund")]
+                return [*out, _held_target(hz["symbol"], market_state, "the book holds",
+                                           str(self._req("order_type")).upper())]
         panel = self._read_panel(asof)
         uni = self.instruments()
         # A DATA SHORTFALL NEVER FLATTENS A C4-STYLE BOOK (review of 11790b5).
@@ -1522,10 +1596,15 @@ class CEFDiscountSleeve(Sleeve):
         band_w = self._band_width
         band_note = {}
         held_q = {}          # ticker -> signed held qty, for the HOLD targets below
+        held_w = {}
         # SIZING MULTIPLIER (module docstring). None is today's code: every line
         # that reads `m_size` below takes its unchanged branch, and the band's
         # denominator `nav_unit` is then `nav_now` itself.
         m_size = self._sizing_multiplier
+        if hz is not None:
+            hf = _hedge_facts(market_state, last, hz["symbol"])
+            hcap = self._max_gross_stress / (m_size or 1.0)       # unit weights, as the ceiling below
+            w = _ceiling_first(w, hz["funds"], hcap, minw)
         if band_w is not None and opening:
             # The book is flat (checked above), so there is no HOLD to express
             # and `held_q` stays empty; `w` passes through untouched. The NAV
@@ -1547,7 +1626,6 @@ class CEFDiscountSleeve(Sleeve):
                                             reason="cef: band on but sleeve NAV unknown")
                              for t in uni])
             holds = getattr(market_state, "holdings", None) or {}
-            held_w = {}
             # With m set, what the account holds is m x the unit book, so the band
             # reads it back in unit weights: held / (nav x m).
             nav_unit = nav_now if m_size is None else nav_now * m_size
@@ -1594,7 +1672,28 @@ class CEFDiscountSleeve(Sleeve):
         # trial (`ng/05_research_no_borrow_rescore.md` §6.3 book (b)).
         gross_cap = self._max_gross_stress
         gross_scal = 1.0
-        if gross_cap is not None:
+        if hz is not None:
+            # THE HEDGE, after the band (it offsets what the book will hold, not what it wanted) and inside the
+            # ceiling (margin is charged on it). A fund the stale-NAV hold keeps out of `w` still counts in the net.
+            unit = nav_now * (m_size or 1.0)
+            hq = float((getattr(market_state, "holdings", None) or {}).get(hz["symbol"], 0.0) or 0.0)
+            own = getattr(market_state, "holdings", None) or {}
+            fixed = sum(float(own.get(t, 0.0) or 0.0) * float(px[t].ffill().iloc[-1]) / unit
+                        for t in hz["funds"] if t in hold and float(own.get(t, 0.0) or 0.0) != 0.0)
+            hw0 = hq * hf["close"] / unit
+            if not (np.isfinite(hq) and np.isfinite(fixed)):
+                raise ValueError(f"cef hedge: {hz['symbol']} holds {hq}, held partnership funds {fixed}; cannot size it")
+            w, hw, stopped = _hedge_step(w, held_w, hw0, hz["funds"], fixed, hz["step"] / (m_size or 1.0),
+                                         hf["can_trade"], hf["can_short"])
+            band_note.update({t: "hold" for t in stopped})
+            g = float(w.abs().sum())
+            if g + abs(hw) > hcap:
+                # A hedge that cannot trade keeps its shares, so the funds alone make the room.
+                gross_scal = hcap / (g + abs(hw)) if hf["can_trade"] else max(hcap - abs(hw), 0.0) / g
+                w = w * gross_scal
+                hw = hw * gross_scal if hf["can_trade"] else hw
+                band_note = {tk: "trade" for tk in band_note}
+        elif gross_cap is not None:
             # In unit weights the account's cap is cap / m: m x the capped unit book
             # is then at most `max_gross_stress` x the account's NAV.
             w, gross_scal = _cap_gross(w, gross_cap if m_size is None else gross_cap / m_size)
@@ -1714,6 +1813,20 @@ class CEFDiscountSleeve(Sleeve):
                         f"cef band toward target 0: no signal today "
                         f"({dict(dropped).get(tk, 'no z-score on the signal date')}) ")
                        + f"w={wt_out:+.4f} volscal={scal:.2f}{cap_tag}"))
+        if hz is not None:
+            why = (f"cef hedge of {'+'.join(hz['funds'])}: w={hw * (m_size or 1.0):+.4f}"
+                   + ("" if hf["can_trade"] else "; no close today, shares kept")
+                   + ("" if hf["can_short"] else "; cannot be borrowed today")
+                   + (f"; purchases of {'+'.join(sorted(stopped))} dropped" if stopped else "") + cap_tag)
+            meta = {"order_type": str(self._req("order_type")).upper()}
+            if hw == 0.0:
+                out.append(PositionTarget(instrument=hz["symbol"], side=FLAT, kind=ETF, reason=why))
+            elif hw == hw0:
+                out.append(PositionTarget(instrument=hz["symbol"], side=LONG if hq > 0 else SHORT, kind=ETF, qty=hq,
+                                          meta=meta, reason=why))
+            else:
+                out.append(PositionTarget(instrument=hz["symbol"], side=LONG if hw > 0 else SHORT, kind=ETF,
+                                          weight=hw * (m_size or 1.0), meta=meta, reason=why))
         # te4's record says `reduced` HERE, on the one return the reduced build
         # produces, and nowhere earlier (review of f1d9f62): set at the min_names
         # test, it read True on the band's "sleeve NAV unknown" FLAT refusals

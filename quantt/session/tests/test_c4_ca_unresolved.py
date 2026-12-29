@@ -213,7 +213,8 @@ def _dry_decide(tmp_path, monkeypatch, asof: dt.date, mode=None):
 
     c = C(state, clock_ts=now)
     monkeypatch.setattr(al.AlpacaClient, "from_environment", classmethod(lambda cls, n, **kw: c))
-    spec = rn.load_spec(_c4().spec_path)
+    from src.deploy.tests.c4_v5 import v5_spec
+    spec = v5_spec()                                   # before the hedge: this client publishes no AMLP close
     deps = rn.default_deps(_c4(), spec, {"QUANTT_ENV_FILE": "unused"})
     if mode is not None:
         deps.corp_actions = mode

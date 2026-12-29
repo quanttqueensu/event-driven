@@ -7472,3 +7472,18 @@ that adds it does not exist when it is written.
 - source: `ops/sleeves/events_sleeves.json` @ `fe7b3a31` (before the change); the team lead's decision cards; the CIO's decisions of 2026-12-28 and 2026-12-29
 - supports: §5
 - status: current
+
+### E-2026-12-29-03 · Release record, third part of the night of 2026-12-29: C4 holds AMLP against its four energy partnership funds; not installed when written
+- kind: release
+- era: ALPACA
+- date: 2026-12-29
+- figures:
+  - the C4 spec moves from c4_families.v5.20261103 to v6.20261229: `partnership_hedge` (AMLP against EMO, KYN, NML and NXG, step 2% of capital) and its note, nothing else [V]
+  - with the key set, the gross ceiling is applied to the target, hedge included, before the band as well as after it, so other C4 funds may be trimmed on the first day too [V]
+  - why: those four funds fell together in March 2020, and the hedge lowers the paper books' modelled loss in a repeat [S]
+  - a day AMLP can't be borrowed or has no official close, no partnership fund is bought and sales go ahead. A list without an AMLP order can be right: the hedge trades only when more than the step from its aim [V]
+  - the condition of ten clean simulated sessions is dropped for paper by the team lead's words of 2026-12-29 (E-2026-12-29-01) [S]
+  - going back: close AMLP first, then delete the key; with the key gone and AMLP held, C4 refuses to decide [V]
+- source: `ops/specs/c4_families.frozen.json` @ `fe7b3a31` (before the change); the CIO's decisions of 2026-12-28 and 2026-12-29
+- supports: §5
+- status: current

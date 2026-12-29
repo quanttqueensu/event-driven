@@ -59,7 +59,10 @@ def _book_json() -> dict:
 
 
 def _spec() -> dict:
-    return rn.load_spec(_c4().spec_path)
+    """C4 before its hedge (v5): the fake clients here publish no AMLP close. The live spec's own sessions, hedge
+    included, are test_partnership_hedge_session.py's."""
+    from src.deploy.tests.c4_v5 import v5_spec
+    return v5_spec()
 
 
 # ------------------------------------------------------------------ BOOKS["c4"]

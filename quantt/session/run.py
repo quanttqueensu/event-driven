@@ -345,12 +345,50 @@ def spec_params(spec: dict) -> dict:
             raise SessionError(f"frozen spec has no {block + '.' if block else ''}{key}")
         return b[key]
     mgs = (spec.get("frozen") or {}).get("max_gross_stress")
+    hz = None
+    if "partnership_hedge" in (spec.get("frozen") or {}):      # C4's hedge (THE HEDGE, below); absent: today's
+        from src.deploy.registry import cef_partnership_hedge
+        hz = cef_partnership_hedge(spec["frozen"])["symbol"]
     return {"spec_id": need(None, "spec_id"),
             "universe": tuple(sorted(need("frozen", "universe"))),
             "capital_usd": float(need(None, "capital_usd")),
             "min_trade_usd": float(need("rebalance", "min_trade_usd")),
             "max_gross_usd": float(need("risk", "max_gross_exposure_usd")),
-            "max_gross_stress": None if mgs in (None, "") else float(mgs)}
+            "max_gross_stress": None if mgs in (None, "") else float(mgs),
+            "hedge": hz}
+
+
+# THE HEDGE (frozen key `partnership_hedge`; registry.cef_partnership_hedge; no spec sets it). One more symbol
+# than the universe is held, and it has no NAV: so the NAV gates, the panels and `universe` stay the funds',
+# and everything that prices, borrows or orders reads `traded(p)`. Its close is Alpaca's official one, not the
+# fund panel's, so the panel is not touched. Built for a book the twin trades, and refused elsewhere.
+HEDGE_CLOSE_SESSIONS = 5
+
+
+def traded(p: dict) -> tuple:
+    """The symbols the book may hold: its universe and, when the spec names one, its hedge."""
+    return p["universe"] if p.get("hedge") is None else tuple(sorted((*p["universe"], p["hedge"])))
+
+
+def hedge_close(client, symbol: str, asof: dt.date) -> tuple:
+    """(official close, its session): `asof`'s, else the newest of the HEDGE_CLOSE_SESSIONS before it, which
+    values a held hedge on a day it may not trade. No lookahead: no later session is asked for. Only "the
+    exchange published no single close" walks back: a refused or failed read raises as it is, so the next
+    slot retries it instead of deciding a day without the hedge. Raises when no session has a close."""
+    from ops.schedule.nyse_calendar import previous_trading_day
+    from quantt.broker.alpaca import AmbiguousAuctionPrint, MissingAuctionPrint
+    from quantt.twin.market import CONDITION
+    code = client.primary_sip_code(symbol, client.stock_exchanges())
+    why, day = [], asof
+    for _ in range(HEDGE_CLOSE_SESSIONS + 1):
+        try:
+            got = client.closing_auction_prints([symbol], day, condition=CONDITION, exchange_codes={symbol: code})
+            return float(got[symbol]["price"]), day
+        except (MissingAuctionPrint, AmbiguousAuctionPrint) as e:
+            why.append(f"{day}: {e}")
+        first, day = day, previous_trading_day(day)
+    raise SessionError(f"{symbol} has no official close from {first} to {asof} ({'; '.join(why)}); the hedge "
+                       f"cannot be valued, so nothing is decided")
 
 
 # ------------------------------------------------------------ dates and data
@@ -999,7 +1037,8 @@ def stale_nav_reads_cefconnect(mode: str) -> bool:
 
 def sleeve_targets(spec: dict, capital: float, asof: dt.date, holdings: dict,
                    equity: float, opening: bool, nav_hold: dict | None = None, *,
-                   account: str | None = None, thin_rule: dict | None = None) -> list:
+                   account: str | None = None, thin_rule: dict | None = None,
+                   hedge: dict | None = None) -> list:
     """The strategy's targets, built exactly as RUNNER.md step 3 says: the
     registry's sleeve from the frozen spec at the spec's capital, asked on the
     as-of date with the broker's holdings and the two extras. `nav_hold`
@@ -1030,6 +1069,8 @@ def sleeve_targets(spec: dict, capital: float, asof: dt.date, holdings: dict,
         extras["nav_hold"] = nav_hold
     if thin_rule is not None:
         extras["thin_rule"] = thin_rule
+    if hedge is not None:                          # the spec's `partnership_hedge`; absent: today's input
+        extras["partnership_hedge"] = hedge
     ms = MarketState(asof=ts, prices=prices, holdings=dict(holdings), extras=extras)
     return sl.target_positions(ts, ms)
 
@@ -2463,6 +2504,13 @@ def run_session(book: Book, spec: dict, deps: Deps, *, preview: bool = False,
         closes = {s: v[0] for s, v in closes_dated.items() if v[0] is not None}
         close_dates = {s: v[1] for s, v in closes_dated.items()}
         nav_dates = deps.navs(asof, p["universe"])
+        hz_kw = {}
+        if p["hedge"] is not None:
+            if not at_ibkr:
+                raise SessionError(f"the spec sets partnership_hedge ({p['hedge']}) and this session is not at the "
+                                   f"twin: the hedge is built for the book the twin trades only")
+            hz_close, hz_day = hedge_close(c, p["hedge"], asof)
+            closes_dated[p["hedge"]], closes[p["hedge"]] = (hz_close, hz_day), hz_close
         record["closes"] = {s: {"close": v[0], "date": v[1]} for s, v in closes_dated.items()}
         record["nav_dates"] = nav_dates
         # 1c. the bad-price guard (quantt/session/discount_jump.py). Off unless the book
@@ -2552,8 +2600,13 @@ def run_session(book: Book, spec: dict, deps: Deps, *, preview: bool = False,
             opening = is_opening_session(pos, closed,
                                          fills=deps.opening_session_fills or OPENING_FILLS_ANY,
                                          cid_prefix=book.cid_prefix)
-        assets = {s: c.asset(s) for s in p["universe"]}
+        assets = {s: c.asset(s) for s in traded(p)}
         shortable = {s: a["shortable"] for s, a in assets.items()}
+        if p["hedge"] is not None:
+            a = assets[p["hedge"]]
+            hz_kw = {"hedge": {"asof": asof, "close": hz_close, "can_short": a["shortable"],
+                               "can_trade": hz_day == asof and a["tradable"]}}
+            record["hedge"] = {"symbol": p["hedge"], "close_date": hz_day, **hz_kw["hedge"]}
         record.update(
             account=({k: v for k, v in acct.items() if k != "raw"} if not at_ibkr else
                      {"not_read": f"{sw.REFUSAL}: equity and holdings are the twin ledger's "
@@ -2610,9 +2663,9 @@ def run_session(book: Book, spec: dict, deps: Deps, *, preview: bool = False,
             elif hold:
                 targets = deps.targets(asof, pos, equity, opening,
                                        nav_hold={"asof": asof, "names": hold},
-                                       **_thin_target_kw(thin, record))
+                                       **_thin_target_kw(thin, record), **hz_kw)
             else:
-                targets = deps.targets(asof, pos, equity, opening, **_thin_target_kw(thin, record))
+                targets = deps.targets(asof, pos, equity, opening, **_thin_target_kw(thin, record), **hz_kw)
             if gate_res is not None:
                 # The sleeve has read the panel; was it the panel the gate
                 # certified? (PanelGate.still_holds: a fetch between the two.)
@@ -2659,7 +2712,7 @@ def run_session(book: Book, spec: dict, deps: Deps, *, preview: bool = False,
             elif deps.sleeves is None:
                 def decide_single(tg):
                     return dec.decide(tg, pos, equity, closes, shortable,
-                                      session_date=session_date, universe=p["universe"],
+                                      session_date=session_date, universe=traded(p),
                                       cid_prefix=book.cid_prefix,
                                       min_trade_usd=p["min_trade_usd"],
                                       time_in_force="day" if late else dec.TIME_IN_FORCE)
@@ -2705,7 +2758,7 @@ def run_session(book: Book, spec: dict, deps: Deps, *, preview: bool = False,
                 deps, ((lambda: sw.closed_orders(deps.twin_state, book.name)) if at_ibkr
                        else (lambda: closed)), pos,
                 _plan_targets(decision.targets, record.get("combine")), asof, session_date,
-                universe=p["universe"], state=state, book_name=book.name)
+                universe=traded(p), state=state, book_name=book.name)
             for line in ca_lines:
                 print(line, file=out)
 
@@ -2837,6 +2890,8 @@ def run_session(book: Book, spec: dict, deps: Deps, *, preview: bool = False,
             plan["thin_stops"] = record["thin_stops"]
         if "broker" in record:               # only a book switched to IBKR (switch.py)
             plan["broker"] = record["broker"]
+        if "hedge" in record:                # only when the spec sets partnership_hedge
+            plan["hedge"] = record["hedge"]
         shown = refusals
         if late:
             # DECIDE phase: dry-run, arming and the clock belong to the SEND phase.
@@ -3270,7 +3325,7 @@ def _at_ibkr_gates(deps, *, approve, state: Path, day: Path, decision, clock_ts,
             *gt.gate_shortability_book(decision.orders, pos, shortable),
             *gt.gate_exposure_book(decision.orders, pos, closes, equity, p["max_gross_usd"],
                                    p["max_gross_stress"]),
-            *gt.gate_sanity_book(decision.orders, p["universe"], pos, cid_prefix, session_date)]
+            *gt.gate_sanity_book(decision.orders, traded(p), pos, cid_prefix, session_date)]
 
 
 def _send_at_ibkr(book: Book, deps, record: dict, *, day: Path, stamp: str, mode: str,
@@ -3428,7 +3483,7 @@ def ca_ack_main(argv=None, *, client=None, now: dt.datetime | None = None) -> in
         src, ca = _latest_ca_record(state)
         names = sorted(ca["names"])
         qs, qe = (dt.date.fromisoformat(x) for x in ca["query"])
-        universe = sorted(set(spec_params(load_spec(book.spec_path))["universe"]) | set(names))
+        universe = sorted(set(traded(spec_params(load_spec(book.spec_path)))) | set(names))
         c = client if client is not None else _ca_ack_client(book)
         rows: dict = {}
         events = c.corporate_actions(names, qs, qe, universe=universe, skipped=[], rows=rows)

@@ -70,6 +70,7 @@ from src.deploy import registry
 from src.deploy.sleeve import SHORT, MarketState
 from src.deploy.sleeves import cef_discount as cefmod
 from src.deploy.sleeves.cef_discount import CEFDiscountSleeve
+from src.deploy.tests import c4_v5
 from src.deploy.tests.test_group_cap import _fingerprint
 
 C4_SPEC = rn.REPO / "ops" / "specs" / "c4_families.frozen.json"
@@ -179,7 +180,8 @@ def _panel(tmp_path, mp) -> tuple[Path, str, pd.DatetimeIndex]:
 
 
 def _live_spec() -> dict:
-    return json.loads(C4_SPEC.read_text())
+    """v5, the book this file pins: the live spec less the hedge that v6 adds (c4_v5)."""
+    return c4_v5.v5_spec()
 
 
 def _absent_spec() -> dict:
@@ -854,7 +856,7 @@ def test_the_c4_spec_carries_trial_54s_level_signal_with_its_note():
               f"turnover {b['turn_per_yr']:.1f} turns a year", f"z {z['turn_per_yr']:.1f})",
               f"{m['l1']['price_only']['p5_120_sb21'] * 100:+.2f}% over 120 sessions"):
         assert x in note, x
-    assert m["spec_sha256"] == _sha(C4_SPEC.read_bytes()), "the measures were not made on this spec file"
+    assert m["spec_sha256"] == _sha(c4_v5.v5_text().encode()), "the measures were not made on this spec file"
     assert _sha(_canon(_absent_spec()["frozen"])) == V4_FROZEN_SHA
     assert s["_spec_id_note"].startswith("v5.20261103 = v4.20261102 plus CEF trial 54's")
     registry.validate_spec(s)
