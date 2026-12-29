@@ -7464,6 +7464,7 @@ that adds it does not exist when it is written.
 - date: 2026-12-29
 - figures:
   - `uit_termination` goes off and `uit_termination_big_sale` comes on, full 119,000 and capital 59,500 USD. Why: the team lead's "Big sales only" of 2026-12-24 and the size kept on 2026-12-28 [S]
+  - first buys: the close of Thursday 2026-12-31, for the sale of First Trust series 11980 (35 funds before the 5% rule), up to 59,500 USD before the crash budget's cut, sold at the close of 2027-01-06. No unit trust is bought on 2026-12-30 [S]
   - the crash budget goes on in `apply` mode for `uit_termination_big_sale` alone: it cuts new buys when the modelled March 2020 loss of the paper books would pass 6.8% of 370,500 USD. It never adds an order. The team lead accepted a modelled loss of 7.2% on paper on 2026-12-29; 6.8% stays the budget's aim and the limit for real money [S]
   - `units_exdate_after` and `units_exdate_before_after` go off and their `_cap` versions come on at the same 13,000 and 9,000 USD. Why: "Cap names, keep units", team lead, 2026-12-02 [S]
   - the first condition set for the capped units sleeves, ten clean simulated sessions, is dropped for paper by the team lead's words of 2026-12-29 (E-2026-12-29-01) [S]
