@@ -7457,3 +7457,18 @@ that adds it does not exist when it is written.
 - source: the project chat, 2026-12-29; `ops/sleeves/events_sleeves.json`, `ops/books/cef_discount_book.json`, `ops/books/c4_families_book.json` @ `4acb2034`
 - supports: §5
 - status: current
+
+### E-2026-12-29-02 · Release record, second part of the night of 2026-12-29: unit trusts move to the big sales at $59,500 with the crash budget on, and the two units ex-date sleeves to 10% a name; not installed when written
+- kind: release
+- era: ALPACA
+- date: 2026-12-29
+- figures:
+  - `uit_termination` goes off and `uit_termination_big_sale` comes on, full 119,000 and capital 59,500 USD. Why: the team lead's "Big sales only" of 2026-12-24 and the size kept on 2026-12-28 [S]
+  - the crash budget goes on in `apply` mode for `uit_termination_big_sale` alone: it cuts new buys when the modelled March 2020 loss of the paper books would pass 6.8% of 370,500 USD. It never adds an order. The team lead accepted a modelled loss of 7.2% on paper on 2026-12-29; 6.8% stays the budget's aim and the limit for real money [S]
+  - `units_exdate_after` and `units_exdate_before_after` go off and their `_cap` versions come on at the same 13,000 and 9,000 USD. Why: "Cap names, keep units", team lead, 2026-12-02 [S]
+  - the first condition set for the capped units sleeves, ten clean simulated sessions, is dropped for paper by the team lead's words of 2026-12-29 (E-2026-12-29-01) [S]
+  - every old name must read "flatten" and every new one "decided" on the day, and again until the old ones are empty in the ledger; otherwise the events book is not sent [S]
+  - the enabled sleeves' capital becomes 151,560 of a stated 170,500 USD [V]
+- source: `ops/sleeves/events_sleeves.json` @ `fe7b3a31` (before the change); the team lead's decision cards; the CIO's decisions of 2026-12-28 and 2026-12-29
+- supports: §5
+- status: current

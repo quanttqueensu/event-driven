@@ -1381,6 +1381,14 @@ Three messages in the project chat. Words left out are marked "...".
 | 11:26 New York: **"Can we just put all the new stuff in now"** | *Same readers:* several reviewed changes may go into one release. One change a day is no longer required, and a fault may be harder to trace |
 | 11:30 New York: **"I want us to push all our fixes / changes to our live trading stratgie after the market closes"** | The changes that have passed review are installed on the paper books after the close of 2026-12-29, once that day is booked. What has not passed review waits |
 
+### Team lead, 2026-12-24 to 2026-12-29 — unit trusts on the big sales, every strategy stays live, and the crash loss on paper
+
+| question | ruling |
+|---|---|
+| The unit-trust sleeve's rule and size (decision card, 2026-12-24; the size kept on 2026-12-28) | **"Big sales only"**, at $59,500, half of a full size of $119,000 that assumes it never holds a listed lender. A fund is bought only when the trusts' estimated sale is 5% or more of its volume over nine sessions. Half is ahead of the ladder of 2026-11-18, by this ruling |
+| Whether the core, C4 and the losing event sleeves close on paper (2026-12-27) | **"NO WE KEEP OUR SYSTAMTIC STRATGIES LIVE"**, and on the card **"Keep them live"**. Earnings drift was closed separately, on 2026-12-28 |
+| The modelled loss in a repeat of March 2020 (decision card, 2026-12-29, 11:19 New York) | **"Accept 7.2% on paper".** 6.8% stays the limit before any real money, and the crash budget still aims at it |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |
@@ -1457,3 +1465,4 @@ Three messages in the project chat. Words left out are marked "...".
 | 2026-12-28 | §5 records "From now on" for the daily paper sends, each on that day's recorded GO and off after the close, and the stricter test for STK's share payment. | paper sends, for the team lead |
 | 2026-12-28 | §5 records the close of the earnings-drift sleeve in the paper events book, and the message on data-backed decisions with the reading taken of it. | the paper book, for the team lead |
 | 2026-12-29 | §5 records that no paper change waits for a count of simulated sessions, and that reviewed changes go in together after the close of 2026-12-29. | the paper books, for the team lead |
+| 2026-12-29 | §5 records the unit-trust size and rule, that every strategy stays live, and the crash loss accepted on paper. | the paper books, for the team lead |

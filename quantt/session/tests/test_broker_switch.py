@@ -140,7 +140,7 @@ def test_the_released_settings_files_carry_the_team_leads_switch_and_the_paths_a
     assert sw.setting_for("cef").capital_usd is None and sw.setting_for("c4").capital_usd is None
     ev = json.loads(sw.BOOK_FILES["events"].read_text())
     assert sw.setting_for("events").capital_usd == 170500.0
-    assert sum(x["capital_usd"] for x in ev["sleeves"] if x["enabled"]) == 170500.0 - 16500.0 - 24000.0 - 19690.0   # earnings drift closed 2026-12-28
+    assert sum(x["capital_usd"] for x in ev["sleeves"] if x["enabled"]) in (110310.0, 151560.0)   # unit trusts at 18,250, or at the 59,500 chosen on 2026-12-28
     for name in ("cef", "c4"):
         assert sw.BOOK_FILES[name] == rn.BOOKS[name].book_path
         assert rn.broker_for(rn.BOOKS[name]) == sw.setting_for(name)
