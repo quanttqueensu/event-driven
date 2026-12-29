@@ -25,6 +25,8 @@ answer NO-GO.
    A line under FAILED means NO-GO.
    It also refuses a half-finished swap: an event strategy that is switched off must read `flatten`, and on such a day every one
    that is switched on must read `decided`.
+   The packet doesn't show the names a strategy was not allowed to open today (`dropped`). On such a day write in your record
+   that this was not checked; whoever runs the machine reads `dropped` in the dry send's record.
 4. **What you measure yourself.** Do not take these from the packet.
    - The release check: `<quantt-research>/desk/release_checks/<tag>.md`, on its main branch, says `verdict: GO` and
      names the commit, for the twin's tag and for the books' tag. No such file, or another commit, is NO-GO.
