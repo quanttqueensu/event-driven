@@ -7503,3 +7503,19 @@ that adds it does not exist when it is written.
 - source: `ops/sleeves/events_sleeves.json` @ `fe7b3a31` (before the change); the CIO's decisions of 2026-12-28
 - supports: §5
 - status: current
+
+### E-2026-12-29-05 · Release record, fifth part of the night of 2026-12-29: special dividends moves to the version with a volume check, at the same $6,560; not installed when written
+- kind: release
+- era: ALPACA
+- date: 2026-12-29
+- figures:
+  - `specdiv_wait` goes off and `specdiv_wait_median` comes on, full 26,240 and capital 6,560 USD, both unchanged. It is the same rule with one more entry test: a name is refused when its volume on an ordinary session is too thin (`shadow/signals/specdiv_median.py`). `specdiv_wait_small` and every other sleeve are untouched [V]
+  - why: lower trading cost, not a better signal. No edge is proven for either version [S]
+  - the two are netted, so only holdings the check refuses are sold. On 300 made-up books no other sleeve's plan changes [V]
+  - its shadow book has no clean-session count: the team lead's words of 2026-12-29 drop it for paper (E-2026-12-29-01) [S]
+  - `specdiv_wait` must read "flatten", and `specdiv_wait_median` "decided" with nothing in `dropped`, on the day and again until the ledger shows the old one empty; otherwise the events book is not sent. The runner stops neither fault by itself [V]
+  - the crash budget's `other_loss_usd` stays 1,900 USD: the two versions lose the same in the modelled week, to within a few dollars [S]
+  - going back after it has traded is a new release with the two switches reversed, never the old tag [S]
+- source: `ops/sleeves/events_sleeves.json` @ `8d662024` (before the change); pull request 175 into `shadow`; the CIO's order of releases for 2026-12-29
+- supports: §5
+- status: current

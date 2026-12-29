@@ -779,12 +779,12 @@ def test_the_released_book_file_loads_and_every_slug_is_a_shadow_book():
     # two units sleeves follow in the release for 2027-01-07
     old = ["cef_exdate_after", "cef_exdate_before_after", "units_exdate_after", "units_exdate_before_after"]
     capped = {f"{s}_cap": s for s in old}
-    assert cfg.book == "events" and len(cfg.sleeves) == 14
+    assert cfg.book == "events" and len(cfg.sleeves) == 15
     # team lead, 2026-12-24 ("Big sales only") and 2026-12-27 ("Keep them live"): only the unit-trust
     # sleeve changes, by slug; the two are never on together, or the trade would be held twice
     # and 2026-12-28 ("Let's get rid of earnings drift"): disabled, which sells what it holds
     assert sorted(s.slug for s in cfg.sleeves if not s.enabled) == sorted(
-        old + ["cef_exdate_after_cap", "cef_exdate_before_after_cap", "uit_termination", "pead_small_long"])   # one book hedged with PCEF took the two capped fund books' place
+        old + ["specdiv_wait", "cef_exdate_after_cap", "cef_exdate_before_after_cap", "uit_termination", "pead_small_long"])   # one book hedged with PCEF took the two capped fund books' place
     assert read(sr.REPO / "shadow" / "books" / "uit_termination.json")["enabled"] is True
     full = {"cef_exdate_after": 132000, "cef_exdate_before_after": 97000, "units_exdate_after": 52000,
             "units_exdate_before_after": 36000, "specdiv_wait": 26240, "specdiv_wait_small": 25000,
@@ -799,6 +799,7 @@ def test_the_released_book_file_loads_and_every_slug_is_a_shadow_book():
     full["uit_termination_big_sale"] = big.full_capital_usd
     full["cef_exdate_dear_pcef"] = 132000      # the fund book hedged with one ETF, at the capped book's size
     full.update({c: full[s] for c, s in capped.items()})
+    full["specdiv_wait_median"] = full["specdiv_wait"]      # the volume check, by slug at the same dollars
     assert {s.slug: s.capital_usd for s in cfg.sleeves} == {
         k: big.capital_usd if k == big.slug else v / 4 for k, v in full.items()}
     # 2026-11-18: the full sizes and the four families are in the file itself, no longer only in
@@ -807,7 +808,8 @@ def test_the_released_book_file_loads_and_every_slug_is_a_shadow_book():
     assert {s.slug: s.family for s in cfg.sleeves} == {
         "cef_exdate_after": "cef_exdate", "cef_exdate_before_after": "cef_exdate",
         "units_exdate_after": "units_exdate", "units_exdate_before_after": "units_exdate",
-        "specdiv_wait": "special_dividends", "specdiv_wait_small": "special_dividends",
+        "specdiv_wait": "special_dividends", "specdiv_wait_median": "special_dividends",
+        "specdiv_wait_small": "special_dividends",
         "pead_small_long": "earnings_drift", "uit_termination": "unit_trust_terminations",
         "uit_termination_big_sale": "unit_trust_terminations", "cef_exdate_dear_pcef": "cef_exdate",
         **{c: s.rsplit("_exdate", 1)[0] + "_exdate" for c, s in capped.items()}}
@@ -815,14 +817,16 @@ def test_the_released_book_file_loads_and_every_slug_is_a_shadow_book():
     # volatility, the figures of E-2026-11-18-04; no modelled fill cost is set for any sleeve yet
     assert {s.slug: s.backtest_vol_annual for s in cfg.sleeves} == {
         "cef_exdate_after": 0.042, "cef_exdate_before_after": 0.057, "units_exdate_after": 0.107,
-        "units_exdate_before_after": 0.154, "specdiv_wait": 0.053, "specdiv_wait_small": 0.053,
+        "units_exdate_before_after": 0.154, "specdiv_wait": 0.053, "specdiv_wait_median": 0.0507,
+        "specdiv_wait_small": 0.053,
         "pead_small_long": 0.117, "uit_termination": 0.154, "uit_termination_big_sale": 0.0872,
         "cef_exdate_after_cap": 0.032, "cef_exdate_before_after_cap": 0.038,
         "units_exdate_after_cap": 0.052, "units_exdate_before_after_cap": 0.045, "cef_exdate_dear_pcef": 0.0303}
     # team lead, 2026-11-19: the cards' measured half-spreads for the two special-dividend
     # books, 15bp as a labelled assumption for the other five (the file's _note says which)
     assert {s.slug: s.modelled_fill_cost_bp for s in cfg.sleeves} == {
-        "specdiv_wait_small": 13.5, "specdiv_wait": 7.0, "cef_exdate_after": 15.0, "cef_exdate_before_after": 15.0,
+        "specdiv_wait_small": 13.5, "specdiv_wait": 7.0, "specdiv_wait_median": 7.0,
+        "cef_exdate_after": 15.0, "cef_exdate_before_after": 15.0,
         "units_exdate_after": 15.0, "units_exdate_before_after": 15.0, "pead_small_long": 15.0,
         "uit_termination": 15.0, "uit_termination_big_sale": 15.0, "cef_exdate_dear_pcef": 15.0,
         **{c: 15.0 for c in capped}}
@@ -836,7 +840,7 @@ def test_the_released_book_file_loads_and_every_slug_is_a_shadow_book():
     assert gt.REG_T_INITIAL * cfg.max_gross_x_equity < 1.0
     # the shared IWM hedge at this stage fits under max_name_usd: pead 100%, each special-dividend book 50%
     c = {s.slug: s.capital_usd for s in cfg.sleeves}
-    assert c["pead_small_long"] + 0.5 * (c["specdiv_wait"] + c["specdiv_wait_small"]) <= cfg.max_name_usd
+    assert c["pead_small_long"] + 0.5 * (c["specdiv_wait_median"] + c["specdiv_wait_small"]) <= cfg.max_name_usd
     first, last = cfg.window_minutes_before_close
     assert gt.send_budget_s(cfg.max_orders) <= (first - last) * 60
     for slug in cfg.slugs:
@@ -858,7 +862,7 @@ def test_closing_earnings_drift_sells_it_all_and_buys_back_only_its_own_hedge():
     cfg = config.load(sr.BOOK_PATH)
     none = {"missing": "no decision (fixture)"}
     decs = {s.slug: none for s in cfg.sleeves if s.enabled}
-    held = {"pead_small_long": {"OLN": 12, "XYZ": 7, "IWM": -90}, "specdiv_wait": {"SPX1": 20, "IWM": -30}}
+    held = {"pead_small_long": {"OLN": 12, "XYZ": 7, "IWM": -90}, "specdiv_wait_median": {"SPX1": 20, "IWM": -30}}
     closes = {"OLN": 20.0, "XYZ": 30.0, "SPX1": 100.0, "IWM": 200.0}
     yes = lambda s: True  # noqa: E731
     plans = {p.slug: p for p in net.plan_sleeves(cfg, decs, held, {}, closes, yes, yes)}

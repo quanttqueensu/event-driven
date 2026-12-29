@@ -486,6 +486,7 @@ STRATEGY_NAMES = {
     "cef_exdate_after_pcef": "Fund ex-date, short after, one ETF hedge",
     "cef_exdate_dear_pcef": "Fund ex-date, short after, dearest third, one ETF hedge",
     "specdiv_wait": "Special dividend",
+    "specdiv_wait_median": "Special dividend, tradable on an ordinary day",
     "specdiv_wait_small": "Special dividend, small caps",
     "pead_small_long": "Earnings drift",
     "uit_termination": "Unit trust termination",
