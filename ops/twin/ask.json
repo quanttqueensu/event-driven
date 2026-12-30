@@ -2,5 +2,7 @@
  "_note": "Read by quantt/deploy/vm/twin_ask.py, the job that asks for the daily check of the IBKR twin's PAPER order list (docs/RUNBOOK.md 9.12). mode \"write\": it makes the question, saves it on this machine and calls nobody. mode \"call\" also starts the check and reads its answer; it needs the date of the team lead's ruling in \"ruling\". Any other value refuses. No agent changes this file without that ruling.",
  "mode": "call",
  "ruling": "2026-12-29",
- "mailbox": "git@github.com:simonjarviss/switch-mail.git"
+ "mailbox": "git@github.com:simonjarviss/switch-mail.git",
+ "_note_max_orders": "The most orders the twin may send in one session, all books together, each leg of a change of side counted. Read by ops/twin/judge_packet.py and by order-approver; above it there is no GO, nothing is sent and a person decides. The arithmetic: 15:30:00 to the last placement at 15:46:30 is 990 seconds, less about 40 to start, over 220 orders is 4.3 seconds each; an order takes about 4 (measured 2026-12-28). If the pace is slower than 4.3, 220 no longer fits. It fits the 15:30 start only: from the 15:34 one about 164 fit, and a longer list goes without its smallest orders. No agent changes this without the team lead.",
+ "max_orders": 220
 }

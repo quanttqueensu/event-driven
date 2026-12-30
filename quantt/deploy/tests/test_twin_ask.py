@@ -355,6 +355,62 @@ def test_a_second_question_only_after_no_answer_or_a_changed_list(d):
     assert d.ask(14, 7)["why"] == ["today's questions are used"] and len(d.sent()) == 2
 
 
+# ------------------------------------------------------------------- the most orders in a session
+
+def list_of(n):
+    """A whole packet of n orders over all three books, one of them a change of side in two legs."""
+    sha, day = day_packet()
+    e = next(k for k, s in day["strategies"].items() if k.startswith("events/") and s["targets"])
+    rows = [["FLIP", "sell", 1, 1, 0, 1.0, 1], ["FLIP", "sell", 1, 0, -1, 1.0, 2]]
+    day["holdings"]["FLIP"], day["strategies"]["cef"]["held"]["FLIP"] = 1, 1
+    day["strategies"]["cef"]["targets"]["FLIP"], day["books"]["cef"]["prices"]["FLIP"] = -1, 1.0
+    for i in range(n - len(day["orders"]) - len(rows)):
+        sym, (strategy, book) = f"Q{chr(65 + i // 26)}{chr(65 + i % 26)}", (("cef", "cef"), ("c4", "c4"), (e, "events"))[i % 3]
+        rows.append([sym, "buy", 1, 0, 1, 1.0, 1])
+        day["strategies"][strategy]["targets"][sym], day["books"][book]["prices"][sym] = 1, 1.0
+    day["orders"] += rows
+    day["plan_sha"] = plan_sha([TwinOrder(s, side, q, order_ref(DAY, s, leg), b, a, px, leg) for s, side, q, b, a, px, leg in day["orders"]])
+    p = {k: None for k in J.OUTER} | {"v": 1, "id": "q", "session": str(DAY), "tag": TAG, "commit": COMMIT, "books_tag": TAG,
+                                      "books_commit": COMMIT, "plan_sha": day["plan_sha"], "paper": True, "port": "4002", "senders": [], "day": day}
+    assert len(day["orders"]) == n
+    return p
+
+
+def test_220_orders_pass_and_221_do_not(tag):
+    """All books together, both legs of a change of side counted. The event book's own 300 let 221 through."""
+    assert J.checks(list_of(220), "q", ny(13, 20), REPO)[0] == []
+    assert J.checks(list_of(221), "q", ny(13, 20), REPO)[0] == ["221 orders, more than the 220 that one session may send"]
+
+
+@pytest.mark.parametrize("value", [None, "220", True, 220.0, 0, -1, 301])
+def test_a_limit_that_is_missing_odd_or_above_the_books_own_refuses(tag, monkeypatch, tmp_path, value):
+    """Never a fallback to the event book's 300."""
+    (tmp_path / "ask.json").write_text(json.dumps({} if value is None else {"max_orders": value}))
+    monkeypatch.setattr(J, "ASK_FILE", str(tmp_path / "ask.json"))
+    bad = J.checks(list_of(30), "q", ny(13, 20), REPO)[0]
+    assert len(bad) == 1 and "the most orders a session may send cannot be read" in bad[0]
+
+
+def test_no_limit_file_refuses(tag, monkeypatch, tmp_path):
+    monkeypatch.setattr(J, "ASK_FILE", str(tmp_path / "none.json"))
+    assert "cannot be read" in J.checks(list_of(30), "q", ny(13, 20), REPO)[0][0]
+
+
+def test_the_event_books_own_limit_still_holds(tag):
+    assert "more orders than the event book's own limit" in J.checks(list_of(301), "q", ny(13, 20), REPO)[0]
+
+
+def test_a_packet_cannot_state_its_own_limit(tag):
+    p = list_of(221)
+    p["day"]["max_orders"] = 500
+    assert J.checks(p, "q", ny(13, 20), REPO)[0] == ["the packet lacks a field or has one too many"]
+
+
+def test_the_approver_reads_the_same_number():
+    assert "`max_orders` in `ops/twin/ask.json`" in (REPO / ".claude/agents/order-approver.md").read_text()
+    assert A.settings(REPO / "ops/twin/ask.json") == "call"                 # the machine's side reads the file as before
+
+
 # ------------------------------------------------------------------- a repository that hides something
 
 def test_a_repository_that_cannot_be_read_before_the_last_look_means_off(d):

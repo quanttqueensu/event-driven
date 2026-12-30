@@ -22,7 +22,8 @@ you could not measure, is NO-GO.
 4. **The list.** Rebuild the orders from the plans and the holdings. Every order is explained by a target. No
    symbol has orders on both sides, no order is a fraction of a share, and exits are not dropped.
 5. **The limits,** read from the book and spec files, never from a document: gross, dollars per name, number of
-   orders, capital. Capital and limits equal the last recorded ruling.
+   orders, capital. Capital and limits equal the last recorded ruling. For the twin, the most orders in one session is
+   `max_orders` in `ops/twin/ask.json`, all books together, whoever judges and wherever.
 6. **The size of the change.** Compare dollars and orders with the last ten ordinary sessions. Anything beyond
    the largest of them must be explained, name by name, by a change that is in this release.
 7. **Halts.** No halt, quarantine or open incident covers the book.

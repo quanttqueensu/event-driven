@@ -45,6 +45,7 @@ FRESH = dt.timedelta(minutes=20)                    # an older question is not a
 LAST = dt.time(15, 23)                              # the machine's last look for an answer
 BOOK_FILES = {"cef": "ops/books/cef_discount_book.json", "c4": "ops/books/c4_families_book.json"}
 EVENTS_FILE = "ops/sleeves/events_sleeves.json"
+ASK_FILE = "ops/twin/ask.json"
 
 
 def read_question(p: Path) -> tuple:
@@ -75,6 +76,23 @@ def may_be_armed(books: dict) -> set:
         if b["stands_down"] is True:
             ok |= {EVENTS_SEND_UNIT} if name == "events" else {j.service for j in iv.VM_BOOKS[name].jobs}
     return ok
+
+
+def most_orders(repo: Path, book_max: int) -> int:
+    """The most orders the twin may send in one session, all books together, each leg of a change of side counted.
+
+    WHY (review, 2026-12-30). The only number read here was the event book's own max_orders, 300, derived for another
+    broker's window. The twin's send has 990 seconds from 15:30:00 to its last placement at 15:46:30. About 40 go on
+    starting and about 4 on each order (measured 2026-12-28), so 220 orders have 4.3 seconds each and 300 do not fit:
+    the smallest would be left out. While a person judged, order-approver applied 220; a program has to be told.
+    Read from this clone, at the installed tag, never from the packet: the machine does not state its own limit. No
+    fallback to the event book's number: a missing or odd one refuses, and so does one above it."""
+    n = json.loads((repo / ASK_FILE).read_text()).get("max_orders")
+    if type(n) is not int or n <= 0:
+        raise ValueError(f"{ASK_FILE}: max_orders is {n!r}, not a whole number above zero")
+    if n > book_max:
+        raise ValueError(f"{ASK_FILE}: max_orders {n} is above the event book's own {book_max}")
+    return n
 
 
 def swaps(strategies: dict, sleeves) -> tuple:
@@ -177,7 +195,12 @@ def checks(p: dict, qid: str, now: dt.datetime, repo: Path = REPO, earlier: list
         wrong, odd_ones = swaps(d["strategies"], ev.sleeves)
         bad += wrong
         explain += odd_ones
-    say(len(orders) <= ev.max_orders, "more orders than one session may send")
+    say(len(orders) <= ev.max_orders, "more orders than the event book's own limit")
+    try:
+        most = most_orders(repo, ev.max_orders)
+        say(len(orders) <= most, f"{len(orders)} orders, more than the {most} that one session may send")
+    except (OSError, ValueError) as e:
+        bad.append(f"the most orders a session may send cannot be read: {e}")
     # 6 the size of the change, and whether the past the machine tells is the past that was approved
     total = round(sum(o.est_notional for o in orders))
     for what, now_, most in (("orders", len(orders), max((s["orders"] for s in d["past"]), default=0)),
