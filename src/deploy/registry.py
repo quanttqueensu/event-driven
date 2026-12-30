@@ -284,7 +284,54 @@ def cef_below_min_names_floor(frozen):
     return v
 
 
-CEF_C4_KEYS = ("panel_source", *CEF_MASK_KEYS, "below_min_names", CEF_FLOOR_KEY)
+CEF_HEDGE_KEY = "partnership_hedge"
+CEF_HEDGE_FIELDS = ("symbol", "funds", "step")
+CEF_HEDGE_MAX_STEP = 0.05
+
+
+def cef_partnership_hedge(frozen):
+    """`partnership_hedge` parsed to {"symbol": str, "funds": tuple, "step": float}, or None when absent
+    (today's book: no hedge, and the gross ceiling applied after the band only).
+
+    WHAT IT IS. ONE KEY FOR TWO CHANGES: `symbol` is held against the net holding of `funds` (the energy
+    partnership funds), and the gross ceiling scales the target, hedge included, BEFORE the band as well as after
+    it. They are one key because they were judged as one change; neither is to run without the other.
+    `step` is a fraction of the ACCOUNT's capital (0.02 = 2%): the hedge trades only when further than this from
+    its aim. It is divided by `sizing_multiplier` in the sleeve, as the ceiling is.
+
+    REFUSED, naming the value: anything but an object with exactly the three fields; a symbol inside the universe
+    (a fund with a signal cannot also be the hedge); funds that are empty, repeated or outside the universe; a step
+    that is not a number in (0, CEF_HEDGE_MAX_STEP]; and the key without `band_width`, without `max_gross_stress`,
+    with a `group_cap`, or with any `below_min_names` but "hold" (the other rules can close every fund on a thin
+    day, and what the hedge does then was never tested)."""
+    if CEF_HEDGE_KEY not in frozen:
+        return None
+    v, uni = frozen[CEF_HEDGE_KEY], frozen.get("universe")
+    if not isinstance(v, dict) or set(v) != set(CEF_HEDGE_FIELDS):
+        raise ValueError(f"cef_discount {CEF_HEDGE_KEY} must be an object with exactly the keys "
+                         f"{list(CEF_HEDGE_FIELDS)}, got {v!r}")
+    sym, funds, step = (v[k] for k in CEF_HEDGE_FIELDS)
+    if not isinstance(uni, list):
+        raise ValueError(f"cef_discount {CEF_HEDGE_KEY} needs the frozen universe as a list, got {uni!r}")
+    if not (isinstance(sym, str) and sym.isalnum() and sym.isupper()) or sym in uni:
+        raise ValueError(f"cef_discount {CEF_HEDGE_KEY}.symbol {sym!r} must be an upper-case symbol outside the universe")
+    if not isinstance(funds, list) or not funds or not all(isinstance(t, str) for t in funds) \
+            or len(set(funds)) != len(funds) or not set(funds) <= set(uni):
+        raise ValueError(f"cef_discount {CEF_HEDGE_KEY}.funds {funds!r} must be distinct funds of the universe")
+    if isinstance(step, bool) or not isinstance(step, (int, float)) or not 0 < step <= CEF_HEDGE_MAX_STEP:
+        raise ValueError(f"cef_discount {CEF_HEDGE_KEY}.step {step!r} must be a fraction of capital in "
+                         f"(0, {CEF_HEDGE_MAX_STEP}]")
+    for k in ("band_width", "max_gross_stress"):
+        if frozen.get(k) in (None, ""):
+            raise ValueError(f"cef_discount {CEF_HEDGE_KEY} needs {k}")
+    if frozen.get("group_cap") not in (None, ""):
+        raise ValueError(f"cef_discount {CEF_HEDGE_KEY} was never tested with group_cap")
+    if cef_below_min_names(frozen) != "hold":
+        raise ValueError(f"cef_discount {CEF_HEDGE_KEY} needs below_min_names 'hold'")
+    return {"symbol": sym, "funds": tuple(sorted(funds)), "step": float(step)}
+
+
+CEF_C4_KEYS = ("panel_source", *CEF_MASK_KEYS, "below_min_names", CEF_FLOOR_KEY, CEF_HEDGE_KEY)
 # A key's documentation sibling, in the spec's own convention (`_band_width_note`).
 CEF_C4_NOTES = tuple(f"_{k}_note" for k in CEF_C4_KEYS)
 # How far a frozen key may be from one of these and still be read as a
@@ -722,6 +769,7 @@ def _validate_cef_discount(spec):
     f = _require_dict(spec, "frozen")
     cef_optional_keys(f)
     cef_below_min_names_floor(f)
+    cef_partnership_hedge(f)
     cef_thin_stop_levels(spec)      # CEF trial 55's K1-K3 report lines (risk block); absent: nothing
     cef_level_signal(f)
     uni = f.get("universe")

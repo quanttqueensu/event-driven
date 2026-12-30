@@ -82,6 +82,14 @@ START = {"ADX": 0.10, "KYN": 0.30, "HQH": -0.20, "UTF": -0.15}
 
 # ------------------------------------------------------------------ the copy is the live rule
 
+def with_live_hedge():
+    """C4's settings with the hedge key the live file has carried since 2026-12-29 (c4_families.v6.20261229)."""
+    raw = copy.deepcopy(sig.spec())
+    # written out, not read from `sig`: a wrong name or step there must show
+    raw["frozen"]["partnership_hedge"] = {"symbol": "AMLP", "funds": ["EMO", "KYN", "NML", "NXG"], "step": 0.02}
+    return raw
+
+
 class _Live(CEFDiscountSleeve):
     """The live sleeve, unchanged but for where its panel comes from."""
     cef = CEF
@@ -93,10 +101,14 @@ class _Live(CEFDiscountSleeve):
         return w("close"), w("nav"), w("volume"), d[["date", "ticker", "nav"]]
 
 
-@pytest.mark.parametrize("late", [(), ("KYN", "HQH", "UTF")])       # funds whose value never arrives in time
+# `late`: funds whose value never arrives in time. With the hedge, none of them is an energy fund: see the next test.
+@pytest.mark.parametrize("hedge, late", [(False, ()), (False, ("KYN", "HQH", "UTF")), (True, ()), (True, ("HQH", "UTF"))])
 @pytest.mark.parametrize("cap", [CAP, 0.9, 0.7])   # the live ceiling, and two low enough to bind on this world
-def test_the_copy_holds_what_the_live_sleeve_holds_on_every_session(monkeypatch, cap, late):
-    raw = copy.deepcopy(sig.spec())
+def test_the_copy_holds_what_the_live_sleeve_holds_on_every_session(monkeypatch, cap, late, hedge):
+    raw = with_live_hedge() if hedge else copy.deepcopy(sig.spec())
+    if not hedge:
+        raw["frozen"].pop("partnership_hedge", None)
+    book = sig.hedge_ceiling if hedge else sig.rule_copy
     raw["frozen"]["max_gross_stress"] = cap
     monkeypatch.setattr(sig, "spec", lambda: raw)
     live, eq = _Live(raw, 100_000.0), 100_000.0
@@ -107,10 +119,12 @@ def test_the_copy_holds_what_the_live_sleeve_holds_on_every_session(monkeypatch,
     own, shares, traded = [], dict(zip(p0["symbol"], p0["shares"].astype(float))), 0
     for a in DAYS[DAYS.index(A):]:
         c = CEF[CEF["date"] == pd.Timestamp(a)].set_index("symbol")["close"]
-        got = sig.rule_copy(a, panels(a, p0, record(own) if own else NO_OWN, cef))
+        got = book(a, panels(a, p0, record(own) if own else NO_OWN, cef))
         out = live.target_positions(pd.Timestamp(a), MarketState(asof=pd.Timestamp(a), prices=pd.DataFrame(), holdings=shares,
                                                                   extras={"sleeve_nav": eq, "nav_hold": {
-                                                                      "asof": pd.Timestamp(a), "names": dict.fromkeys(late, "late")}}))
+                                                                      "asof": pd.Timestamp(a), "names": dict.fromkeys(late, "late")},
+                                                                      "partnership_hedge": {"asof": pd.Timestamp(a), "close": float(c["AMLP"]),
+                                                                                            "can_trade": True, "can_short": True}}))
         want = {}
         for t in out:
             if t.side == FLAT:
@@ -122,7 +136,56 @@ def test_the_copy_holds_what_the_live_sleeve_holds_on_every_session(monkeypatch,
         shares = {s: v * eq / c[s] for s, v in want.items()}
         own.append((a, got.to_dict()))
         traded += len(want)
-    assert traded > 0 and "AMLP" not in got.index
+    assert traded > 0 and ("AMLP" in got.index) == hedge
+
+
+def test_with_an_energy_funds_value_late_only_amlp_differs_from_live_by_that_funds_move_today():
+    """A KNOWN DIFFERENCE, small. Live's panel drops a fund's row without a value, so it hedges a late energy fund at
+    its last close before that; this book uses today's close. Both keep the fund's shares."""
+    c, p, today = CEF.copy(), plans(PREV, START), pd.Timestamp(A)
+    c.loc[(c["symbol"] == "KYN") & (c["date"] == today), "nav"] = np.nan
+    cl = c.pivot(index="date", columns="symbol", values="close")
+    live = _Live(with_live_hedge(), 100_000.0)
+    live.cef = c
+    shares = dict(zip(p["symbol"], p["shares"].astype(float)))
+    out = live.target_positions(today, MarketState(asof=today, prices=pd.DataFrame(), holdings=shares, extras={
+        "sleeve_nav": 100_000.0, "nav_hold": {"asof": today, "names": {"KYN": "late"}},
+        "partnership_hedge": {"asof": today, "close": float(cl.at[today, "AMLP"]), "can_trade": True, "can_short": True}}))
+    want = {t.instrument: t.qty * cl.at[today, t.instrument] / 100_000.0 if t.qty is not None else t.weight for t in out if t.side != FLAT}
+    got = sig.hedge_ceiling(A, panels(A, p, cef=c)).to_dict()
+    move = shares["KYN"] * (cl.at[today, "KYN"] - cl.at[pd.Timestamp(PREV), "KYN"]) / 100_000.0
+    assert abs(move) > 1e-3 and got.pop("AMLP") == pytest.approx(want.pop("AMLP") - move, abs=1e-12)
+    assert got == pytest.approx(want, abs=1e-12)
+
+
+def test_the_books_decide_the_same_whether_or_not_the_settings_carry_the_live_hedge(monkeypatch):
+    """The settings file on this branch has no hedge. If the live one is ever copied here, nothing may change: these
+    books do the hedge themselves, and the sleeve refuses its key without the ceiling they take away."""
+    p = plans(PREV, START)
+    books = (sig.rule_copy, sig.hedge_ceiling, sig.hedge_ceiling_hold)
+    before = [f(A, panels(A, p)) for f in books]
+    raw = with_live_hedge()
+    monkeypatch.setattr(sig, "spec", lambda: raw)
+    for f, w in zip(books, before):
+        pd.testing.assert_series_equal(f(A, panels(A, p)), w)
+
+
+@pytest.mark.parametrize("amlp", [None, -0.25])
+def test_a_day_every_fund_sits_at_the_same_extreme_keeps_the_whole_book_as_live_does(amlp):
+    """18 March 2020 and 7 April 2025: every score at the clip, so the weights are 0/0. Live holds; so do these books."""
+    c, today = CEF.copy(), pd.Timestamp(A)
+    c.loc[(c["date"] == today) & (c["symbol"] != "AMLP"), "close"] *= 0.7
+    p = plans(PREV, START if amlp is None else {**START, "AMLP": amlp}, cef=c)
+    cl = c.pivot(index="date", columns="symbol", values="close").loc[:today]
+    live = _Live(with_live_hedge(), 100_000.0)
+    live.cef = c
+    shares = dict(zip(p["symbol"], p["shares"].astype(float)))
+    out = live.target_positions(today, MarketState(asof=today, prices=pd.DataFrame(), holdings=shares, extras={
+        "sleeve_nav": 100_000.0, "nav_hold": {"asof": today, "names": {}},
+        "partnership_hedge": {"asof": today, "close": float(cl["AMLP"].iloc[-1]), "can_trade": True, "can_short": True}}))
+    assert {t.instrument: t.qty for t in out if t.side != FLAT} == shares
+    for f, hedge in ((sig.rule_copy, False), (sig.hedge_ceiling, True), (sig.hedge_ceiling_hold, True)):
+        pd.testing.assert_series_equal(f(A, panels(A, p, cef=c)), sig.held(A, p, NO_OWN, cl, hedge))
 
 
 # ------------------------------------------------------------------ the hedge and the ceiling

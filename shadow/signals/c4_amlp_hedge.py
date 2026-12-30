@@ -47,6 +47,7 @@ class _Target(CEFDiscountSleeve):
         raw = copy.deepcopy(raw)
         for k in ("max_gross_stress", "sizing_multiplier"):
             raw["frozen"].pop(k)
+        raw["frozen"].pop("partnership_hedge", None)        # live's own hedge: `trade` does it here, and the key needs the ceiling popped above
         super().__init__(raw, float(raw["capital_usd"]))
         self._frames = px, nav
 
