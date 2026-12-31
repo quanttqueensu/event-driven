@@ -2060,7 +2060,8 @@ slot (no IBKR read was saved, or a crossed share has no official close). Every l
 until it is repaired. Repair: book the session from `<day>/ibkr_read.json` and the official
 closes with `quantt/sleeves/ledger.py` `apply`, exactly as verify would; check the result sums to
 IBKR's positions; write `ledger.json`, `<day>/ledger_before.json` and `<day>/verify.json` with
-`ledger_applied: true`; then delete `UNBOOKED.json`. Never price a crossed share from a bar.
+`ledger_applied: true`; then delete `UNBOOKED.json`. A hand booking carries `ok: true` only after every name was compared with
+IBKR's positions and matched, and the person writes that in `reason`; with a held or quarantined name it is `ok: false`. Never price a crossed share from a bar.
 
 **The raw read (2026-12-03).** The verify saves IBKR's executions and positions as IBKR gave them,
 in `<day>/ibkr_raw.json`, before any check, and the open orders and account summary beside them in
@@ -2812,6 +2813,8 @@ TW=/home/quantt/prod/quantt-twin
 sudo sh $TW/quantt/deploy/install_twin_switch.sh off --tree $TW
 sudo sh $TW/quantt/deploy/install_twin_switch.sh on --tree $TW --python /home/quantt/venv-twin/bin/python
 ```
+After `off`, on a day when nothing is meant to send, run it once, or the health board's "send off" line fails until the next
+weekday's 16:05: `sudo systemctl start quantt-twin-switch-off.service`.
 `off` can go in alone, first. **From then on a send armed by hand is off again at 16:05 and after every restart, so
 each session has to be armed.** `on` refuses until `off` is in. A new release of these files is in force only after
 the installer is run again: root runs its own copies in `/opt/quantt-twin-switch`, never a file quantt owns.
@@ -2882,6 +2885,17 @@ see. **Paper only.** Real money needs another design.
 GO for this very list is filed. So when no answer has come by 14:45, `order-approver` judges from the laptop as before, and
 its GO or NO-GO is filed by hand before 15:23 (the approvals command in §9.11); the switch at 15:24 still does the arming. Never
 after a NO-GO of the day, and nobody arms the send from the laptop. **To go back to the laptop for good:** `install_twin_switch.sh uninstall`.
+
+**Every verdict of the day is in two places:** on `main` of `quantt-research`, the one shared record, and on the machine, a GO
+and a NO-GO alike. One made by hand is pushed there and filed here (§9.11's approvals command) under the same name.
+
+**After a NO-GO that will repeat** (the last sent session did not agree with IBKR, or was booked by hand), the check gives the
+same NO-GO every day. Once a NO-GO is filed for a day, no GO by any route replaces it that day. An unexplained difference is
+never grounds for a GO. The way out loosens nothing:
+1. The same evening a person finds the cause and repairs the record (§9.7). Then `sudo sh $TW/quantt/deploy/install_twin_switch.sh uninstall`.
+2. The next session goes the old way, with the laptop open: `order-approver` judges by hand, on its own judgement, and the send
+   is armed only on its GO.
+3. Once that session is booked and agrees with IBKR, `off`, `on` and `ask` are installed again, from the installed release.
 
 **If the rehearsal fails,** run `uninstall` the same evening, so that the next session goes the old way.
 

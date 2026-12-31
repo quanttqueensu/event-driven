@@ -430,6 +430,17 @@ def test_only_a_payment_excuses_a_last_session_that_did_not_agree(tag, last, bad
     assert [e.split()[0] for e in explain if "announced" in e] == (["RMT", "RVT"] if bad == [] else [])
 
 
+def test_one_clean_booked_session_after_a_stopped_one_clears_the_check(tag):
+    """The way out of RUNBOOK 9.12: only the last sent session has to agree."""
+    p = list_of(30)
+    clean = p["day"]["past"][-1]
+    stopped = {**clean, "session": "2027-01-06", "agreed": False, "only_payments": []}
+    p["day"]["past"] = [stopped]
+    assert J.checks(p, "q", ny(13, 20), REPO)[0] == [APART]
+    p["day"]["past"] = [stopped, clean]
+    assert J.checks(p, "q", ny(13, 20), REPO)[0] == []
+
+
 def test_a_payment_must_still_be_set_aside_today_or_be_recorded(tag, monkeypatch, tmp_path):
     p = list_of(30)
     p["day"]["past"][-1].update(agreed=False, only_payments=["RMT", "RVT"])
