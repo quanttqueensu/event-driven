@@ -411,6 +411,38 @@ def test_the_approver_reads_the_same_number():
     assert A.settings(REPO / "ops/twin/ask.json") == "call"                 # the machine's side reads the file as before
 
 
+# ------------------------------------------------------------------- the last session, and a payment in shares
+
+APART = "the last session is not booked, or did not agree with the broker"
+
+
+@pytest.mark.parametrize("last,bad", [
+    ({"agreed": False, "only_payments": ["RMT", "RVT"]}, []),
+    ({"agreed": False, "only_payments": []}, [APART]),
+    ({"agreed": False}, [APART]),
+    ({"agreed": False, "booked": False, "only_payments": ["RVT"]}, [APART])])
+def test_only_a_payment_excuses_a_last_session_that_did_not_agree(tag, last, bad):
+    p = list_of(30)
+    p["day"]["past"][-1].update(last)
+    p["day"]["set_aside"] = ["RMT", "RVT"]
+    got, explain, _ = J.checks(p, "q", ny(13, 20), REPO)
+    assert got == bad
+    assert [e.split()[0] for e in explain if "announced" in e] == (["RMT", "RVT"] if bad == [] else [])
+
+
+def test_a_payment_must_still_be_set_aside_today_or_be_recorded(tag, monkeypatch, tmp_path):
+    p = list_of(30)
+    p["day"]["past"][-1].update(agreed=False, only_payments=["RMT", "RVT"])
+    p["day"]["set_aside"] = ["RMT"]
+    why = "held back last session, and today neither set aside nor recorded: RVT"
+    assert J.checks(p, "q", ny(13, 20), REPO)[0] == [why]
+    (tmp_path / "r.json").write_text(json.dumps({"stock_distributions": {"RVT": {}, "NAD": {}}}))
+    monkeypatch.setattr(J, "RESIDUES", str(tmp_path / "r.json"))
+    assert J.checks(p, "q", ny(13, 20), REPO)[0] == []
+    p["day"]["past"][-1]["only_payments"] = ["NAD"]                         # recorded, and yet in the list
+    assert J.checks(p, "q", ny(13, 20), REPO)[0] == ["held back last session for a payment in shares, and there is an order in it: NAD"]
+
+
 # ------------------------------------------------------------------- a repository that hides something
 
 def test_a_repository_that_cannot_be_read_before_the_last_look_means_off(d):

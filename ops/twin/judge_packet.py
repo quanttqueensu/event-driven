@@ -46,6 +46,7 @@ LAST = dt.time(15, 23)                              # the machine's last look fo
 BOOK_FILES = {"cef": "ops/books/cef_discount_book.json", "c4": "ops/books/c4_families_book.json"}
 EVENTS_FILE = "ops/sleeves/events_sleeves.json"
 ASK_FILE = "ops/twin/ask.json"
+RESIDUES = "ops/twin/residues.json"
 
 
 def read_question(p: Path) -> tuple:
@@ -135,8 +136,22 @@ def checks(p: dict, qid: str, now: dt.datetime, repo: Path = REPO, earlier: list
     more = sorted(set(p["senders"]) - may_be_armed(d["books"]))
     say(not more, f"another service would send: {', '.join(more)}")
     say(d["order_type"] == "MOC" and d["tif"] == "DAY", "not market-on-close orders")
-    say(bool(d["past"]) and all(s["booked"] for s in d["past"]) and d["past"][-1]["agreed"] is True,
-        "the last session is not booked, or did not agree with the broker")
+    booked, apart = bool(d["past"]) and all(s["booked"] for s in d["past"]), "the last session is not booked, or did not agree with the broker"
+    say(booked, apart)
+    if booked and d["past"][-1]["agreed"] is not True:
+        # A payment in shares that a fund announced keeps a day from agreeing until a person records it, while every
+        # other name was compared to the share (quantt/twin/packet.py only_payments). The team lead let that through on
+        # 2026-12-30 (docs/SYSTEM.md section 5), in names nothing trades, and nothing else.
+        paid = d["past"][-1].get("only_payments")
+        say(bool(paid), apart)
+        if paid:
+            known_extra = json.loads((repo / RESIDUES).read_text())["stock_distributions"]
+            loose = sorted(set(paid) - set(d["set_aside"]) - set(known_extra))
+            say(not loose, f"held back last session, and today neither set aside nor recorded: {', '.join(loose)}")
+            traded = sorted(set(paid) & {o[0] for o in d["orders"]})
+            say(not traded, f"held back last session for a payment in shares, and there is an order in it: {', '.join(traded)}")
+            explain += [f"{s} was held back last session for a payment in shares, and every other name agreed: match it to "
+                        "the payment its fund announced (ops/twin/announced_distributions.json)" for s in paid]
     # 4 the list: the machine's own hash of it, and every order from the targets and the holdings
     orders = [TwinOrder(s, side, q, order_ref(session, s, leg), b, a, px, leg) for s, side, q, b, a, px, leg in d["orders"]]
     say(plan_sha(orders) == p["plan_sha"], "the orders do not hash to the list's fingerprint")

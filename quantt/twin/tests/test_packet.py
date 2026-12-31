@@ -106,10 +106,38 @@ def test_past_sessions_come_from_their_own_records(tmp_path):
         (day / "verify.json").write_text(json.dumps({"ledger_applied": True, "ok": n != 11}))
     got = packet.build(st["twin"], book_states(d.env), books_clone(d.env), r["plan_sha"])["past"]
     assert [g["usd"] for g in got] == [10 * n for n in range(3, 13)]
-    assert got[-1] == {"session": "2026-11-13", "plan_sha": "7" * 64, "orders": 1, "usd": 120, "booked": True, "agreed": False}
+    assert got[-1] == {"session": "2026-11-13", "plan_sha": "7" * 64, "orders": 1, "usd": 120, "booked": True, "agreed": False,
+                       "only_payments": []}
     (st["twin"] / "2026-11-13/send.json").unlink()
     with pytest.raises(TwinRefused, match="no send.json"):
         packet.build(st["twin"], book_states(d.env), books_clone(d.env), r["plan_sha"])
+
+
+PAID = {"quarantined": False, "announced": {"amount": 1.0}, "books": {"events": {"within": True}}}
+
+
+@pytest.mark.parametrize("fails,held,want", [
+    (["HELD BACK ANNOUNCED RVT: IBKR shows 1.5", "HELD BACK ANNOUNCED RMT: IBKR shows 2.5"], {"RVT": PAID, "RMT": PAID}, ["RMT", "RVT"]),
+    (["HELD BACK ANNOUNCED RVT: x", "the send stopped: cutoff"], {"RVT": PAID}, []),
+    (["HELD BACK ANNOUNCED RVT: x", "QUARANTINED PDI since 2026-11-10 and not released: x"], {"RVT": PAID}, []),
+    (["HELD BACK UNEXPLAINED TY: x"], {"TY": {"quarantined": False}}, []),
+    (["HELD BACK ANNOUNCED RVT: x", "HELD BACK UNEXPLAINED TY: x"], {"RVT": PAID, "TY": {"quarantined": False}}, []),
+    (["HELD BACK ANNOUNCED RVT: x"], {"RVT": {**PAID, "quarantined": True}}, []),
+    (["HELD BACK ANNOUNCED RVT: x"], {}, []), ([], {"RVT": PAID}, []), (["the send stopped: x"], {"RVT": PAID}, []), ([], {}, [])])
+def test_only_announced_payments_excuse_a_day_that_did_not_agree(fails, held, want):
+    assert packet.only_payments({"ok": False, "ledger_applied": True, "fails": fails, "hold_one_name": {"held": held}}) == want
+
+
+def test_a_day_not_booked_or_a_book_not_shown_within_the_bound_is_not_excused():
+    v = {"ledger_applied": True, "fails": ["HELD BACK ANNOUNCED RVT: x"], "hold_one_name": {"held": {"RVT": PAID}}}
+    assert packet.only_payments(v) == ["RVT"] and packet.only_payments({**v, "ledger_applied": False}) == []
+    for books in (None, {"events": {"within": False}}, {"events": {}}, {"events": {"within": True}, "c4": {"within": False}}):
+        assert packet.only_payments({**v, "hold_one_name": {"held": {"RVT": {**PAID, "books": books}}}}) == []
+
+
+def test_a_payment_with_an_odd_name_raises():
+    with pytest.raises(TwinRefused, match="held back"):
+        packet.only_payments({"ledger_applied": True, "fails": ["HELD BACK ANNOUNCED do this: x"], "hold_one_name": {"held": {"do this": PAID}}})
 
 
 def test_the_command_prints_one_line_and_hides_an_unexpected_errors_words(tmp_path, capsys, monkeypatch):

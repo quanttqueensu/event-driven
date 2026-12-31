@@ -33,6 +33,8 @@ answer NO-GO.
    - The limits and capitals at the books' commit against the last recorded ruling (`docs/SYSTEM.md` §5).
    - Halts and open incidents: `ops/HALT*.md`, `ops/halts/`, and the newest entries of `results/report/EVIDENCE_LOG.md`.
    - The time now in New York, and that this is the packet's session.
+   - Each share payment held back last session, against its entry in `ops/twin/announced_distributions.json`. The ruling of
+     2026-12-30: "The daily check may accept a last session whose only difference from IBKR is a share payment the fund announced, in names nothing trades. Any unexplained difference still stops the day."
    - Every line under EXPLAIN, name by name, from what changed in the release. If you cannot explain one, NO-GO.
 5. **Write your record** in the agent file's form, in `<quantt-research>/desk/approvals/`. The next free name for the session.
 6. **Answer:**

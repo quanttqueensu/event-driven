@@ -7550,3 +7550,15 @@ that adds it does not exist when it is written.
 - source: `ops/twin/ask.json` and `ops/twin/judge_packet.py` @ `fb385b61`; `docs/SYSTEM.md` §5, 2026-12-30
 - supports: §5
 - status: current
+
+### E-2026-12-30-02 · Team lead's ruling: the daily check accepts an announced share payment not yet recorded; not installed when written
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-30
+- figures:
+  - "Accept announced payments", on a decision card at 23:31 New York: "The daily check may accept a last session whose only difference from IBKR is a share payment the fund announced, in names nothing trades. Any unexplained difference still stops the day." [V]
+  - the fault: a session that holds a name back is booked and marked as failed, and the check refused every list after such a session. Found by the team lead's terminal [S]
+  - it covers announced payments only. An unexplained fraction, a quarantined name, a stopped or unfinished send, or a book the payment puts out by more than 0.25% of its equity still refuses [V]
+- source: `ops/twin/judge_packet.py` @ `65727fbd` (before the change); `docs/SYSTEM.md` §5, 2026-12-30
+- supports: §5
+- status: current

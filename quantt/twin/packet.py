@@ -24,6 +24,7 @@ from quantt.twin import guard, quarantine
 from quantt.twin.books import BOOK_NAMES, EVENTS_PREFIX, LEGACY, TwinRefused, book_states, books_clone, read_books
 from quantt.twin.combine import ORDER_TYPE, TIF, TwinOrder, order_ref, plan_sha
 from quantt.twin.hold_one import SECTION as HOLD_ONE
+from quantt.twin.hold_one import mark
 
 VERSION = 1
 SESSIONS = 10                                   # the approver compares with the last ten (its check 6)
@@ -71,6 +72,24 @@ def dry_record(state: Path, sha: str) -> dict:
     return r
 
 
+def only_payments(v: dict) -> list:
+    """The names a booked session held back for a payment in shares a fund had announced, when they are ALL that kept
+    it from agreeing with IBKR; [] otherwise.
+
+    WHY (the team lead's terminal, 2026-12-30). A verify that holds a name back is a FAIL until a person records it
+    (hold_one.py), although every other name was compared to the share and booked. RVT and RMT paid in shares on
+    2026-12-30, so the check would have refused every list after the next session. Counted, not searched: each failure
+    has to be the line of one held name, so a stopped send, a quarantined name or a fraction nobody can explain beside
+    them leaves this empty. So does a book the payment puts out by more than the hold rule's bound, or anything missing."""
+    held = (v.get(HOLD_ONE) or {}).get("held") or {}
+    want = sorted(f"HELD BACK {mark(h)} {s}" for s, h in held.items())
+    small = lambda h: isinstance(h.get("books"), dict) and all(b.get("within") is True for b in h["books"].values())  # noqa: E731
+    if v.get("ledger_applied") is not True or not want or sorted(str(f).split(":")[0] for f in v.get("fails") or []) != want \
+            or not all(mark(h) == "ANNOUNCED" and h.get("quarantined") is False and small(h) for h in held.values()):
+        return []
+    return [_fit(SYMBOL, s, "a name held back") for s in sorted(held)]
+
+
 def past_sessions(state: Path, before: dt.date) -> list:
     """The last SESSIONS sent sessions, oldest first: orders and dollars from each send's own record, and whether the
     session was booked against the broker's fills. A sent session with no send record raises."""
@@ -87,7 +106,8 @@ def past_sessions(state: Path, before: dt.date) -> list:
         out.append({"session": d.name, "plan_sha": _fit(SHA, sent["plan_sha"], "a past plan_sha"), "orders": len(orders),
                     "usd": round(sum(_whole(o["qty"], "a past order") * _price(o["est_price"], "a past price")
                                      for o in orders)),
-                    "booked": booked.get("ledger_applied") is True, "agreed": booked.get("ok") is True})
+                    "booked": booked.get("ledger_applied") is True, "agreed": booked.get("ok") is True,
+                    "only_payments": only_payments(booked)})
     return out
 
 
