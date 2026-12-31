@@ -1399,6 +1399,12 @@ Asked for by the team lead the day before ("make everything autonomous, shouldnt
 | How soon | The plan then had a rehearsal on 2 January, a trial day on 4 January and the machine alone from 5 January. The same day: **"bro your jan 1-5 should all be done in about 1-2 hours TONIGHT"** and **"it should all be done TONIGHT"**. So there is no trial day: the rehearsal with the market closed must succeed first, and the review of the exact commit stays |
 | The set-up | The team lead did not want to do it by hand: **"its fine its paper trading, not that deep"**. *Reading, by the project's coordinator (a Claude session):* the agents do it, for the paper account. So the check runs on a schedule and reads the question from a private repository, with no token and no vault entry. The cost: whoever can read that repository could fake an approval |
 
+### Team lead, 2026-12-30 — the daily check refuses a paper list above 220 orders
+
+| question | ruling |
+|---|---|
+| Whether the daily check refuses any paper list above 220 orders (decision card, 22:54 New York) | **"Yes, 220"**. The words approved: "When the machine sends paper orders on its own, the daily check refuses any list above 220 orders. Nothing is sent that day until a person decides. If the first send at 3:30 PM fails, a list above about 164 may go out at 3:34 PM without its smallest orders." The number is `max_orders` in `ops/twin/ask.json`; the event book's own 300 stays |
+
 ## 6. Governance — where each rule lives
 
 | subject | owner |

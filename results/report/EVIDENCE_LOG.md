@@ -7538,3 +7538,15 @@ that adds it does not exist when it is written.
 - source: `ops/sleeves/events_sleeves.json` @ `fe7b3a31` (before the change); the CIO's decisions of 2026-12-28
 - supports: §5
 - status: current
+
+### E-2026-12-30-01 · Team lead's ruling: the daily check refuses a paper list above 220 orders; not installed when written
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-30
+- figures:
+  - "Yes, 220", on a decision card at 22:54 New York. It covers the daily check of the paper twin when the machine sends on its own [V]
+  - the arithmetic: 990 seconds from 15:30:00 to the last placement at 15:46:30 [V], less about 40 to start, is 4.3 seconds for each of 220 orders; an order takes about 4 (measured 2026-12-28) [S]
+  - from the 15:34 start about 164 fit, and a longer list would go without its smallest orders [S]
+- source: `ops/twin/ask.json` and `ops/twin/judge_packet.py` @ `fb385b61`; `docs/SYSTEM.md` §5, 2026-12-30
+- supports: §5
+- status: current

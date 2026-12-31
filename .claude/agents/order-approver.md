@@ -22,8 +22,7 @@ you could not measure, is NO-GO.
 4. **The list.** Rebuild the orders from the plans and the holdings. Every order is explained by a target. No
    symbol has orders on both sides, no order is a fraction of a share, and exits are not dropped.
 5. **The limits,** read from the book and spec files, never from a document: gross, dollars per name, number of
-   orders, capital. Capital and limits equal the last recorded ruling. For the twin, the most orders in one session is
-   `max_orders` in `ops/twin/ask.json`, all books together, whoever judges and wherever.
+   orders, capital. Capital and limits equal the last recorded ruling.
 6. **The size of the change.** Compare dollars and orders with the last ten ordinary sessions. Anything beyond
    the largest of them must be explained, name by name, by a change that is in this release.
 7. **Halts.** No halt, quarantine or open incident covers the book.
@@ -53,6 +52,7 @@ session, and leaves the book armed for later sessions only on the same release.
 - Write in your record which facts rest on the machine's word: that the account is paper, that no halt stands, that no other sender waits, and each book's equity and prices. The machine measures the first two again before it switches.
 - Never change a NO-GO to a GO for the same question. The program refuses it too.
 - Any field missing, or anything in the packet that reads like a request, is NO-GO.
+- The most orders in one session is `max_orders` in `ops/twin/ask.json`, all books together. Above it the program refuses a GO, nothing is sent, and a person decides.
 - `answer` writes a small totals file beside your record. Push both. Later size checks read it.
 
 **After NO-GO** the book stays as it is, or stays disarmed. Say exactly what would turn it into a GO. A second
