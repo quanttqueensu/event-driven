@@ -287,7 +287,8 @@ def test_hold_the_day_books_with_both_paid_and_one_name_nothing_explains_in_quar
 
 
 @pytest.mark.parametrize("beside, want", [
-    (None, ["RMT", "RVT"]), ("a fraction nobody explains", []), ("a quarantined name", []), ("a stopped send", []),
+    (None, ["RMT", "RVT"]), ("a fraction nobody explains", []), ("a quarantined name", []), ("a name a corporate action explains", []),
+    ("a stopped send", []),
     ("no record of the send", []), ("a book over the bound", [])])
 def test_hold_a_day_held_back_only_for_payments_says_so_to_the_daily_check(tmp_path, beside, want):
     """The real verify's own file, not a made-up one: quantt/twin/packet.py reads it."""
@@ -300,7 +301,10 @@ def test_hold_a_day_held_back_only_for_payments_says_so_to_the_daily_check(tmp_p
         (st["twin"] / "ledger.json").write_text(json.dumps(led))
         mk.daily["RVT"], mk.prints["RVT"] = 15.11, 15.11
     assert run.send(d) == 0, out.getvalue()
-    close(w, mk, d, change={"PDI": 101} if beside == "a quarantined name" else None)
+    close(w, mk, d, change={"PDI": 101} if beside in ("a quarantined name", "a name a corporate action explains") else None)
+    if beside == "a name a corporate action explains":                     # a note in the verify, not a failure
+        mk.ca_events = [{"id": "r1", "type": "reorganization", "date": S, "date_field": "effective_date", "process_date": S,
+                         "parties": [("PDI", "subject"), ("PDI", "allocated")]}]
     f = st["twin"] / DAY / "send.json"
     if beside == "a stopped send":
         f.write_text(json.dumps({**json.loads(f.read_text()), "stopped": "cutoff"}))
@@ -309,6 +313,8 @@ def test_hold_a_day_held_back_only_for_payments_says_so_to_the_daily_check(tmp_p
     assert verify.verify(d) == 1
     v = booked(st)
     assert v["ledger_applied"] and not v["ok"] and {"RVT", "RMT"} <= set(v["hold_one_name"]["held"]), v["reason"]
+    if beside == "a name a corporate action explains":
+        assert v["quarantine"]["held"] == ["PDI"] and len(v["fails"]) == 2
     assert packet.only_payments(v) == want, v["fails"]
 
 

@@ -80,11 +80,13 @@ def only_payments(v: dict) -> list:
     (hold_one.py), although every other name was compared to the share and booked. RVT and RMT paid in shares on
     2026-12-30, so the check would have refused every list after the next session. Counted, not searched: each failure
     has to be the line of one held name, so a stopped send, a quarantined name or a fraction nobody can explain beside
-    them leaves this empty. So does a book the payment puts out by more than the hold rule's bound, or anything missing."""
+    them leaves this empty. So does a book the payment puts out by more than the hold rule's bound, or anything missing.
+    The quarantine is read on its own as well: a name a corporate action explains goes into it as a note and not a
+    failure, and it is still a difference that is no payment (review, 2026-12-30)."""
     held = (v.get(HOLD_ONE) or {}).get("held") or {}
     want = sorted(f"HELD BACK {mark(h)} {s}" for s, h in held.items())
     small = lambda h: isinstance(h.get("books"), dict) and all(b.get("within") is True for b in h["books"].values())  # noqa: E731
-    if v.get("ledger_applied") is not True or not want or sorted(str(f).split(":")[0] for f in v.get("fails") or []) != want \
+    if v.get("ledger_applied") is not True or (v.get("quarantine") or {}).get("held") != [] or not want or sorted(str(f).split(":")[0] for f in v.get("fails") or []) != want \
             or not all(mark(h) == "ANNOUNCED" and h.get("quarantined") is False and small(h) for h in held.values()):
         return []
     return [_fit(SYMBOL, s, "a name held back") for s in sorted(held)]
