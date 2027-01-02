@@ -1,4 +1,4 @@
-"""`python3 -m quantt.twin {probe,epoch,send,approve,packet,verify,compare,cancel-open,feed,flex-check,flex-read,check-books-clone}`
+"""`python3 -m quantt.twin {probe,epoch,send,approve,packet,killed-send,verify,compare,cancel-open,feed,flex-check,flex-read,check-books-clone}`
 (quantt/twin/__init__.py).
 
 Environment (every one required where the phase reads it; none has a default):
@@ -65,6 +65,9 @@ def main(argv=None) -> int:
     a.add_argument("--sha", required=True)
     pk = sub.add_parser("packet", help="the last dry send's list and what explains it, one line; no broker (packet.py)")
     pk.add_argument("--sha", required=True)
+    ks = sub.add_parser("killed-send", help="a person's record of what reached IBKR from a send killed before its send.json; no broker (killed_send.py)")
+    ks.add_argument("--session", type=dt.date.fromisoformat, required=True)
+    ks.add_argument("--reached", type=int, required=True, metavar="N", help="how many of that day's orders IBKR shows")
     v = sub.add_parser("verify")
     v.add_argument("--date", type=dt.date.fromisoformat, default=None)
     c = sub.add_parser("compare")
@@ -127,6 +130,16 @@ def main(argv=None) -> int:
         except Exception as e:  # noqa: BLE001 -- by type alone: a message could hold what a record holds
             print(f"FAIL packet: {type(e).__name__}{': ' + str(e) if str(e).startswith('packet: ') else ''}")
             return 20
+    if args.cmd == "killed-send":
+        from quantt.session import records as rec
+        from quantt.twin import killed_send
+        try:
+            p = killed_send.record(rec.state_dir_from_env(env), args.session, args.reached, dt.datetime.now(dt.timezone.utc))
+        except Exception as e:  # noqa: BLE001 -- any refusal: named, nothing written
+            print(f"REFUSED killed-send: {type(e).__name__}: {e}")
+            return 20
+        print(f"RECORDED {args.session}: {args.reached} order(s) reached IBKR ({p.name}). The day still counts as one that did not agree")
+        return 0
     if args.cmd == "compare":
         from quantt.session import records as rec
         from quantt.twin import compare

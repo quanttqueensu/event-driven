@@ -2897,6 +2897,16 @@ never grounds for a GO. The way out loosens nothing:
    is armed only on its GO.
 3. Once that session is booked and agrees with IBKR, `off`, `on` and `ask` are installed again, from the installed release.
 
+**A send that was killed before it wrote `send.json`** stops the question itself, for the next ten sent sessions, and it never
+clears itself. Before step 1:
+1. In TWS or the Gateway (§9.5), a person counts that day's orders that IBKR has: filled, part filled, or cancelled at the close, and
+   none that it rejected. Compare each with `<day>/STARTED`. An order that is not in it, or twice: stop, and tell the team lead.
+2. The evening's verify has to book the day. If it does not, §9.7 comes first. Its verdict stays FAIL: the send did not finish.
+3. `sudo sh $TW/quantt/deploy/vm/run_twin.sh --tree $TW --python /home/quantt/venv-twin/bin/python killed-send --session
+   <YYYY-MM-DD> --reached <the count>`. It refuses a count that is not the machine's own, and then nothing is recorded: tell the team lead.
+
+Then the three steps above, in full. The record only lets the question be asked again: that day still counts as one that did not agree.
+
 **If the rehearsal fails,** run `uninstall` the same evening, so that the next session goes the old way.
 
 ## Open questions (for the TL)

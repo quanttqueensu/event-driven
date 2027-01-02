@@ -20,8 +20,8 @@ from pathlib import Path
 from quantt.session import records as rec
 from quantt.session import switch
 from quantt.sleeves import ledger
-from quantt.twin import guard, quarantine
-from quantt.twin.books import BOOK_NAMES, EVENTS_PREFIX, LEGACY, TwinRefused, book_states, books_clone, read_books
+from quantt.twin import guard, killed_send, quarantine
+from quantt.twin.books import BOOK_NAMES, EVENTS_PREFIX, LEGACY, TwinRefused, book_states, books_clone, read_books, slug_book
 from quantt.twin.combine import ORDER_TYPE, TIF, TwinOrder, order_ref, plan_sha
 from quantt.twin.hold_one import SECTION as HOLD_ONE
 from quantt.twin.hold_one import mark
@@ -34,6 +34,9 @@ GATE = re.compile(r"[a-z][a-z_]{0,39}")
 SHA = re.compile(r"[0-9a-f]{64}")
 ACTIONS = ("decided", "hold", "flatten")
 STATUS = ("decided", "hold")
+# Where a price comes from: today's close in the book's own plan; an older close that plan carries for a name with none
+# today; or, for a name held back that the plan has no close for, the close the dry send read to judge it (run.py).
+PLAN, EARLIER, DRY_SEND = "plan", "plan_earlier", "dry_send"
 
 
 def _fit(form, value, what: str) -> str:
@@ -94,22 +97,23 @@ def only_payments(v: dict) -> list:
 
 def past_sessions(state: Path, before: dt.date) -> list:
     """The last SESSIONS sent sessions, oldest first: orders and dollars from each send's own record, and whether the
-    session was booked against the broker's fills. A sent session with no send record raises."""
+    session was booked against the broker's fills. A sent session with no send record raises, until a person has recorded
+    what reached IBKR (killed_send.py); its list then comes from STARTED, and it still reads as not agreed."""
     days = [d for d in sorted(state.iterdir()) if d.is_dir() and guard._DAY.fullmatch(d.name)
             and d.name < before.isoformat() and (d / "STARTED").exists()][-SESSIONS:]
     out = []
     for d in days:
         p, v = d / "send.json", d / "verify.json"
-        if not p.exists():
-            raise TwinRefused(f"packet: {d.name} was sent and has no send.json")
-        sent = json.loads(p.read_text())
+        if not p.exists() and not (d / killed_send.FILE).exists():
+            raise TwinRefused(f"packet: {d.name} was sent and has no send.json (docs/RUNBOOK.md 9.12, a send that was killed)")
+        sent = json.loads((p if p.exists() else d / "STARTED").read_text())
         orders = sent["orders"]
         booked = json.loads(v.read_text()) if v.exists() else {}
         out.append({"session": d.name, "plan_sha": _fit(SHA, sent["plan_sha"], "a past plan_sha"), "orders": len(orders),
                     "usd": round(sum(_whole(o["qty"], "a past order") * _price(o["est_price"], "a past price")
                                      for o in orders)),
                     "booked": booked.get("ledger_applied") is True, "agreed": booked.get("ok") is True,
-                    "only_payments": only_payments(booked)})
+                    "only_payments": only_payments(booked), "no_send_record": not p.exists()})
     return out
 
 
@@ -129,10 +133,20 @@ def stands_down(name: str, clone: Path, state: Path, session: dt.date, decided: 
 
 def _books(r: dict, states: dict, clone: Path, session: dt.date, asof: dt.date) -> dict:
     """Each book as the dry send judged it. A decided one adds the equity and the closes of its own plan, for the
-    checker's look at the limits; the plan on disk must still be the one the dry send read."""
+    checker's look at the limits; the plan on disk must still be the one the dry send read.
+
+    A PRICE FOR EVERY NAME THE BOOK ENDS AT, not only for those its plan wants. The twin keeps a name at its holding
+    after the plan asked for none of it: a recorded payment in shares, a name held back, an exit under the minimum
+    order. Prices of the wanted names alone left those without one, and the check, which counts them in the limits,
+    would have refused every list (the team lead's terminal, 2027-01-02: TY and STK in the events book). Each price
+    says where it comes from (PLAN, EARLIER, DRY_SEND). A name with no close in any of them stays without a price here,
+    and the check still refuses on it."""
     if set(r["books"]) != set(BOOK_NAMES):
         raise TwinRefused("packet: the books are not this twin's")
-    now, out = read_books(states, session, asof), {}
+    now, out, kept, apart = read_books(states, session, asof), {}, {}, (r.get(HOLD_ONE) or {}).get("held") or {}
+    for s in r["slugs"]:
+        if s["slug"] != LEGACY:
+            kept.setdefault(slug_book(s["slug"]), set()).update(y for y, q in s["targets"].items() if q)
     for n, b in sorted(r["books"].items()):
         if b["status"] not in STATUS:
             raise TwinRefused(f"packet: the status of {n} is not one a book has")
@@ -141,10 +155,28 @@ def _books(r: dict, states: dict, clone: Path, session: dt.date, asof: dt.date) 
         if b["status"] == "decided":
             if now[n].status != "decided" or now[n].plan_sha != b["plan_sha"]:
                 raise TwinRefused(f"packet: the plan of {n} changed after the dry send")
+            prices, sources = {}, {}
+            today = json.loads((Path(states[n]) / session.isoformat() / "plan.json").read_text()).get("closes") or {}
+            for s in sorted({s for s, q in now[n].book_targets.items() if q} | kept.get(n, set())):
+                if s in now[n].closes:
+                    p, src = now[n].closes[s], PLAN if s in today else EARLIER
+                elif (apart.get(s) or {}).get("close") is not None:
+                    p, src = apart[s]["close"], DRY_SEND
+                else:
+                    continue
+                prices[_fit(SYMBOL, s, "a priced ticker")], sources[s] = _price(p, s), src
             out[n].update(plan_sha=_fit(SHA, b["plan_sha"], "a book's plan_sha"), equity=_price(now[n].equity, f"the equity of {n}"),
-                          prices={_fit(SYMBOL, s, "a priced ticker"): _price(p, s) for s, p in sorted(now[n].closes.items())
-                                  if now[n].book_targets.get(s)})
+                          prices=prices, sources=sources)
     return out
+
+
+def announced_of(r: dict, q: dict) -> list:
+    """The names set aside for a payment in shares a fund announced (hold_one.py), and that the quarantine does not hold
+    too. Without this an unexplained difference looked the same to the check as an announced payment, and passed (the
+    team lead's terminal, 2027-01-02)."""
+    held = (r.get(HOLD_ONE) or {}).get("held") or {}
+    return [_fit(SYMBOL, s, "an announced name") for s, h in sorted(held.items())
+            if s not in q and h.get("quarantined") is False and mark(h) == "ANNOUNCED"]
 
 
 def build(state: Path, states: dict, clone: Path, sha: str) -> dict:
@@ -165,7 +197,7 @@ def build(state: Path, states: dict, clone: Path, sha: str) -> dict:
     for shares in by_slug.values():
         for sym, q in shares.items():
             held[_fit(SYMBOL, sym, "a held ticker")] = held.get(sym, 0) + _whole(q, sym)
-    slugs = {}
+    slugs, q = {}, quarantine.load(state)
     for s in r["slugs"]:
         if s["action"] not in ACTIONS:
             raise TwinRefused("packet: a strategy's action is not one this twin has")
@@ -175,7 +207,6 @@ def build(state: Path, states: dict, clone: Path, sha: str) -> dict:
             "held": {y: q for y, q in sorted(by_slug.get(s["slug"], {}).items()) if q}}
     if len(slugs) != len(r["slugs"]):
         raise TwinRefused("packet: a strategy is there twice")
-    apart = sorted({*quarantine.load(state), *((r.get(HOLD_ONE) or {}).get("held") or {})})
     return {
         "v": VERSION, "session": str(session), "asof": str(asof),
         "clock": dt.datetime.fromisoformat(str(r["clock"])).isoformat(timespec="seconds"), "plan_sha": sha,
@@ -184,7 +215,8 @@ def build(state: Path, states: dict, clone: Path, sha: str) -> dict:
         "orders": [[o.symbol, o.side, o.qty, o.current, o.target, o.est_price, o.leg] for o in orders],
         "holdings": {s: q for s, q in sorted(held.items()) if q}, "strategies": slugs,
         "books": _books(r, states, clone, session, asof),
-        "set_aside": [_fit(SYMBOL, s, "a name set aside") for s in apart],
+        "set_aside": [_fit(SYMBOL, s, "a name set aside") for s in sorted({*q, *((r.get(HOLD_ONE) or {}).get("held") or {})})],
+        "announced": announced_of(r, q),
         "would_refuse": sorted({_fit(GATE, x["gate"], "a gate") for x in r["refusals"]}),
         "need_usd": round(_number(r["buying_power"]["need_usd"], "the buying power needed")), "past": past_sessions(state, session)}
 
