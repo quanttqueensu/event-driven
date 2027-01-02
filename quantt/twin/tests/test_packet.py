@@ -173,6 +173,65 @@ def test_the_check_at_the_other_end_reads_this_very_packet(tmp_path, tag, monkey
     assert bad == ["the last session is not booked, or did not agree with the broker"]      # a first day has none
 
 
+def checked(day, tag, monkeypatch):
+    """The real check on a real packet, with the fakes' event strategies as its settings."""
+    real, names = J.load_events, {n.removeprefix("events/"): s["action"] for n, s in day["strategies"].items() if n.startswith("events/")}
+    monkeypatch.setattr(J, "load_events", lambda path: dataclasses.replace(real(path), sleeves=tuple(
+        dataclasses.replace(real(path).sleeves[0], slug=n, enabled=a != "flatten") for n, a in names.items())))
+    day = {**json.loads(json.dumps(day)), "past": [{"session": "2026-11-25", "plan_sha": "7" * 64, "orders": 99, "usd": 10 ** 7, "booked": True,
+                                                    "agreed": True, "only_payments": []}]}
+    p = whole(session=day["session"], plan_sha=day["plan_sha"], day=day)
+    got = J.checks(p, "a" * 32, ny(12, 0, day=dt.date.fromisoformat(day["session"])), tag, None)[0]
+    monkeypatch.setattr(J, "load_events", real)
+    return got
+
+
+@pytest.mark.parametrize("why", ["a recorded payment", "a name held back", "an exit under the minimum"])
+def test_a_name_kept_although_its_plan_wants_none_has_a_price_and_passes_the_check(tmp_path, tag, monkeypatch, _no_residues, why):
+    """2027-01-02, found by the team lead's terminal: TY and STK are kept for their recorded payments, the events plan
+    wants none of them, and the check refused every list for want of a price."""
+    from quantt.twin.tests.test_hold_one import account, plans
+    from quantt.twin.tests.test_residues import extra, write_extra
+    st, w, mk, d, out = account(tmp_path, TY=6 if why == "an exit under the minimum" else 7.3443)
+    plans(st, ty=0)
+    if why == "a recorded payment":
+        write_extra(_no_residues, {"TY": extra("1.3443")})
+    if why == "an exit under the minimum":
+        monkeypatch.setattr(run, "events_min_usd", lambda clone: 1e4)
+    assert run.send(d, dry=True) == 10, out.getvalue()
+    r = json.loads(sorted((st["twin"] / "runs").glob("*-dry.json"))[-1].read_text())
+    day = packet.build(st["twin"], book_states(d.env), books_clone(d.env), r["plan_sha"])
+    assert day["strategies"]["events/cef_exdate_after"]["targets"]["TY"] == 6 and "TY" not in [o[0] for o in day["orders"]]
+    assert day["books"]["events"]["prices"]["TY"] == 30.34
+    assert checked(day, tag, monkeypatch) == []
+    assert day["set_aside"] == (["TY"] if why == "a name held back" else [])
+    del day["books"]["events"]["prices"]["TY"]                              # no close at all for a name the book keeps
+    assert checked(day, tag, monkeypatch) == ["events: no price for TY, so its limits cannot be measured"]
+
+
+def test_a_leftover_in_one_book_beside_another_books_order_in_the_same_name(tmp_path, tag, monkeypatch):
+    """ADX and BSTZ on 2026-12-31: one share left in the events book, and an order of C4 in the same name."""
+    from quantt.twin.tests.test_hold_one import account, plans
+    st, w, mk, d, out = account(tmp_path)
+    plans(st, stk=0, c4_stk=-200)
+    monkeypatch.setattr(run, "events_min_usd", lambda clone: 1e4)
+    assert run.send(d, dry=True) == 10, out.getvalue()
+    r = json.loads(sorted((st["twin"] / "runs").glob("*-dry.json"))[-1].read_text())
+    day = packet.build(st["twin"], book_states(d.env), books_clone(d.env), r["plan_sha"])
+    assert day["strategies"]["events/cef_exdate_after"]["targets"]["STK"] == 3 and "STK" in [o[0] for o in day["orders"]]
+    assert day["books"]["events"]["prices"]["STK"] == 39.09 and checked(day, tag, monkeypatch) == []
+    del day["books"]["events"]["prices"]["STK"]
+    assert checked(day, tag, monkeypatch) == ["events: no price for STK, so its limits cannot be measured"]
+
+
+def test_a_name_with_an_order_and_no_price_still_refuses(tmp_path, tag, monkeypatch):
+    st, d, f, r = made(tmp_path)
+    day = packet.build(st["twin"], book_states(d.env), books_clone(d.env), r["plan_sha"])
+    assert "PDI" in [o[0] for o in day["orders"]] and checked(day, tag, monkeypatch) == []
+    del day["books"]["cef"]["prices"]["PDI"]
+    assert "cef: no price for PDI, so its limits cannot be measured" in checked(day, tag, monkeypatch)
+
+
 def test_a_book_stands_down_only_with_the_setting_and_todays_mark(tmp_path):
     """Its own send unit is at DRY_RUN=0 on every ordinary day, so the packet must prove that it does not send."""
     st, d, f, r = made(tmp_path)

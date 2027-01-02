@@ -21,7 +21,7 @@ from quantt.session import records as rec
 from quantt.session import switch
 from quantt.sleeves import ledger
 from quantt.twin import guard, quarantine
-from quantt.twin.books import BOOK_NAMES, EVENTS_PREFIX, LEGACY, TwinRefused, book_states, books_clone, read_books
+from quantt.twin.books import BOOK_NAMES, EVENTS_PREFIX, LEGACY, TwinRefused, book_states, books_clone, read_books, slug_book
 from quantt.twin.combine import ORDER_TYPE, TIF, TwinOrder, order_ref, plan_sha
 from quantt.twin.hold_one import SECTION as HOLD_ONE
 from quantt.twin.hold_one import mark
@@ -129,10 +129,19 @@ def stands_down(name: str, clone: Path, state: Path, session: dt.date, decided: 
 
 def _books(r: dict, states: dict, clone: Path, session: dt.date, asof: dt.date) -> dict:
     """Each book as the dry send judged it. A decided one adds the equity and the closes of its own plan, for the
-    checker's look at the limits; the plan on disk must still be the one the dry send read."""
+    checker's look at the limits; the plan on disk must still be the one the dry send read.
+
+    A PRICE FOR EVERY NAME THE BOOK ENDS AT, not only for those its plan wants. The twin keeps a name at its holding
+    after the plan asked for none of it: a recorded payment in shares, a name held back, an exit under the minimum
+    order. Prices of the wanted names alone left those without one, and the check, which counts them in the limits,
+    would have refused every list (the team lead's terminal, 2027-01-02: TY and STK in the events book). A name the
+    plan itself has no close for stays without a price here, and the check still refuses on it."""
     if set(r["books"]) != set(BOOK_NAMES):
         raise TwinRefused("packet: the books are not this twin's")
-    now, out = read_books(states, session, asof), {}
+    now, out, kept = read_books(states, session, asof), {}, {}
+    for s in r["slugs"]:
+        if s["slug"] != LEGACY:
+            kept.setdefault(slug_book(s["slug"]), set()).update(y for y, q in s["targets"].items() if q)
     for n, b in sorted(r["books"].items()):
         if b["status"] not in STATUS:
             raise TwinRefused(f"packet: the status of {n} is not one a book has")
@@ -143,7 +152,7 @@ def _books(r: dict, states: dict, clone: Path, session: dt.date, asof: dt.date) 
                 raise TwinRefused(f"packet: the plan of {n} changed after the dry send")
             out[n].update(plan_sha=_fit(SHA, b["plan_sha"], "a book's plan_sha"), equity=_price(now[n].equity, f"the equity of {n}"),
                           prices={_fit(SYMBOL, s, "a priced ticker"): _price(p, s) for s, p in sorted(now[n].closes.items())
-                                  if now[n].book_targets.get(s)})
+                                  if now[n].book_targets.get(s) or s in kept.get(n, ())})
     return out
 
 

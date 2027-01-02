@@ -7562,3 +7562,15 @@ that adds it does not exist when it is written.
 - source: `ops/twin/judge_packet.py` @ `65727fbd` (before the change); `docs/SYSTEM.md` §5, 2026-12-30
 - supports: §5
 - status: current
+
+### E-2027-01-02-01 · Fault found before the install: the daily check would have refused every list for want of a price; fixed, not installed when written
+- kind: incident
+- era: ALPACA
+- date: 2027-01-02
+- figures:
+  - the machine's question carried prices only for names a book's plan wants. A name the twin keeps although the plan wants none of it had none: a recorded payment in shares (TY and STK), a name held back, an exit under the minimum order (six one-share leftovers on 2026-12-31). The check counts them in the limits, so it refused [V]
+  - no order was affected: nothing of it was installed. Found by the team lead's terminal on the plan of 2026-12-31 [S]
+  - a name with no close in the plan at all still refuses [V]
+- source: `quantt/twin/packet.py` @ `0059fc5a` (before the change)
+- supports: §5
+- status: current
