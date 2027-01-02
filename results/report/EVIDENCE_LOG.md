@@ -7570,7 +7570,9 @@ that adds it does not exist when it is written.
 - figures:
   - the machine's question carried prices only for names a book's plan wants. A name the twin keeps although the plan wants none of it had none: a recorded payment in shares (TY and STK), a name held back, an exit under the minimum order (six one-share leftovers on 2026-12-31). The check counts them in the limits, so it refused [V]
   - no order was affected: nothing of it was installed. Found by the team lead's terminal on the plan of 2026-12-31 [S]
-  - a name with no close in the plan at all still refuses [V]
+  - a name with no close anywhere still refuses [V]
+  - the same review found that a name set aside with no explanation passed: the question did not say which names an announced payment explains. It does now, and only an announced payment passes [V]
+  - a send killed before its record stopped the question for ten sessions, and the written way out did not reach it. A person's record of what reached IBKR now does, and excuses nothing [V]
 - source: `quantt/twin/packet.py` @ `0059fc5a` (before the change)
 - supports: §5
 - status: current

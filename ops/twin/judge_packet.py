@@ -38,7 +38,7 @@ from quantt.twin.combine import TwinOrder, order_ref, plan_sha  # noqa: E402
 NY = ZoneInfo("America/New_York")
 OUTER = {"v", "id", "session", "tag", "commit", "books_tag", "books_commit", "plan_sha", "asked_at", "paper", "port", "senders", "day"}
 DAY = {"v", "session", "asof", "clock", "plan_sha", "order_type", "tif", "columns", "orders", "holdings", "strategies",
-       "books", "set_aside", "would_refuse", "need_usd", "past"}
+       "books", "set_aside", "announced", "would_refuse", "need_usd", "past"}
 COLUMNS = ["symbol", "side", "qty", "holding_before", "holding_after", "price", "leg"]
 PRICE_SLACK = 0.01                                  # two books may hold a name at closes a cent apart
 FRESH = dt.timedelta(minutes=20)                    # an older question is not answered
@@ -138,7 +138,7 @@ def checks(p: dict, qid: str, now: dt.datetime, repo: Path = REPO, earlier: list
     say(d["order_type"] == "MOC" and d["tif"] == "DAY", "not market-on-close orders")
     booked, apart = bool(d["past"]) and all(s["booked"] for s in d["past"]), "the last session is not booked, or did not agree with the broker"
     say(booked, apart)
-    if booked and d["past"][-1]["agreed"] is not True:
+    if booked and d["past"][-1].get("agreed") is not True:
         # A payment in shares that a fund announced keeps a day from agreeing until a person records it, while every
         # other name was compared to the share (quantt/twin/packet.py only_payments). The team lead let that through on
         # 2026-12-30 (docs/SYSTEM.md section 5), in names nothing trades, and nothing else.
@@ -167,6 +167,10 @@ def checks(p: dict, qid: str, now: dt.datetime, repo: Path = REPO, earlier: list
         sides.setdefault(o.symbol, set()).add(o.side)
     say(all(len(v) == 1 for v in sides.values()), "a name has orders on both sides")
     aside = set(d["set_aside"])
+    # Only a payment in shares that a fund announced may stand aside. Anything else is a difference nobody has explained,
+    # and a day with one is not approved (docs/SYSTEM.md section 5, 2026-12-30; found 2027-01-02: it passed).
+    unexplained = sorted(aside - set(d["announced"]))
+    say(not unexplained, f"set aside, and no announced payment explains it: {', '.join(unexplained[:10])}")
     off = sorted(s for s in ({*want, *d["holdings"], *move} - aside)
                  if want.get(s, 0) - d["holdings"].get(s, 0) != move.get(s, 0))
     say(not off, f"holdings plus orders do not reach the targets in {', '.join(off[:10])}")
@@ -199,6 +203,11 @@ def checks(p: dict, qid: str, now: dt.datetime, repo: Path = REPO, earlier: list
         if blind:
             bad.append(f"{name}: no price for {', '.join(blind[:10])}, so its limits cannot be measured")
             continue
+        src = b.get("sources") or {}
+        say(set(src) == set(b["prices"]) and set(src.values()) <= {"plan", "plan_earlier", "dry_send"}, f"{name}: a price does not say where it comes from")
+        old = sorted(s for s, x in src.items() if x != "plan")
+        if old:
+            word.append(f"{name}: the price of {', '.join(old[:10])} is not a close of today's plan (an older one, or read by the dry send)")
         usd = {s: abs(q) * b["prices"][s] for s, q in tg.items()}
         gross = sum(usd.values())
         if name == "events":
@@ -237,6 +246,8 @@ def checks(p: dict, qid: str, now: dt.datetime, repo: Path = REPO, earlier: list
                 explain.append(f"{s['session']}: the list that was sent is not one that got a GO here")
     if unseen:
         word.append(f"{unseen} of the last {len(d['past'])} sessions' sizes: no earlier approval here to compare with")
+    explain += [f"{s['session']}: that day's send was killed before it wrote its record, and a person recorded what reached IBKR: "
+                "its size here is the list it started with (docs/RUNBOOK.md 9.12)" for s in d["past"] if s.get("no_send_record")]
     # 7 halts, 8 time
     other = sorted(set(d["would_refuse"]) - {"dry_run", "arming"})
     say(not other, f"the send itself would refuse: {', '.join(other)}")

@@ -9,6 +9,7 @@
 #             send --dry [--session D]    everything but the transmission, any day
 #             approve --session YYYY-MM-DD --sha <plan_sha>   the team lead's approval for that session
 #             packet --sha <plan_sha>  the last dry send's list and what explains it, for the daily check; no broker
+#             killed-send --session D --reached N   what reached IBKR from a send killed before its send.json; no broker
 #             verify | compare [--aggregates] | cancel-open (list only)
 #             feed --slot intraday|after-close|evening   B10's read-only feed, unsandboxed, by hand
 #   --tree/--python name the install's own clone and venv (release: the twin's clone, never the
@@ -39,9 +40,9 @@ while [ $# -gt 0 ]; do
 done
 [ -n "${CODE}" ] && [ -n "${PY}" ] || die "--tree <twin clone> and --python <its venv python> are required"
 if [ -n "${STAGE_ENV}" ]; then STATE="$(dirname "${CODE}")/state/twin"; FEED="/srv/quantt-ibkr-feed-staging"; fi
-[ $# -ge 1 ] || die "usage: sudo sh $0 probe|epoch|send --dry|approve|packet|verify|compare|cancel-open"
+[ $# -ge 1 ] || die "usage: sudo sh $0 probe|epoch|send --dry|approve|packet|killed-send|verify|compare|cancel-open"
 case "$1" in
-  packet|probe|epoch|approve|verify|compare|feed) ;;
+  packet|killed-send|probe|epoch|approve|verify|compare|feed) ;;
   send)
     dry=0; for a in "$@"; do [ "${a}" = "--dry" ] && dry=1; done
     [ "${dry}" -eq 1 ] || die "a hand-run send is not offered; use 'send --dry'. Orders go only from quantt-twin-send.service"

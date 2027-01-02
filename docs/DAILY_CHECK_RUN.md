@@ -27,6 +27,8 @@ answer NO-GO.
    that is switched on must read `decided`.
    The packet doesn't show the names a strategy was not allowed to open today (`dropped`). On such a day write in your record
    that this was not checked; whoever runs the machine reads `dropped` in the dry send's record.
+   A name set aside passes only if it is in `announced` too: a payment in shares its fund announced. Any other is under FAILED,
+   a quarantined one included, whatever explains it.
    For each name set aside, write that you could not see whether a strategy wanted to exit it: the packet shows its shares as kept.
 4. **What you measure yourself.** Do not take these from the packet.
    - The release check: `<quantt-research>/desk/release_checks/<tag>.md`, on its main branch, says `verdict: GO` and

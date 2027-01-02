@@ -51,10 +51,10 @@ def day_packet(qty=100):
         "holdings": {"PDI": 10, "IWM": 5}, "strategies": {
             "cef": {"action": "decided", "targets": {"PDI": 10 + qty}, "held": {"PDI": 10}},
             "c4": {"action": "decided", "targets": {"NAD": -40}, "held": {}}, **events_strategies()},
-        "books": {"cef": {"status": "decided", "stands_down": True, "plan_sha": "1" * 64, "equity": 1e5, "prices": {"PDI": 20.0}},
-                  "c4": {"status": "decided", "stands_down": True, "plan_sha": "2" * 64, "equity": 1e5, "prices": {"NAD": 12.0}},
-                  "events": {"status": "decided", "stands_down": True, "plan_sha": "3" * 64, "equity": 1e5, "prices": {"IWM": 230.0}}},
-        "set_aside": [], "would_refuse": ["arming", "dry_run"], "need_usd": 2480,
+        "books": {"cef": {"status": "decided", "stands_down": True, "plan_sha": "1" * 64, "equity": 1e5, "prices": {"PDI": 20.0}, "sources": {"PDI": "plan"}},
+                  "c4": {"status": "decided", "stands_down": True, "plan_sha": "2" * 64, "equity": 1e5, "prices": {"NAD": 12.0}, "sources": {"NAD": "plan"}},
+                  "events": {"status": "decided", "stands_down": True, "plan_sha": "3" * 64, "equity": 1e5, "prices": {"IWM": 230.0}, "sources": {"IWM": "plan"}}},
+        "set_aside": [], "announced": [], "would_refuse": ["arming", "dry_run"], "need_usd": 2480,
         "past": [{"session": "2027-01-07", "plan_sha": "7" * 64, "orders": 30, "usd": 90000, "booked": True, "agreed": True}]}
 
 
@@ -369,6 +369,8 @@ def list_of(n):
         rows.append([sym, "buy", 1, 0, 1, 1.0, 1])
         day["strategies"][strategy]["targets"][sym], day["books"][book]["prices"][sym] = 1, 1.0
     day["orders"] += rows
+    for b in day["books"].values():
+        b["sources"] = dict.fromkeys(b["prices"], "plan")
     day["plan_sha"] = plan_sha([TwinOrder(s, side, q, order_ref(DAY, s, leg), b, a, px, leg) for s, side, q, b, a, px, leg in day["orders"]])
     p = {k: None for k in J.OUTER} | {"v": 1, "id": "q", "session": str(DAY), "tag": TAG, "commit": COMMIT, "books_tag": TAG,
                                       "books_commit": COMMIT, "plan_sha": day["plan_sha"], "paper": True, "port": "4002", "senders": [], "day": day}
@@ -424,7 +426,7 @@ APART = "the last session is not booked, or did not agree with the broker"
 def test_only_a_payment_excuses_a_last_session_that_did_not_agree(tag, last, bad):
     p = list_of(30)
     p["day"]["past"][-1].update(last)
-    p["day"]["set_aside"] = ["RMT", "RVT"]
+    p["day"]["set_aside"] = p["day"]["announced"] = ["RMT", "RVT"]
     got, explain, _ = J.checks(p, "q", ny(13, 20), REPO)
     assert got == bad
     assert [e.split()[0] for e in explain if "announced" in e] == (["RMT", "RVT"] if bad == [] else [])
@@ -441,10 +443,28 @@ def test_one_clean_booked_session_after_a_stopped_one_clears_the_check(tag):
     assert J.checks(p, "q", ny(13, 20), REPO)[0] == []
 
 
+def test_an_older_sessions_payment_does_not_excuse_the_last_one(tag):
+    p = list_of(30)
+    last = p["day"]["past"][-1]
+    p["day"]["past"] = [{**last, "session": "2027-01-06", "agreed": False, "only_payments": ["RVT"]},
+                        {**last, "agreed": False, "only_payments": []}]
+    p["day"]["set_aside"] = p["day"]["announced"] = ["RVT"]
+    assert J.checks(p, "q", ny(13, 20), REPO)[0] == [APART]
+
+
+@pytest.mark.parametrize("value", ["missing", None, "true", 1])
+def test_only_a_plain_yes_counts_as_agreed(tag, value):
+    p = list_of(30)
+    p["day"]["past"][-1]["agreed"] = value
+    if value == "missing":
+        del p["day"]["past"][-1]["agreed"]
+    assert J.checks(p, "q", ny(13, 20), REPO)[0] == [APART]
+
+
 def test_a_payment_must_still_be_set_aside_today_or_be_recorded(tag, monkeypatch, tmp_path):
     p = list_of(30)
     p["day"]["past"][-1].update(agreed=False, only_payments=["RMT", "RVT"])
-    p["day"]["set_aside"] = ["RMT"]
+    p["day"]["set_aside"] = p["day"]["announced"] = ["RMT"]
     why = "held back last session, and today neither set aside nor recorded: RVT"
     assert J.checks(p, "q", ny(13, 20), REPO)[0] == [why]
     (tmp_path / "r.json").write_text(json.dumps({"stock_distributions": {"RVT": {}, "NAD": {}}}))
@@ -596,7 +616,12 @@ def change(path, value):
     (change(["day", "orders", 0, 2], 101), "do not hash"),
     (change(["day", "strategies", "cef", "targets"], {}), "do not reach the targets in PDI"),
     (change(["day", "holdings", "OLD"], 7), "do not reach the targets in OLD"),       # an exit that was dropped
-    (change(["day", "set_aside"], ["PDI"]), "set aside"),
+    (change(["day", "set_aside"], ["PDI"]), "an order in a name that is set aside"),
+    (change(["day", "set_aside"], ["RVT"]), "no announced payment explains it: RVT"),
+    (lambda p: p["day"].update(set_aside=["RMT", "RVT"], announced=["RMT"]), "no announced payment explains it: RVT"),
+    (lambda p: p["day"].pop("announced"), "lacks a field"),
+    (change(["day", "books", "cef", "sources"], {}), "cef: a price does not say where"),
+    (change(["day", "books", "cef", "sources", "PDI"], "a guess"), "cef: a price does not say where"),
     (change(["day", "books", "cef", "prices"], {}), "no price for PDI"),
     (change(["day", "books", "cef", "prices", "PDI"], 9e4), "cef: gross above"),
     (change(["day", "books", "events", "prices", "IWM"], 1.1e4), "events: a name above"),
