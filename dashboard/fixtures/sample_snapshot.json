@@ -5,66 +5,118 @@
     "absent": "the official end-of-day history is this book's daily record"
    },
    "execution": {
-    "label": "broker-confirmed",
-    "read_at": "2026-11-23T22:40:00Z",
-    "source": "cef/tca.csv",
-    "value": {
-     "basis": "fills against the primary exchange's official close, notional-weighted; + is worse",
-     "rows": [
-      {
-       "date": "2026-11-20",
-       "fill_rate": 1.0,
-       "n_full": 1.0,
-       "n_orders": 1.0,
-       "slip_bp": -1.0
-      }
-     ]
-    }
+    "absent": "no fill-quality record is kept for this book yet"
    },
    "name": "cef",
    "official": {
     "label": "broker-confirmed",
     "read_at": "2026-11-21T08:40:04Z",
-    "source": "Alpaca end-of-day portfolio history, cef/eod_equity.csv (the P&L of record)",
+    "source": "capital plus the IBKR twin ledger P&L, cef/eod_equity.csv from 2026-12-02 (the P&L of record since its source changed), on a base of the ledger's value at the close of 2026-12-01 (the first row's equity less its change); the 2 earlier row(s) are the Alpaca record and are not joined",
     "value": {
-     "earlier": [],
-     "record_source": "alpaca_eod_history",
+     "earlier": [
+      {
+       "first": "2026-11-30",
+       "last": "2026-12-01",
+       "record_source": "alpaca_eod_history"
+      }
+     ],
+     "record_source": "ibkr_twin_ledger",
      "rows": [
       {
        "change_usd": null,
-       "date": "2026-11-16",
-       "equity": 100000.0
+       "date": "2026-12-01",
+       "equity": 200000.0
       },
       {
-       "change_usd": 250.0,
-       "date": "2026-11-17",
-       "equity": 100250.0
+       "change_usd": 286.16,
+       "date": "2026-12-02",
+       "equity": 200286.16
       },
       {
-       "change_usd": -350.0,
-       "date": "2026-11-18",
-       "equity": 99900.0
+       "change_usd": 709.36,
+       "date": "2026-12-03",
+       "equity": 200995.52
       },
       {
-       "change_usd": 200.0,
-       "date": "2026-11-19",
-       "equity": 100100.0
+       "change_usd": 523.65,
+       "date": "2026-12-04",
+       "equity": 201519.17
       },
       {
-       "change_usd": -50.0,
-       "date": "2026-11-20",
-       "equity": 100050.0
+       "change_usd": -589.93,
+       "date": "2026-12-07",
+       "equity": 200929.24
+      },
+      {
+       "change_usd": -518.02,
+       "date": "2026-12-08",
+       "equity": 200411.22
+      },
+      {
+       "change_usd": 76.28,
+       "date": "2026-12-09",
+       "equity": 200487.5
+      },
+      {
+       "change_usd": 178.14,
+       "date": "2026-12-10",
+       "equity": 200665.64
+      },
+      {
+       "change_usd": 203.15,
+       "date": "2026-12-11",
+       "equity": 200868.79
+      },
+      {
+       "change_usd": 201.26,
+       "date": "2026-12-14",
+       "equity": 201070.05
+      },
+      {
+       "change_usd": -507.44,
+       "date": "2026-12-15",
+       "equity": 200562.61
+      },
+      {
+       "change_usd": 482.19,
+       "date": "2026-12-16",
+       "equity": 201044.8
+      },
+      {
+       "change_usd": 786.1,
+       "date": "2026-12-17",
+       "equity": 201830.9
+      },
+      {
+       "change_usd": -68.65,
+       "date": "2026-12-18",
+       "equity": 201762.25
+      },
+      {
+       "change_usd": 458.09,
+       "date": "2026-12-21",
+       "equity": 202220.34
+      },
+      {
+       "change_usd": -935.2,
+       "date": "2026-12-22",
+       "equity": 201285.14
+      },
+      {
+       "change_usd": 1603.63,
+       "date": "2026-12-23",
+       "equity": 202888.77
       }
      ],
-     "since": null
+     "since": "2026-12-02"
     }
    },
    "risk": {
     "label": "modelled",
     "read_at": "2026-11-21T10:45:00Z",
-    "source": "cef/reports/risk/2026-11-20.json (nightly risk report, report only)",
+    "source": "cef/reports/risk/2026-12-23.json (nightly risk report, report only)",
     "value": {
-     "asof": "2026-11-20",
+     "asof": "2026-12-23",
      "cap": 1.8,
      "gross": 1.5,
      "groups": {
@@ -81,35 +133,35 @@
    },
    "session": {
     "label": "broker-confirmed",
-    "read_at": "2026-11-20T22:30:00Z",
-    "source": "cef/2026-11-20/reconcile.json (written by the session's verify)",
+    "read_at": "2026-12-23T22:45:10Z",
+    "source": "twin/2026-12-23/verify.json (the IBKR twin's verify of the account, this book's ledger slugs only) and cef/2026-12-23/reconcile.json (the book's own verify, which stands down at Alpaca)",
     "value": {
      "close_basis": "official closing print (primary exchange)",
-     "date": "2026-11-20",
+     "date": "2026-12-23",
      "equity_snapshot": {
-      "change_usd": -40.0,
-      "equity": 100060.0,
-      "kind": "account snapshot after the close (not the P&L of record)"
+      "change_usd": 1603.6299999999999,
+      "equity": 202888.77,
+      "kind": "capital plus the IBKR twin ledger's value at the official close, read at the twin's verify (the P&L of record once the collector writes it)"
      },
      "n_notes": 0,
      "orders": {
-      "fill_rate_shares": 1.0,
-      "n": 1,
-      "n_filled": 1,
+      "fill_rate_shares": null,
+      "n": 0,
+      "n_filled": 0,
       "n_partial": 0,
       "n_unfilled": 0
      },
      "positions": {
-      "gross_usd": 2000.0,
-      "gross_x": 0.01998800719568259,
-      "n": 2,
-      "n_long": 1,
-      "n_short": 1,
+      "gross_usd": 322000.0,
+      "gross_x": 1.5870765050229247,
+      "n": 23,
+      "n_long": 12,
+      "n_short": 11,
       "n_unpriced": 0,
-      "net_usd": 0.0,
-      "net_x": 0.0
+      "net_usd": 14000.0,
+      "net_x": 0.06900332630534456
      },
-     "record_source": "alpaca_eod_history",
+     "record_source": "ibkr_twin_ledger",
      "verdict": "PASS"
     }
    },
@@ -118,10 +170,10 @@
    },
    "start": {
     "label": "recorded",
-    "read_at": "2026-11-23T22:40:00Z",
-    "source": "cef/2026-11-17/STARTED (written before a session's first order)",
+    "read_at": "2026-12-23T23:00:00Z",
+    "source": "cef/2026-11-30/STARTED (written before a session's first order)",
     "value": {
-     "first_send": "2026-11-17"
+     "first_send": "2026-11-30"
     }
    },
    "title": "Fixed Income Book"
@@ -131,61 +183,118 @@
     "absent": "the official end-of-day history is this book's daily record"
    },
    "execution": {
-    "label": "broker-confirmed",
-    "read_at": "2026-11-23T22:40:00Z",
-    "source": "c4/tca.csv",
-    "value": {
-     "basis": "fills against the primary exchange's official close, notional-weighted; + is worse",
-     "rows": [
-      {
-       "date": "2026-11-20",
-       "fill_rate": 1.0,
-       "n_full": 1.0,
-       "n_orders": 1.0,
-       "slip_bp": -1.0
-      }
-     ]
-    }
+    "absent": "no fill-quality record is kept for this book yet"
    },
    "name": "c4",
    "official": {
     "label": "broker-confirmed",
     "read_at": "2026-11-21T08:40:04Z",
-    "source": "Alpaca end-of-day portfolio history, c4/eod_equity.csv (the P&L of record)",
+    "source": "capital plus the IBKR twin ledger P&L, c4/eod_equity.csv from 2026-12-02 (the P&L of record since its source changed), on a base of the ledger's value at the close of 2026-12-01 (the first row's equity less its change); the 2 earlier row(s) are the Alpaca record and are not joined",
     "value": {
-     "earlier": [],
-     "record_source": "alpaca_eod_history",
+     "earlier": [
+      {
+       "first": "2026-11-30",
+       "last": "2026-12-01",
+       "record_source": "alpaca_eod_history"
+      }
+     ],
+     "record_source": "ibkr_twin_ledger",
      "rows": [
       {
        "change_usd": null,
-       "date": "2026-11-17",
-       "equity": 0.0
+       "date": "2026-12-01",
+       "equity": 200000.0
       },
       {
-       "change_usd": 100000.0,
-       "date": "2026-11-18",
-       "equity": 100000.0
+       "change_usd": 479.71,
+       "date": "2026-12-02",
+       "equity": 200479.71
       },
       {
-       "change_usd": 400.0,
-       "date": "2026-11-19",
-       "equity": 100400.0
+       "change_usd": 66.37,
+       "date": "2026-12-03",
+       "equity": 200546.08
       },
       {
-       "change_usd": -100.0,
-       "date": "2026-11-20",
-       "equity": 100300.0
+       "change_usd": 250.73,
+       "date": "2026-12-04",
+       "equity": 200796.81
+      },
+      {
+       "change_usd": -95.25,
+       "date": "2026-12-07",
+       "equity": 200701.56
+      },
+      {
+       "change_usd": 121.6,
+       "date": "2026-12-08",
+       "equity": 200823.16
+      },
+      {
+       "change_usd": 268.47,
+       "date": "2026-12-09",
+       "equity": 201091.63
+      },
+      {
+       "change_usd": -430.97,
+       "date": "2026-12-10",
+       "equity": 200660.66
+      },
+      {
+       "change_usd": 514.68,
+       "date": "2026-12-11",
+       "equity": 201175.34
+      },
+      {
+       "change_usd": 172.77,
+       "date": "2026-12-14",
+       "equity": 201348.11
+      },
+      {
+       "change_usd": -533.5,
+       "date": "2026-12-15",
+       "equity": 200814.61
+      },
+      {
+       "change_usd": -411.01,
+       "date": "2026-12-16",
+       "equity": 200403.6
+      },
+      {
+       "change_usd": 363.91,
+       "date": "2026-12-17",
+       "equity": 200767.51
+      },
+      {
+       "change_usd": 489.33,
+       "date": "2026-12-18",
+       "equity": 201256.84
+      },
+      {
+       "change_usd": 96.89,
+       "date": "2026-12-21",
+       "equity": 201353.73
+      },
+      {
+       "change_usd": 788.17,
+       "date": "2026-12-22",
+       "equity": 202141.9
+      },
+      {
+       "change_usd": 452.66,
+       "date": "2026-12-23",
+       "equity": 202594.56
       }
      ],
-     "since": null
+     "since": "2026-12-02"
     }
    },
    "risk": {
     "label": "modelled",
     "read_at": "2026-11-21T10:45:00Z",
-    "source": "c4/reports/risk/2026-11-20.json (nightly risk report, report only)",
+    "source": "c4/reports/risk/2026-12-23.json (nightly risk report, report only)",
     "value": {
-     "asof": "2026-11-20",
+     "asof": "2026-12-23",
      "cap": 1.8,
      "gross": 1.5,
      "groups": {
@@ -202,35 +311,35 @@
    },
    "session": {
     "label": "broker-confirmed",
-    "read_at": "2026-11-20T22:30:00Z",
-    "source": "c4/2026-11-20/reconcile.json (written by the session's verify)",
+    "read_at": "2026-12-23T22:45:10Z",
+    "source": "twin/2026-12-23/verify.json (the IBKR twin's verify of the account, this book's ledger slugs only) and c4/2026-12-23/reconcile.json (the book's own verify, which stands down at Alpaca)",
     "value": {
      "close_basis": "official closing print (primary exchange)",
-     "date": "2026-11-20",
+     "date": "2026-12-23",
      "equity_snapshot": {
-      "change_usd": -40.0,
-      "equity": 100060.0,
-      "kind": "account snapshot after the close (not the P&L of record)"
+      "change_usd": 452.65999999999985,
+      "equity": 202594.56,
+      "kind": "capital plus the IBKR twin ledger's value at the official close, read at the twin's verify (the P&L of record once the collector writes it)"
      },
      "n_notes": 0,
      "orders": {
-      "fill_rate_shares": 1.0,
-      "n": 1,
-      "n_filled": 1,
+      "fill_rate_shares": null,
+      "n": 0,
+      "n_filled": 0,
       "n_partial": 0,
       "n_unfilled": 0
      },
      "positions": {
-      "gross_usd": 2000.0,
-      "gross_x": 0.01998800719568259,
-      "n": 2,
-      "n_long": 1,
-      "n_short": 1,
+      "gross_usd": 232000.0,
+      "gross_x": 1.1451442723832268,
+      "n": 29,
+      "n_long": 15,
+      "n_short": 14,
       "n_unpriced": 0,
-      "net_usd": 0.0,
-      "net_x": 0.0
+      "net_usd": 8000.0,
+      "net_x": 0.0394877335304561
      },
-     "record_source": "alpaca_eod_history",
+     "record_source": "ibkr_twin_ledger",
      "verdict": "PASS"
     }
    },
@@ -239,98 +348,701 @@
    },
    "start": {
     "label": "recorded",
-    "read_at": "2026-11-23T22:40:00Z",
-    "source": "c4/2026-11-19/STARTED (written before a session's first order)",
+    "read_at": "2026-12-23T23:00:00Z",
+    "source": "c4/2026-11-30/STARTED (written before a session's first order)",
     "value": {
-     "first_send": "2026-11-19"
+     "first_send": "2026-11-30"
     }
    },
    "title": "Equity Cross-Asset Book"
   },
   {
    "after_close": {
-    "label": "broker-confirmed",
-    "read_at": "2026-11-23T22:35:04Z",
-    "source": "events/<day>/verify.json (account equity after each close)",
-    "value": {
-     "kind": "account equity read by verify after each close (not the end-of-day history)",
-     "rows": [
-      {
-       "change_usd": null,
-       "date": "2026-11-20",
-       "equity": 100000.0
-      },
-      {
-       "change_usd": 10.0,
-       "date": "2026-11-23",
-       "equity": 100010.0
-      }
-     ]
-    }
+    "UNMEASURED": "events after-close readings: 2026-11-30: a traded session has no verify.json"
    },
    "execution": {
     "absent": "no fill-quality record is kept for this book yet"
    },
    "name": "events",
    "official": {
-    "absent": "no end-of-day equity history is recorded for this account yet"
+    "label": "broker-confirmed",
+    "read_at": "2026-11-21T08:40:04Z",
+    "source": "capital plus the IBKR twin ledger P&L, events/eod_equity.csv from 2026-12-02 (the P&L of record since its source changed), on a base of the ledger's value at the close of 2026-12-01 (the first row's equity less its change); the 2 earlier row(s) are the Alpaca record and are not joined",
+    "value": {
+     "earlier": [
+      {
+       "first": "2026-11-30",
+       "last": "2026-12-01",
+       "record_source": "alpaca_eod_history"
+      }
+     ],
+     "record_source": "ibkr_twin_ledger",
+     "rows": [
+      {
+       "change_usd": null,
+       "date": "2026-12-01",
+       "equity": 300000.0
+      },
+      {
+       "change_usd": -413.2,
+       "date": "2026-12-02",
+       "equity": 299586.8
+      },
+      {
+       "change_usd": 413.26,
+       "date": "2026-12-03",
+       "equity": 300000.06
+      },
+      {
+       "change_usd": -495.18,
+       "date": "2026-12-04",
+       "equity": 299504.88
+      },
+      {
+       "change_usd": -3.91,
+       "date": "2026-12-07",
+       "equity": 299500.97
+      },
+      {
+       "change_usd": 544.66,
+       "date": "2026-12-08",
+       "equity": 300045.63
+      },
+      {
+       "change_usd": -187.99,
+       "date": "2026-12-09",
+       "equity": 299857.64
+      },
+      {
+       "change_usd": 233.34,
+       "date": "2026-12-10",
+       "equity": 300090.98
+      },
+      {
+       "change_usd": -331.64,
+       "date": "2026-12-11",
+       "equity": 299759.34
+      },
+      {
+       "change_usd": 809.71,
+       "date": "2026-12-14",
+       "equity": 300569.05
+      },
+      {
+       "change_usd": 558.39,
+       "date": "2026-12-15",
+       "equity": 301127.44
+      },
+      {
+       "change_usd": -60.49,
+       "date": "2026-12-16",
+       "equity": 301066.95
+      },
+      {
+       "change_usd": -121.82,
+       "date": "2026-12-17",
+       "equity": 300945.13
+      },
+      {
+       "change_usd": 438.89,
+       "date": "2026-12-18",
+       "equity": 301384.02
+      },
+      {
+       "change_usd": -356.31,
+       "date": "2026-12-21",
+       "equity": 301027.71
+      },
+      {
+       "change_usd": 172.24,
+       "date": "2026-12-22",
+       "equity": 301199.95
+      },
+      {
+       "change_usd": -201.9,
+       "date": "2026-12-23",
+       "equity": 300998.05
+      }
+     ],
+     "since": "2026-12-02"
+    }
    },
    "risk": {
     "absent": "no nightly risk report is scheduled for this book"
    },
    "session": {
     "label": "broker-confirmed",
-    "read_at": "2026-11-23T22:35:04Z",
-    "source": "events/2026-11-23/verify.json (written by the event book's verify)",
+    "read_at": "2026-12-23T22:45:10Z",
+    "source": "twin/2026-12-23/verify.json (the IBKR twin's verify of the account, this book's ledger slugs only) and events/2026-12-23/verify.json (the book's own verify, which stands down at Alpaca)",
     "value": {
-     "close_basis": "daily bar close (consolidated feed)",
-     "date": "2026-11-23",
+     "close_basis": "official closing print (primary exchange)",
+     "date": "2026-12-23",
      "equity_snapshot": {
-      "change_usd": 10.0,
-      "equity": 100010.0,
-      "kind": "account snapshot at verify (not the P&L of record)"
+      "change_usd": -201.89999999999998,
+      "equity": 300998.05,
+      "kind": "capital plus the IBKR twin ledger's value at the official close, read at the twin's verify (the P&L of record once the collector writes it)"
      },
      "n_notes": 0,
      "orders": {
-      "fill_rate_shares": 1.0,
-      "n": 1,
-      "n_filled": 1,
+      "fill_rate_shares": null,
+      "n": 0,
+      "n_filled": 0,
       "n_partial": 0,
       "n_unfilled": 0
      },
      "positions": {
-      "gross_usd": 210.0,
-      "gross_x": 0.0020997900209979003,
-      "n": 1,
-      "n_long": 0,
-      "n_short": 1,
+      "gross_usd": 315000.0,
+      "gross_x": 1.046518407677392,
+      "n": 37,
+      "n_long": 19,
+      "n_short": 18,
       "n_unpriced": 0,
-      "net_usd": -210.0,
-      "net_x": -0.0020997900209979003
+      "net_usd": -1000.0,
+      "net_x": -0.003322280659293308
      },
-     "record_source": "alpaca_eod_history",
+     "record_source": "ibkr_twin_ledger",
      "verdict": "PASS"
     }
    },
    "sleeves": {
-    "absent": "the book's record at IBKR has not begun"
+    "label": "broker-confirmed",
+    "read_at": "2026-12-23T22:45:10Z",
+    "source": "twin/<day>/verify.json slug_pnl, less the base session 2026-12-01's, and the ledger's holdings, for every session of the record from 2026-12-02",
+    "value": {
+     "basis": "the IBKR twin's ledger at the primary exchange's official close",
+     "rows": [
+      {
+       "capital_usd": null,
+       "date": "2026-12-02",
+       "day_change": -4.08,
+       "n_names": 12,
+       "pnl": -4.08,
+       "slug": "cef_exdate_after"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-02",
+       "day_change": -167.79,
+       "n_names": 13,
+       "pnl": -167.79,
+       "slug": "pead_small_long"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-02",
+       "day_change": -241.33,
+       "n_names": 9,
+       "pnl": -241.33,
+       "slug": "specdiv_wait"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-02",
+       "day_change": -0.0,
+       "n_names": 3,
+       "pnl": -0.0,
+       "slug": "uit_termination"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-03",
+       "day_change": 231.84,
+       "n_names": 12,
+       "pnl": 227.76,
+       "slug": "cef_exdate_after"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-03",
+       "day_change": 88.41,
+       "n_names": 13,
+       "pnl": -79.38,
+       "slug": "pead_small_long"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-03",
+       "day_change": 55.93000000000001,
+       "n_names": 9,
+       "pnl": -185.4,
+       "slug": "specdiv_wait"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-03",
+       "day_change": 37.08,
+       "n_names": 3,
+       "pnl": 37.08,
+       "slug": "uit_termination"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-04",
+       "day_change": -110.30999999999999,
+       "n_names": 12,
+       "pnl": 117.45,
+       "slug": "cef_exdate_after"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-04",
+       "day_change": -272.5,
+       "n_names": 13,
+       "pnl": -351.88,
+       "slug": "pead_small_long"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-04",
+       "day_change": -174.01000000000002,
+       "n_names": 9,
+       "pnl": -359.41,
+       "slug": "specdiv_wait"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-04",
+       "day_change": 61.64,
+       "n_names": 3,
+       "pnl": 98.72,
+       "slug": "uit_termination"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-07",
+       "day_change": -265.46,
+       "n_names": 12,
+       "pnl": -148.01,
+       "slug": "cef_exdate_after"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-07",
+       "day_change": 367.09,
+       "n_names": 13,
+       "pnl": 15.21,
+       "slug": "pead_small_long"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-07",
+       "day_change": -87.63999999999999,
+       "n_names": 9,
+       "pnl": -447.05,
+       "slug": "specdiv_wait"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-07",
+       "day_change": -17.900000000000006,
+       "n_names": 3,
+       "pnl": 80.82,
+       "slug": "uit_termination"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-08",
+       "day_change": -38.140000000000015,
+       "n_names": 12,
+       "pnl": -186.15,
+       "slug": "cef_exdate_after"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-08",
+       "day_change": 405.29,
+       "n_names": 13,
+       "pnl": 420.5,
+       "slug": "pead_small_long"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-08",
+       "day_change": 208.61,
+       "n_names": 9,
+       "pnl": -238.44,
+       "slug": "specdiv_wait"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-08",
+       "day_change": -31.099999999999994,
+       "n_names": 3,
+       "pnl": 49.72,
+       "slug": "uit_termination"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-09",
+       "day_change": 136.47,
+       "n_names": 12,
+       "pnl": -49.68,
+       "slug": "cef_exdate_after"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-09",
+       "day_change": -204.23,
+       "n_names": 13,
+       "pnl": 216.27,
+       "slug": "pead_small_long"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-09",
+       "day_change": -167.39999999999998,
+       "n_names": 9,
+       "pnl": -405.84,
+       "slug": "specdiv_wait"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-09",
+       "day_change": 47.17,
+       "n_names": 3,
+       "pnl": 96.89,
+       "slug": "uit_termination"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-10",
+       "day_change": 1.3500000000000014,
+       "n_names": 12,
+       "pnl": -48.33,
+       "slug": "cef_exdate_after"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-10",
+       "day_change": 217.62999999999997,
+       "n_names": 13,
+       "pnl": 433.9,
+       "slug": "pead_small_long"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-10",
+       "day_change": 9.289999999999964,
+       "n_names": 9,
+       "pnl": -396.55,
+       "slug": "specdiv_wait"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-10",
+       "day_change": 5.069999999999993,
+       "n_names": 3,
+       "pnl": 101.96,
+       "slug": "uit_termination"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-11",
+       "day_change": -111.11,
+       "n_names": 12,
+       "pnl": -159.44,
+       "slug": "cef_exdate_after"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-11",
+       "day_change": -380.15999999999997,
+       "n_names": 13,
+       "pnl": 53.74,
+       "slug": "pead_small_long"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-11",
+       "day_change": 258.78,
+       "n_names": 9,
+       "pnl": -137.77,
+       "slug": "specdiv_wait"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-11",
+       "day_change": -99.14999999999999,
+       "n_names": 3,
+       "pnl": 2.81,
+       "slug": "uit_termination"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-14",
+       "day_change": -124.80000000000001,
+       "n_names": 12,
+       "pnl": -284.24,
+       "slug": "cef_exdate_after"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-14",
+       "day_change": 408.37,
+       "n_names": 13,
+       "pnl": 462.11,
+       "slug": "pead_small_long"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-14",
+       "day_change": 421.75,
+       "n_names": 9,
+       "pnl": 283.98,
+       "slug": "specdiv_wait"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-14",
+       "day_change": 104.39,
+       "n_names": 3,
+       "pnl": 107.2,
+       "slug": "uit_termination"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-15",
+       "day_change": 17.069999999999993,
+       "n_names": 12,
+       "pnl": -267.17,
+       "slug": "cef_exdate_after"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-15",
+       "day_change": 537.37,
+       "n_names": 13,
+       "pnl": 999.48,
+       "slug": "pead_small_long"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-15",
+       "day_change": -160.46000000000004,
+       "n_names": 9,
+       "pnl": 123.52,
+       "slug": "specdiv_wait"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-15",
+       "day_change": 164.41000000000003,
+       "n_names": 3,
+       "pnl": 271.61,
+       "slug": "uit_termination"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-16",
+       "day_change": -281.47999999999996,
+       "n_names": 12,
+       "pnl": -548.65,
+       "slug": "cef_exdate_after"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-16",
+       "day_change": 143.5,
+       "n_names": 13,
+       "pnl": 1142.98,
+       "slug": "pead_small_long"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-16",
+       "day_change": 148.88,
+       "n_names": 9,
+       "pnl": 272.4,
+       "slug": "specdiv_wait"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-16",
+       "day_change": -71.39000000000001,
+       "n_names": 3,
+       "pnl": 200.22,
+       "slug": "uit_termination"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-17",
+       "day_change": 292.08,
+       "n_names": 12,
+       "pnl": -256.57,
+       "slug": "cef_exdate_after"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-17",
+       "day_change": -326.9200000000001,
+       "n_names": 13,
+       "pnl": 816.06,
+       "slug": "pead_small_long"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-17",
+       "day_change": -89.40999999999997,
+       "n_names": 9,
+       "pnl": 182.99,
+       "slug": "specdiv_wait"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-17",
+       "day_change": 2.430000000000007,
+       "n_names": 3,
+       "pnl": 202.65,
+       "slug": "uit_termination"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-18",
+       "day_change": 40.06,
+       "n_names": 12,
+       "pnl": -216.51,
+       "slug": "cef_exdate_after"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-18",
+       "day_change": 146.73000000000002,
+       "n_names": 13,
+       "pnl": 962.79,
+       "slug": "pead_small_long"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-18",
+       "day_change": 215.98000000000002,
+       "n_names": 9,
+       "pnl": 398.97,
+       "slug": "specdiv_wait"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-18",
+       "day_change": 36.120000000000005,
+       "n_names": 3,
+       "pnl": 238.77,
+       "slug": "uit_termination"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-21",
+       "day_change": 75.19999999999999,
+       "n_names": 12,
+       "pnl": -141.31,
+       "slug": "cef_exdate_after"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-21",
+       "day_change": -330.64,
+       "n_names": 13,
+       "pnl": 632.15,
+       "slug": "pead_small_long"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-21",
+       "day_change": -144.72000000000003,
+       "n_names": 9,
+       "pnl": 254.25,
+       "slug": "specdiv_wait"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-21",
+       "day_change": 43.849999999999994,
+       "n_names": 3,
+       "pnl": 282.62,
+       "slug": "uit_termination"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-22",
+       "day_change": 461.66,
+       "n_names": 12,
+       "pnl": 320.35,
+       "slug": "cef_exdate_after"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-22",
+       "day_change": 46.48000000000002,
+       "n_names": 13,
+       "pnl": 678.63,
+       "slug": "pead_small_long"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-22",
+       "day_change": -234.65,
+       "n_names": 9,
+       "pnl": 19.6,
+       "slug": "specdiv_wait"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-22",
+       "day_change": -101.25,
+       "n_names": 3,
+       "pnl": 181.37,
+       "slug": "uit_termination"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-23",
+       "day_change": 44.40999999999997,
+       "n_names": 12,
+       "pnl": 364.76,
+       "slug": "cef_exdate_after"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-23",
+       "day_change": -50.42999999999995,
+       "n_names": 13,
+       "pnl": 628.2,
+       "slug": "pead_small_long"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-23",
+       "day_change": -124.19,
+       "n_names": 9,
+       "pnl": -104.59,
+       "slug": "specdiv_wait"
+      },
+      {
+       "capital_usd": null,
+       "date": "2026-12-23",
+       "day_change": -71.69,
+       "n_names": 3,
+       "pnl": 109.68,
+       "slug": "uit_termination"
+      }
+     ],
+     "since": "2026-12-02"
+    }
    },
    "start": {
     "label": "recorded",
-    "read_at": "2026-11-23T22:40:00Z",
-    "source": "events/2026-11-23/STARTED (written before a session's first order)",
+    "read_at": "2026-12-23T23:00:00Z",
+    "source": "events/2026-11-30/STARTED (written before a session's first order)",
     "value": {
-     "first_send": "2026-11-23"
+     "first_send": "2026-11-30"
     }
    },
    "title": "Event Book"
   }
  ],
- "exported_at_utc": "2026-11-23T23:20:00Z",
+ "exported_at_utc": "2026-12-23T23:20:00Z",
  "schema_version": "0.4",
  "shadow": {
   "label": "simulated",
-  "read_at": "2026-11-23T22:40:00Z",
+  "read_at": "2026-12-23T23:00:00Z",
   "source": "shadow runner SCOREBOARD.md",
   "value": {
    "asof": "2026-11-20",

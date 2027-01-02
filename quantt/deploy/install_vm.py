@@ -749,6 +749,13 @@ TWIN_UNIT_FILES = (
     "quantt-twin-secret.service", "quantt-ibgw-watchdog.service", "quantt-ibgw-watchdog.timer") + tuple(
     f"quantt-twin-{job}.{kind}" for job in ("send", "verify", "probe", "feed-close", "feed-evening")
     for kind in ("service", "timer"))
+# The twin's own switch (quantt/deploy/install_twin_switch.sh, docs/RUNBOOK.md 9.11): the job that may turn the paper
+# send on for a session, and the ones that turn it off. Pinned to that script by quantt/deploy/tests/test_twin_switch.py.
+TWIN_SWITCH_UNIT_FILES = tuple(f"quantt-twin-switch{part}" for part in (
+    ".service", ".timer", "-failed.service", "-off.service", "-off.timer", "-boot.service"))
+# The daily check's question and its answer (the same installer's `ask` step, docs/RUNBOOK.md 9.12): pinned by
+# test_the_units_ask_and_look_at_the_hours_the_job_allows.
+TWIN_ASK_UNIT_FILES = ("quantt-twin-ask.service", "quantt-twin-ask.timer", "quantt-twin-look.service", "quantt-twin-look.timer")
 # Pinned to bootstrap_ibgw.sh's FW_UNIT by test_twin_bootstrap_unit_is_the_one_the_bootstrap_writes.
 TWIN_BOOTSTRAP_UNIT_FILES = ("quantt-ibgw-firewall.service",)
 
@@ -1188,8 +1195,8 @@ def dormant_overrides(run_cmd: Callable, layout: "Layout", units=ALL_UNIT_FILES,
     # shadow/deploy/install_shadow_vm.sh (RUNBOOK 8.10), which runs its own daemon-reload.
     # They are ours too. See SHADOW_UNIT_FILES for what refusing them cost.
     known = (set(units) | set(REPORT_UNIT_FILES) | set(SHADOW_UNIT_FILES) | set(EVENTS_UNIT_FILES)
-             | set(SITE_UNIT_FILES) | set(C4_FEED_UNIT_FILES) | set(TWIN_UNIT_FILES)
-             | set(TWIN_BOOTSTRAP_UNIT_FILES))
+             | set(SITE_UNIT_FILES) | set(C4_FEED_UNIT_FILES) | set(TWIN_UNIT_FILES) | set(TWIN_SWITCH_UNIT_FILES)
+             | set(TWIN_BOOTSTRAP_UNIT_FILES) | set(TWIN_ASK_UNIT_FILES))
     for d in roots if unexpected_prefixes else ():
         for f in sorted(d.glob("*")) if d.is_dir() else ():
             if (f.name.startswith(unexpected_prefixes) and f.suffix in (".service", ".timer")

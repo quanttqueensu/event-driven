@@ -1,4 +1,4 @@
-"""`python3 -m quantt.twin {probe,epoch,send,approve,verify,compare,cancel-open,feed,flex-check,flex-read,check-books-clone}`
+"""`python3 -m quantt.twin {probe,epoch,send,approve,packet,verify,compare,cancel-open,feed,flex-check,flex-read,check-books-clone}`
 (quantt/twin/__init__.py).
 
 Environment (every one required where the phase reads it; none has a default):
@@ -63,6 +63,8 @@ def main(argv=None) -> int:
     a.add_argument("--session", type=dt.date.fromisoformat, required=True,
                    help="YYYY-MM-DD: the session this list is approved for (required; no default)")
     a.add_argument("--sha", required=True)
+    pk = sub.add_parser("packet", help="the last dry send's list and what explains it, one line; no broker (packet.py)")
+    pk.add_argument("--sha", required=True)
     v = sub.add_parser("verify")
     v.add_argument("--date", type=dt.date.fromisoformat, default=None)
     c = sub.add_parser("compare")
@@ -72,8 +74,9 @@ def main(argv=None) -> int:
     for name in ("flex-check", "flex-read"):
         f = sub.add_parser(name, help="IBKR's Flex statement for one day (quantt/twin/flex.py); read-only")
         f.add_argument("--date", type=dt.date.fromisoformat, required=True)
-    cb = sub.add_parser("check-books-clone", help="read the books' clone's book files as the send does "
-                        "(run.check_books_clone); read-only, no network, no state; the twin installer's check")
+    cb = sub.add_parser("check-books-clone", help="read the books' clone's book files (run.check_books_clone) and "
+                        "this tree's ops/twin/residues.json as the send does; read-only, no network, no state; the "
+                        "twin installer's check")
     cb.add_argument("--clone", required=True)
     fd = sub.add_parser("feed", help="B10: read-only IBKR bars (and intraday quotes) into the feed directory")
     fd.add_argument("--slot", required=True, choices=("after-close", "evening", "intraday"))
@@ -95,9 +98,14 @@ def main(argv=None) -> int:
         return feed.run(fdeps, slot=args.slot, require_sandbox=args.require_sandbox)
     if args.cmd == "check-books-clone":
         from pathlib import Path
+        from quantt.twin import residues
         from quantt.twin import run as trun
         try:
             got = trun.check_books_clone(Path(args.clone))
+            # An entry without its figure refuses every send, so the release that carries one is refused here,
+            # before the twin's clone moves to it (2026-12-24; docs/RUNBOOK.md 9.10).
+            got["residues"] = {s: e["shares"] for s, e in residues.load().items()}
+            got["stock_distributions"] = {s: str(e["shares"]) for s, e in residues.load_stock_distributions().items()}
         except Exception as e:           # any refusal: named, exit 1 (the installer dies on it)
             print(f"FAIL check-books-clone {args.clone}: {type(e).__name__}: {e}")
             return 1
@@ -111,6 +119,13 @@ def main(argv=None) -> int:
             return fn(env, rec.state_dir_from_env(env), args.date, out=sys.stdout)
         except Exception as e:  # noqa: BLE001 -- named, exit FAIL; the message never holds the token
             print(f"{args.date} FAIL {args.cmd}: {type(e).__name__}: {e}")
+            return 20
+    if args.cmd == "packet":
+        from quantt.twin import packet
+        try:
+            return packet.show(env, sha=args.sha, out=sys.stdout)
+        except Exception as e:  # noqa: BLE001 -- by type alone: a message could hold what a record holds
+            print(f"FAIL packet: {type(e).__name__}{': ' + str(e) if str(e).startswith('packet: ') else ''}")
             return 20
     if args.cmd == "compare":
         from quantt.session import records as rec

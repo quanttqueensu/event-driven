@@ -17,6 +17,13 @@
       "slug": "events/cef_exdate_after and events/cef_exdate_before_after",
       "corporate_action": "Tri-Continental Corporation's 2026 capital-gain distribution, $2.3050 a share, paid in shares unless the holder elects cash; record and ex-date 2026-12-14, paid 2026-12-22 (the fund's 8-K, exhibit 99.1, d50726dex991.htm [S]). The twin held 17 at the record date; 17 x 2.3050 / 29.15 (TY's official close of 2026-12-14) = 1.3443, IBKR's figure over the ledger's 6 [V]",
       "ruling": "team lead 2026-12-23: hold back only TY, so the other names can trade"
+    },
+    "STK": {
+      "shares": "-65.7144",
+      "since": "2026-12-28",
+      "slug": "in the private record (desk/DECISIONS.md)",
+      "corporate_action": "Columbia Seligman Premium Technology Growth Fund's special distribution of 2026, $13.2298 a share, paid in shares unless a holder on the record date, 2026-12-02, elected cash by 2026-12-16; paid 2026-12-22, with due bills until that day's close, so the ex-date is 2026-12-23. The release gives neither the price of the shares nor what happens to fractions; the closes were 51.32 on 2026-12-22, the last day with the distribution, and 39.09 on 2026-12-23. The fund's release of 2026-11-20, read 2026-12-24 at https://finance.yahoo.com/markets/stocks/articles/columbia-seligman-premium-technology-growth-191100413.html [V]",
+      "ruling": "paper only: docs/RUNBOOK.md 9.10, STK at the price the fund's filed plan fixes; in force on the team lead's yes to that rule, desk/DECISIONS.md, 2026-12-28"
     }
   }
 }

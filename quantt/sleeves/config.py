@@ -66,6 +66,10 @@ are notes and are ignored.
                        runner exactly as before. From `from` the book trades at IBKR: PLAN sizes
                        from the twin's ledger, SEND and VERIFY stand down. Checked by
                        quantt/session/switch.py `parse` (OPTIONAL below), not here.
+  crash_budget         OPTIONAL: {mode, sleeves, limit_frac, book_usd, other_loss_usd, sleeve_loss, table}, every
+                       key required, none defaulted (quantt/sleeves/crash_budget.py says what each means). ABSENT =
+                       no budget, the runner exactly as before. mode "record" writes the figures to plan.json and
+                       changes no order; "apply" cuts the named sleeves' new buys.
 """
 from __future__ import annotations
 
@@ -83,7 +87,9 @@ REQUIRED = ("book", "sleeves", "min_order_usd", "max_gross_x_equity", "max_name_
 # file: this module may import nothing but the standard library (test_promote's AST test), and
 # one parser for the key keeps the three readers from disagreeing. Not a field of `Config`: no
 # number here sizes from it, and promote.py never reads it.
-OPTIONAL = ("broker",)
+OPTIONAL = ("broker", "crash_budget")
+CRASH_BUDGET_KEYS = ("mode", "sleeves", "limit_frac", "book_usd", "other_loss_usd", "sleeve_loss", "table")
+CRASH_BUDGET_MODES = ("record", "apply")
 SLEEVE_KEYS = ("slug", "family", "full_capital_usd", "backtest_vol_annual", "capital_usd", "enabled")
 OPTIONAL_SLEEVE_KEYS = ("modelled_fill_cost_bp", "promotion_waived")   # absent = not set; see the docstring
 # execution.bp_shortfall, as the core book's json spells it (quantt/session/run.py execution_for).
@@ -117,6 +123,17 @@ class Sleeve:
 
 
 @dataclass(frozen=True)
+class CrashBudget:
+    mode: str                 # "record": write the figures only; "apply": cut the buys
+    sleeves: tuple            # the slugs whose new buys are cut
+    limit_frac: float         # the largest loss allowed in the week, as a fraction of book_usd
+    book_usd: float           # the whole paper book: Core, C4 and this one
+    other_loss_usd: float     # what this book's other sleeves lose in the week
+    sleeve_loss: float        # what a dollar of the budgeted sleeves loses in the week
+    table: str                # a file beside the book file: each Core and C4 fund's return in the week
+
+
+@dataclass(frozen=True)
 class Config:
     book: str
     sleeves: tuple            # of Sleeve, in file order
@@ -128,6 +145,7 @@ class Config:
     window_minutes_before_close: tuple   # (first, last), e.g. (8, 2)
     bp_shortfall: str = "refuse"         # execution.bp_shortfall; absent = "refuse", today's send
     bp_fit_fraction: float | None = None  # execution.bp_fit_fraction; required with "scale"
+    crash_budget: CrashBudget | None = None    # absent = no budget
 
     def sleeve(self, slug: str) -> Sleeve:
         for s in self.sleeves:
@@ -150,6 +168,29 @@ def _int(path, key, v) -> int:
     if isinstance(v, bool) or not isinstance(v, int) or v <= 0:
         raise ConfigError(f"{path}: {key} must be a positive whole number, got {v!r}")
     return v
+
+
+def _crash_budget(path, raw: dict, slugs: set) -> CrashBudget | None:
+    """The `crash_budget` block, or None when the key is absent. Raises on a missing or unknown key."""
+    if "crash_budget" not in raw:
+        return None
+    b = raw["crash_budget"]
+    keys = {k for k in b if not k.startswith("_")} if isinstance(b, dict) else None
+    if keys != set(CRASH_BUDGET_KEYS):
+        raise ConfigError(f"{path}: crash_budget must have exactly the keys {list(CRASH_BUDGET_KEYS)}, or the key be deleted")
+    if b["mode"] not in CRASH_BUDGET_MODES:
+        raise ConfigError(f"{path}: crash_budget.mode {b['mode']!r} is not one of {list(CRASH_BUDGET_MODES)}")
+    sl = b["sleeves"]
+    if not isinstance(sl, list) or not sl or len(set(map(str, sl))) != len(sl) or not all(x in slugs for x in sl):
+        raise ConfigError(f"{path}: crash_budget.sleeves {sl!r} must name sleeves of this file, once each")
+    for k in ("limit_frac", "sleeve_loss"):
+        if _num(path, f"crash_budget.{k}", b[k]) >= 1:
+            raise ConfigError(f"{path}: crash_budget.{k} is a fraction below 1, got {b[k]!r}")
+    if not isinstance(b["table"], str) or not re.fullmatch(r"[a-z0-9_-]+\.csv", b["table"]):
+        raise ConfigError(f"{path}: crash_budget.table {b['table']!r} must be a csv file name beside this file")
+    return CrashBudget(b["mode"], tuple(sl), float(b["limit_frac"]), _num(path, "crash_budget.book_usd", b["book_usd"]),
+                       _num(path, "crash_budget.other_loss_usd", b["other_loss_usd"], positive=False),
+                       float(b["sleeve_loss"]), b["table"])
 
 
 def load(path: Path) -> Config:
@@ -222,4 +263,5 @@ def load(path: Path) -> Config:
                   max_stale_sessions=_int(path, "max_stale_sessions", raw["max_stale_sessions"]),
                   max_orders=_int(path, "max_orders", raw["max_orders"]),
                   window_minutes_before_close=(w[0], w[1]), bp_shortfall=short,
-                  bp_fit_fraction=None if frac is None else float(frac))
+                  bp_fit_fraction=None if frac is None else float(frac),
+                  crash_budget=_crash_budget(path, raw, seen))

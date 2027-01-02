@@ -36,6 +36,7 @@ from scripts.cef import c4_paper_benchmark as bm
 from src.deploy import registry
 from src.deploy.sleeve import MarketState
 from src.deploy.sleeves import cef_discount as cefmod
+from src.deploy.tests import c4_v5
 
 REPO = bm.REPO
 LO, HI = pd.Timestamp("2003-07-01"), pd.Timestamp("2007-06-29")   # a short real panel: holds and trades
@@ -44,6 +45,17 @@ STEP = 7     # odd, so the compared sessions alternate in parity and the 2-day c
 needs_families = pytest.mark.skipif(
     not all((c4.FAM_DIR / f"{f}.parquet").exists() for f in bm.FAMILY_FILES),
     reason="data/cef_families/ absent (data/ is gitignored); the spec, registry and rule tests still run")
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _on_v5(tmp_path_factory):
+    """The benchmark and its committed output are of v5, C4 before its hedge: its panels hold no AMLP, so on the
+    live spec the sleeve refuses by name. These tests hold the script to v5's exact bytes (c4_v5 checks the hash)."""
+    p = c4_v5.v5_file(tmp_path_factory.mktemp("c4_v5"))
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(bm, "SPEC_PATH", p)
+        mp.setattr(bm.load_spec, "__defaults__", (p,))
+        yield
 
 
 def _spec():

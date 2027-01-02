@@ -129,8 +129,88 @@ def make_state(root: Path) -> tuple:
 SOURCE_TWIN = "ibkr_twin_ledger"          # export.SOURCE_TWIN (pinned in test_build)
 
 
+# ------------------------------------------------------------------ the record at IBKR --
+# The state directory as it is since every book moved to the IBKR twin (2 Dec 2026), for the committed
+# sample snapshot (dashboard/fixtures/make_fixture.py), so a local build shows the page visitors see. The
+# file shapes are those test_export_ibkr.py documents: the collector's eod_equity.csv and
+# eod_equity_sources.json, and the twin's day directory. Every number is invented: the P&L comes from a
+# seeded generator, the names are SYN00, SYN01, ... and every capital is a round figure that no book has.
+IBKR_BASE_DAY = "2026-12-01"
+IBKR_DAYS = tuple(f"2026-12-{d:02d}" for d in (2, 3, 4, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23))
+IBKR_FILE_TIME = 1798066800         # 2026-12-23T23:00:00Z
+IBKR_CAPITAL = {"cef": 200000.0, "c4": 200000.0, "events": 300000.0}
+# slug: (names long, names short, shares each, daily P&L scale); every name closes at $20
+IBKR_SLUGS = {"cef": (12, 11, 700, 600.0), "c4": (15, 14, 400, 600.0),
+              "events/cef_exdate_after": (0, 12, 500, 250.0), "events/pead_small_long": (13, 0, 450, 350.0),
+              "events/specdiv_wait": (4, 5, 300, 200.0), "events/uit_termination": (2, 1, 400, 100.0)}
+
+
+def make_ibkr_state(root: Path) -> tuple:
+    """(state root, scoreboard path): the three books, traded at IBKR from 2 to 23 Dec 2026."""
+    import random
+    rng = random.Random(20261202)
+    st = root / "quantt_state"
+
+    def write(p: Path, obj) -> None:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(obj if isinstance(obj, str) else json.dumps(obj))
+
+    of = lambda slug: slug.split("/")[0]                                       # noqa: E731
+    ledger, targets, k = {}, {}, 0
+    for slug, (n_long, n_short, sh, _) in IBKR_SLUGS.items():
+        names = {f"SYN{k + i:02d}": (sh if i < n_long else -sh) for i in range(n_long + n_short)}
+        k += len(names)
+        ledger[slug] = {"shares": names, "cash": 0.0, "stale_sessions": 0}
+        targets[slug] = names
+    closes = {s: 20.0 for r in ledger.values() for s in r["shares"]}
+    levels = {IBKR_BASE_DAY: {s: 0.0 for s in IBKR_SLUGS}}
+    prev = IBKR_BASE_DAY
+    for d in IBKR_DAYS:
+        levels[d] = {s: round(levels[prev][s] + rng.gauss(0.05 * v[3], v[3]), 2) for s, v in IBKR_SLUGS.items()}
+        prev = d
+    for d, lv in levels.items():
+        t = st / "twin" / d
+        write(t / "verify.json", {"session_date": d, "ok": True, "reason": "x", "started": True, "ledger_applied": True,
+                                  "read_at": f"{d}T17:45:10-05:00", "slug_pnl": lv, "bookings": [], "fails": [],
+                                  "notes": [], "official_closes": closes, "official_close_gaps": {}})
+        write(t / "ledger_before.json", {"version": 1, "session": d, "sleeves": ledger})
+        write(t / "STARTED", {"session_date": d, "orders": [], "slugs": [
+            {"slug": s, "action": "decided", "why": "", "targets": tg, "dropped": []} for s, tg in targets.items()]})
+    last = IBKR_DAYS[-1]
+    for book, cap in IBKR_CAPITAL.items():
+        d = st / book
+        eq = {day: cap + sum(v for s, v in lv.items() if of(s) == book) for day, lv in levels.items()}
+        rows, p = [("2026-11-30", cap, None), (IBKR_BASE_DAY, cap, 0.0)], IBKR_BASE_DAY
+        for day in IBKR_DAYS:
+            rows.append((day, round(eq[day], 2), round(eq[day] - eq[p], 2)))
+            p = day
+        write(d / "eod_equity.csv", eod(rows))
+        write(d / "eod_equity_sources.json", {"file": "eod_equity.csv", "segments": [
+            {"source": "alpaca_eod_history", "label": "Alpaca end-of-day history", "first": "2026-11-30",
+             "last": IBKR_BASE_DAY, "opened_utc": None},
+            {"source": SOURCE_TWIN, "label": "capital plus the IBKR twin ledger P&L", "first": IBKR_DAYS[0],
+             "last": None, "opened_utc": "2026-12-02T23:10:00+00:00", "book": book, "capital_usd": cap}]})
+        write(d / "2026-11-30" / "STARTED", "{}")
+        br = {"name": "ibkr", "from": IBKR_DAYS[0], "session_date": last, "capital_usd": cap}
+        write(d / last / "plan.json", {"book": book, "session_date": last, "asof": IBKR_DAYS[-2], "broker": br})
+        own = f"AT IBKR: this book trades at IBKR from {IBKR_DAYS[0]}; nothing was sent from Alpaca"
+        if book == "events":
+            write(d / last / "verify.json", {"session_date": last, "book": book, "ok": True, "reason": own, "orders": [],
+                                             "fills": [], "problems": [], "fails": [], "notes": [], "broker": br,
+                                             "ledger_applied": False, "read_at": f"{last}T17:35:01-05:00"})
+        else:
+            write(d / last / "reconcile.json", {"verdict": f"{last} PASS {book} {own}", "started": False, "broker": br,
+                                                "read_at": f"{last}T17:30:01-05:00"})
+            write(d / "reports" / "risk" / f"{last}.json", {**RISK, "book": book, "asof": last})
+    sb = root / "SCOREBOARD.md"
+    sb.write_text(SCOREBOARD)
+    for p in [sb, *st.rglob("*")]:
+        os.utime(p, (IBKR_FILE_TIME, IBKR_FILE_TIME))
+    return st, sb
+
+
 def at_ibkr(snap: dict) -> dict:
-    """The fixture is the exporter run on the synthetic, Alpaca-era state (test_snapshot.py pins that), and
+    """`make_fixture.alpaca_era()` is the exporter run on the synthetic, Alpaca-era state (make_state), and
     the page shows the record at IBKR only (team lead 2026-12-03, "make our site only ibkr pnl"). So these
     tests read each book's record as the exporter writes a switched book's (test_export_ibkr.py pins that
     shape): the twin's record_source, `since` the first row after the base row, the Event Book on that

@@ -354,7 +354,8 @@ def _c4_pins(work: Path, mp) -> dict:
     from quantt.session.tests import test_c4_book as t4
     base = work / "c4base"
     t4._write_c4_panel(base / "data" / "cef_c4")
-    spec = rn.load_spec(rn.BOOKS["c4"].spec_path)
+    from src.deploy.tests.c4_v5 import v5_spec
+    spec = v5_spec()                                   # the pin is of the book before its hedge
     mp.setitem(rn.DATA_BOOK_DIRS, "c4", base / "data" / "cef_c4")
     return _book_outputs(work / "c4", mp, spec, rn.BOOKS["c4"], base, (None,))
 

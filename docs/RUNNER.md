@@ -692,7 +692,7 @@ books run byte-identically, and the twin only imports their checks and the ledge
 - **What it trades.** Each book's own saved `<state>/<F>/plan.json`, checked with that book's own
   loader (`load_decided_plan`; events `load_plan` with `record_sha`), never re-decided. Targets
   are `targets[sym]["target"]` (core, C4) and each events sleeve's own `targets`, which must sum
-  to the book's on every symbol or the send refuses naming the symbols. A plan that is missing,
+  to the book's on every symbol or the events book is held, naming the symbols. A plan that is missing,
   refused, hand-edited, stale (as-of not the session before F) or halted (`ops/HALT_<book>.md`,
   `<state>/HALT`) HOLDS that book at the twin ledger's shares. Labelled differences from the
   Alpaca books: the twin trades to target where the core skipped an unborrowable short, deferred
@@ -748,7 +748,16 @@ books run byte-identically, and the twin only imports their checks and the ledge
   (15:30, 15:34, 15:40; 12:30, 12:34, 12:40 on a 13:00 close, which 2026-11-27 is), refused from close − 15,
   the batch stopped at close − 12; verify at 17:45, the same day (IBKR keeps only today's
   executions).
-- **The gates at the send**: DRY_RUN exactly "0" (rule 4); not staging (`QUANTT_TWIN_STAGING`
+- **A read that gets no answer** (`run.send`, 2026-12-24). When EVERY refusal of a run is a request that
+  timed out or a Gateway or Alpaca read that could not be reached, and no order has gone, the run starts
+  again from the top every 10 s until a minute before the next slot (in the last slot, a minute before
+  close − 15). Each try is a whole send, every gate and rule 2 included, and leaves its own
+  `send_<HHMM>_<n>.json`. None follows a STARTED. Any other refusal is final at once.
+- **An empty list with a book held is not "nothing to send"** (2026-12-24). With no order to send and an
+  armed book whose plan is missing or cannot be used, the send is REFUSED [no_plans] and writes no DONE, so
+  a later slot sends the plan that arrives, and verify FAILs the day if none does. An events plan that cannot be read or split holds the events book alone.
+- **The gates at the send**: DRY_RUN exactly "0" (rule 4), in the process and in the loaded send unit, which
+  is read again on every try and just before STARTED, so DRY_RUN=1 set while a run waits stops it; not staging (`QUANTT_TWIN_STAGING`
   set refuses whatever else is set); armed (`<state>/AUTO_ARMED`, or `<F>/APPROVED` naming this
   plan_sha and session F, from `approve --session F --sha` after `send --dry --session F`); no
   global or twin halt; the Gateway
@@ -1282,6 +1291,49 @@ read at the gate refuses.
 **Not covered.** Two runners that both read before either sends still both
 send; gate 6 narrows that race and cannot close it. Only one armed scheduler
 per account closes it (RUNBOOK §8.5).
+
+## As built (2026-12-25): the bad-price guard
+
+Step 1c of the session, `quantt/session/discount_jump.py`. Book json key `data.discount_jump_max`, a
+fraction of NAV, 0.30 in both books; the key's note has the reason for the value and the revert.
+
+- **Refused.** A fund whose discount (close / NAV - 1) jumped by more than the limit from one session
+  to the next, until it is back within half the limit of the last session before the jump (with one
+  limit for both, an error just past it cleared itself on the next ordinary move).
+  The whole book is refused, naming the fund, the dates and the values, and every later slot fetches
+  and tries again. The refusal is a `data` one, on the Alpaca gates and on a switched book's.
+- **Why the whole book.** The funds are ranked against each other, so one wrong discount moves every
+  target, and a frozen fund would still be valued at the wrong close.
+- **A fund with a close and no usable NAV dated as-of** (missing, zero, negative or infinite) has its
+  close judged against its last earlier NAV: the missing-NAV hold keeps its shares, but the close
+  still values the equity. An as-of close that is not a positive number refuses.
+- **Recorded, not refused.** A jump already undone, for four sessions (`flags` in plan.json's
+  `discount_jump`): a bad row left in the panel bends the z-score for a year. The health board names
+  the flagged funds beside the decided plan, and never reads this refusal as a routine NAV wait.
+- **Passes.** A split or a payout that moves the close and the NAV alike.
+- **Not covered.** A bad value that moves the discount less than the limit, which includes a halved
+  close on a fund already past a 40% discount and some errors by a factor of 1.5; a fund with no
+  close dated as-of (gate 5's); the send, which reads no panel; and any repair of the panel.
+- **When it refuses,** compare the named close and NAV with a second source, then:
+  - the value is wrong: a later fetch, or a ruled repair of the row, clears it by itself;
+  - a split only the close, or only the NAV, has moved to: **never accept it.** The discount is wrong
+    and would be traded. Wait for the other one to move, or make a ruled repair of the panel's rows:
+    on C4 a `to_nav_basis` entry in the live fetch's split rulings, then `data_books repair-basis`. The
+    core has no such tool yet, so the core waits;
+  - the jump is real: only when the close and the NAV are each confirmed by a second source, on one
+    share basis, an entry in the book json's `data.discount_jump_accepted`, `{"<fund>": {"date": "<the
+    session it jumped>", "close": <that close>, "nav": <that NAV>, "ruled_by": "...", "why": "..."}}`.
+    It holds only while the panel has those two values on that date, forgives that jump and nothing
+    later, and is a release. **Deleting the entry reopens the jump,** so it stays for as long as the
+    fund is in the universe.
+- **A bad first row blocks the book.** A fund's first session has nothing before it to be judged by;
+  if that row is wrong, every later one reads as a jump until it is repaired. Before the key is armed
+  on a machine, run the guard on its own panels, read-only:
+  `python3 -m quantt.session.discount_jump --book c4` (and `--book cef`; `--panel <folder>` for a copy,
+  `--asof YYYY-MM-DD` for a past day). It prints the verdict and every jump in the history, and exits
+  1 if it would refuse.
+- **The key absent** is the runner before this change, byte for byte (`tests/test_discount_jump.py`
+  and the pins it names).
 
 ## As built (2026-10-29): gate 5's missing-NAV hold, dark
 

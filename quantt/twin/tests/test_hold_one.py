@@ -286,6 +286,38 @@ def test_hold_the_day_books_with_both_paid_and_one_name_nothing_explains_in_quar
     assert set(v["hold_one_name"]["held"]) == {"RVT", "RMT"}
 
 
+@pytest.mark.parametrize("beside, want", [
+    (None, ["RMT", "RVT"]), ("a fraction nobody explains", []), ("a quarantined name", []), ("a name a corporate action explains", []),
+    ("a stopped send", []),
+    ("no record of the send", []), ("a book over the bound", [])])
+def test_hold_a_day_held_back_only_for_payments_says_so_to_the_daily_check(tmp_path, beside, want):
+    """The real verify's own file, not a made-up one: quantt/twin/packet.py reads it."""
+    from quantt.twin import packet
+    st, w, mk, d, out = account(tmp_path, **ROYCE, **({"TY": 7.3443} if beside == "a fraction nobody explains" else {}))
+    royce(st)
+    if beside == "a book over the bound":                                  # holdings that cancel out hold both books
+        led = json.loads((st["twin"] / "ledger.json").read_text())
+        led["sleeves"]["cef"]["shares"]["RVT"], led["sleeves"]["c4"]["shares"]["RVT"] = 20, -20
+        (st["twin"] / "ledger.json").write_text(json.dumps(led))
+        mk.daily["RVT"], mk.prints["RVT"] = 15.11, 15.11
+    assert run.send(d) == 0, out.getvalue()
+    close(w, mk, d, change={"PDI": 101} if beside in ("a quarantined name", "a name a corporate action explains") else None)
+    if beside == "a name a corporate action explains":                     # a note in the verify, not a failure
+        mk.ca_events = [{"id": "r1", "type": "reorganization", "date": S, "date_field": "effective_date", "process_date": S,
+                         "parties": [("PDI", "subject"), ("PDI", "allocated")]}]
+    f = st["twin"] / DAY / "send.json"
+    if beside == "a stopped send":
+        f.write_text(json.dumps({**json.loads(f.read_text()), "stopped": "cutoff"}))
+    if beside == "no record of the send":
+        f.unlink()
+    assert verify.verify(d) == 1
+    v = booked(st)
+    assert v["ledger_applied"] and not v["ok"] and {"RVT", "RMT"} <= set(v["hold_one_name"]["held"]), v["reason"]
+    if beside == "a name a corporate action explains":
+        assert v["quarantine"]["held"] == ["PDI"] and len(v["fails"]) == 2
+    assert packet.only_payments(v) == want, v["fails"]
+
+
 def test_hold_two_announced_and_one_unexplained_together_and_a_second_unexplained_stops_every_book(tmp_path):
     """The two payments and a fraction in TY that nothing explains: three names held, each named with its
     mark, the unexplained one first, and every other name of every book trades. With a fraction in STK as
@@ -1174,6 +1206,17 @@ def test_hold_a_second_send_the_same_day_sends_nothing(tmp_path):
 
 
 # -- the verify --------------------------------------------------------------------------------------------
+
+def test_hold_a_book_that_was_held_is_named_before_the_name_held_back(tmp_path):
+    """The board shows 200 characters: a whole book that sent nothing must not sit behind one odd name."""
+    st, w, mk, d, out = account(tmp_path, TY=7.3443)
+    (st["c4"] / DAY / "plan.json").unlink()
+    assert run.send(d) == 0, out.getvalue()
+    close(w, mk, d)
+    assert verify.verify(d) == 1
+    reason = booked(st)["reason"]
+    assert reason.startswith("HELD c4: ") and "HELD BACK UNEXPLAINED TY" in reason
+
 
 def test_hold_the_verify_books_every_other_name_and_fails_naming_the_one(tmp_path):
     st, w, mk, d, out = account(tmp_path, TY=7.3443)

@@ -7245,6 +7245,41 @@ that adds it does not exist when it is written.
 - supports: §5
 - status: current
 
+### E-2026-12-24-22 · Build: the twin's send asks an unanswered read again, one bad book no longer refuses the others, and PR #151's three slots are brought onto main; the health board reports MISSED jobs; a private operator page; the public site states its P&L basis
+- kind: release
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - PR #151 (release-20261208-1, ruled 2026-12-08) had never been merged to main, and neither release-20261223-1 nor -2 holds it, so the twin's clone at release-20261223-2 has two send slots, not three [V]
+  - before this change, replayed offline on the twin's test fakes: one timed-out startup request ended the slot; a zero close in the events plan refused the core and C4; a run with no plan wrote DONE and verify said PASS; an Alpaca clock that did not answer left no send record [V]
+  - after it: the tests in `quantt/twin/tests/test_send_retry.py` pin each case, and that no attempt follows a STARTED or an answer such as a halt, a ledger break or the wrong account [V]
+  - `ops/health_board.py` called a job that had never run, or last ran ten days before, OK; it now reads the timers and says MISSED, FAIL or UNMEASURED [V]
+  - run once against the VM from the laptop, 2026-12-24 13:36 ET, with five of the new reads left out (they need the team lead's go): 36 of 36 jobs read OK with none UNMEASURED; it called one enabled timer "off" while its job was running, fixed with a test [V]
+  - two independent reviews of 10c2b4e9: GO on the order path (no sequence found that sends two sets or passes a gate) with four defects, and NO-GO on the operator page for one; all seven defects fixed, each with a test [V]
+  - two more independent reviews, of cc3d85d9: GO for both the order path and the install. One ran 2,996 randomised days on the test fakes, 697 of which sent: no order placed twice, none after STARTED. They found that a waiting send did not see DRY_RUN=1 set in its unit, that a held book on a quiet day read PASS "nothing to send", and that the board and the operator page could read a held order as sent; each fixed with a test, and not reviewed again yet [V]
+  - ruling (team lead, 2026-12-24 14:37 ET, decision card): "VS Code's release only" for Monday 2026-12-28. PR #160 is that release; this branch waits for the next one and is to be rebuilt on it [V]
+  - rebuilt on main after PR #160 (release-20261228-1): the largest-first order, the nightly login and this branch's retry pass the twin's tests together; the public site counts the event strategies that are switched on in the settings, not the slugs in the ledger [V]
+  - rebuilt again on main after PR #164 (`hold_one_name` on): with that switch off, the send's and the verify's records differ from commit 9c2f176d's only by the verify's new empty `held_books`; the twin's tests pass on the merged code [V]
+  - nothing is installed: the VM's code, units and arming are unchanged [V]
+- source: `quantt/twin/run.py` @ `9c2f176` (the base); the change on branch `claude/project-thread-aabniq`
+- supports: §5
+- status: current (branch `claude/project-thread-aabniq`)
+
+### E-2026-12-24-23 · Build: a public status page the trading machine writes about itself, so its health can be read without the laptop
+- kind: release
+- era: ALPACA
+- date: 2026-12-24
+- figures:
+  - ruling (team lead, 2026-12-24 18:46 ET, decision card): "Yes, build the page", for a page with no positions, amounts or account details; the later steps (releases that install themselves) are not approved [V]
+  - `ops/public_status.py` runs the health board on the VM and publishes a closed list of words, dates and release tags; tests put free text, an amount and a number in every field, and an extra field at three depths, and each is refused with the old page left in place [V]
+  - a page older than 45 minutes is a fault to its reader, so a machine that is down is not read as well [V]
+  - the Caddyfile was served by Caddy 2.6.2 on a test machine: `/status/` and `/status/status.json` answer from beside the builds, every other path as before [V]
+  - not run on the VM: what the user `quantt` can read there without sudo is from the code and the unit files [U]
+  - two independent reviews of `009aa87f`: the order path GO; the page could say "All well" above "Orders sent: No". Fixed with tests: the headline is now judged again from every word under it, a holiday refusal of the events send is routine, and the wrong-price check must be told the session it is for [V]
+- source: `ops/public_status.py` @ `f82d208f` (the base); the change on branch `claude/project-thread-aabniq`
+- supports: §5
+- status: current (branch `claude/project-thread-aabniq`), not installed
+
 ### E-2026-12-24-51 · Release check: the release for 2026-12-28, both reviews GO, their findings fixed or recorded
 - kind: release
 - era: ALPACA
@@ -7325,6 +7360,21 @@ that adds it does not exist when it is written.
 - supports: §4
 - status: current
 
+### E-2026-12-25-01 · The runner refuses a book while a fund's discount stands past a one-day jump of 30 points
+- kind: method
+- era: ALPACA
+- date: 2026-12-25
+- figures:
+  - the gap: with a bad value on its first evening, neither price guard of `fetch_daily` refuses C4, neither reads a NAV spike before it is rewritten, and neither runs for the core (the live guard functions on simulated bad values) [V]
+  - `data.discount_jump_max` is 0.30 in both book jsons; the calibration is in the private research repository [V]
+  - the first version refused a lasting bad value once and then traded on it; the independent review found it, and the guard now holds the last good session as its reference [V]
+  - the second review (go, with fixes) found an error just past the limit clearing itself, and a ruling that passed any value on its date; a jump now closes only within half the limit, and a ruling names the close and the NAV it accepts [V]
+  - the key absent is the runner before it, byte for byte on the pinned sessions [V]
+  - not installed by this entry, and it arms nothing [V]
+- source: `quantt/session/discount_jump.py` @ `32e8ccca`; `quantt/session/tests/test_discount_jump.py` @ `32e8ccca`; `docs/RUNNER.md` "As built (2026-12-25)" @ `32e8ccca`
+- supports: §5
+- status: proposed; an install gets its own entry, after `python3 -m quantt.session.discount_jump` has run on that machine's own panels
+
 ### E-2026-12-24-21 · Build: the way to record a distribution that IBKR pays in shares, on the day, for STK, RVT and RMT; reviewed, on local branches, not installed
 - kind: release
 - era: ALPACA
@@ -7364,3 +7414,151 @@ that adds it does not exist when it is written.
 - source: `ops/twin/ibkr_twin.json` @ `7b599de2`; `quantt/twin/hold_one.py` @ `7b599de2`; the reviewers' verdicts of 2026-12-24 (a private file) and the release session's read-backs of 2026-12-25
 - supports: §5
 - status: current; it is the entry on the review and the install that E-2026-12-24-20 announced
+
+### E-2026-12-28-01 · Incident: no paper order was sent on 2026-12-28; the approver had said GO for the core book, and the session that was to switch the send on was blocked by its own permissions
+- kind: incident
+- era: ALPACA
+- date: 2026-12-28
+- figures:
+  - `order-approver` gave a GO at 13:03 ET for one exact list, the core book's 13 orders, on release-20261228-2, with three conditions: the send tied to that list, the send off again after the close, and no other list approved if a slot refused [V]
+  - the C4 book and the events book were held all day by the hold rule: IBKR showed STK at a figure the ledger does not have, from the first reading of the day [V]
+  - the recheck at 14:56 ET gave the same list, both clones clean at their tags and the Gateway logged in [V]
+  - the switch-on (`DRY_RUN=0` in the twin's send unit, then the approval of that list) was tried twice at about 14:57 ET, and Claude Code's auto mode on the laptop refused it both times. It was not tried another way. The team lead was asked in the project, and no answer came before the last slot. A permission given on the laptop after the slots was not used [V]
+  - the 15:30 slot built the same 13 orders and refused on `dry_run` alone; the 15:34 and 15:40 slots were idle. No `STARTED` and no `APPROVED` file exists for the day, and the 15:15 probe showed 0 open orders and 0 executions [V]
+  - the evening: the twin's verify wrote FAIL, "not sent by choice (dry_run)" with STK held back. A deliberate stop alone reads PASS; the held name makes it FAIL. The ledger stays at the session of 2026-12-24, nothing is left to book, and the books' own verify jobs ended with exit 0 [V]
+  - what it cost: the books' holdings are one session behind their plans. The difference in P&L is not measured [U]
+  - what changes: the team lead's "From now on" (E-2026-12-28-02). The laptop's permission still has to allow the step, and the rule for it was not saved in the settings when they were read at 17:48 ET [V]
+- source: `quantt/twin/run.py` @ `2bd69eeb`; the machine's records of the day, read only (the twin's `send_1530.json`, `verify.json`, the 15:15 probe); the approver's record (a private file)
+- supports: §5
+- status: current
+
+### E-2026-12-28-02 · Rulings of 2026-12-28: paper sends from now on, the stricter test for STK's share payment, and earnings drift closed
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-28
+- figures:
+  - "From now on" (17:20 ET, a decision card): every paper session may be sent without the team lead, each only after `order-approver` has recorded a GO on that day's exact list, with the send off again after 16:00, on the IBKR paper account only, until the team lead says stop [V]
+  - "Use the stricter test" (17:21 ET, a decision card): STK's distribution of December 2026 may be recorded at the price the fund's own filed plan fixes, under five conditions. The rule had been changed after two refusals, and the card said so. A checker who was not given our price confirmed it, and a separate release check said GO [V]
+  - "Let’s get rid of earnings drift" (17:37 ET, project chat): `pead_small_long` closes in the paper events book, planned for the session of 2026-12-30, with 2026-12-31 and 2027-01-04 in reserve. Its record is kept. The change is not made yet: it has its own review and its own order check [V]
+  - "I though I said fully be autonomous, agents and workers should answer this with data backed decisions to make more returns and alpha for the portfolio" (17:38 ET, project chat). Reading taken by the project's coordinator and its CIO, both Claude sessions, not the team lead's words: the CIO decides sizes, swaps and dates of the paper book from data. No check, limit or real-money rule changes [S]
+  - state when this was written: the STK record is on pull request 176 and tag release-20261229-1, not installed; the twin's clone is on release-20261228-2 with the send off [V]
+- source: the team lead's answers and messages in the project, 2026-12-28; `docs/SYSTEM.md` §5; `docs/RUNBOOK.md` @ `62b59dea`
+- supports: §5
+- status: current
+
+### E-2026-12-29-01 · Ruling: no session counts on the paper books, and the reviewed changes go in together after the close of 2026-12-29
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-29
+- figures:
+  - three messages of the team lead in the project chat, 11:21, 11:26 and 11:30 ET, quoted in `docs/SYSTEM.md` §5 with the reading taken of them; the first is read as the CIO's note quotes it, the other two in the chat itself [S]
+  - what one release holds as prepared: `pead_small_long` off; `specdiv_wait` from $26,250 to $6,560 (full size $105,000 to $26,240); the twin's send asks again when the broker is silent; the wrong-price guard at 0.30 for the core and C4 books; the crash budget's code without its settings key, so it is not in use (the diff of `4acb2034` against `62b59dea`) [V]
+  - not installed when this was written [V]
+- source: the project chat, 2026-12-29; `ops/sleeves/events_sleeves.json`, `ops/books/cef_discount_book.json`, `ops/books/c4_families_book.json` @ `4acb2034`
+- supports: §5
+- status: current
+
+### E-2026-12-29-02 · Release record, second part of the night of 2026-12-29: unit trusts move to the big sales at $59,500 with the crash budget on, and the two units ex-date sleeves to 10% a name; not installed when written
+- kind: release
+- era: ALPACA
+- date: 2026-12-29
+- figures:
+  - `uit_termination` goes off and `uit_termination_big_sale` comes on, full 119,000 and capital 59,500 USD. Why: the team lead's "Big sales only" of 2026-12-24 and the size kept on 2026-12-28 [S]
+  - first buys: the close of Thursday 2026-12-31, for the sale of First Trust series 11980 (35 funds before the 5% rule), up to 59,500 USD before the crash budget's cut, sold at the close of 2027-01-06. No unit trust is bought on 2026-12-30 [S]
+  - the crash budget goes on in `apply` mode for `uit_termination_big_sale` alone: it cuts new buys when the modelled March 2020 loss of the paper books would pass 6.8% of 370,500 USD. It never adds an order. The team lead accepted a modelled loss of 7.2% on paper on 2026-12-29; 6.8% stays the budget's aim and the limit for real money [S]
+  - `units_exdate_after` and `units_exdate_before_after` go off and their `_cap` versions come on at the same 13,000 and 9,000 USD. Why: "Cap names, keep units", team lead, 2026-12-02 [S]
+  - the first condition set for the capped units sleeves, ten clean simulated sessions, is dropped for paper by the team lead's words of 2026-12-29 (E-2026-12-29-01) [S]
+  - every old name must read "flatten" and every new one "decided" on the day, and again until the old ones are empty in the ledger; otherwise the events book is not sent [S]
+  - the enabled sleeves' capital becomes 151,560 of a stated 170,500 USD [V]
+- source: `ops/sleeves/events_sleeves.json` @ `fe7b3a31` (before the change); the team lead's decision cards; the CIO's decisions of 2026-12-28 and 2026-12-29
+- supports: §5
+- status: current
+
+### E-2026-12-29-03 · Release record, third part of the night of 2026-12-29: C4 holds AMLP against its four energy partnership funds; not installed when written
+- kind: release
+- era: ALPACA
+- date: 2026-12-29
+- figures:
+  - the C4 spec moves from c4_families.v5.20261103 to v6.20261229: `partnership_hedge` (AMLP against EMO, KYN, NML and NXG, step 2% of capital) and its note, nothing else [V]
+  - with the key set, the gross ceiling is applied to the target, hedge included, before the band as well as after it, so other C4 funds may be trimmed on the first day too [V]
+  - why: those four funds fell together in March 2020, and the hedge lowers the paper books' modelled loss in a repeat [S]
+  - a day AMLP can't be borrowed or has no official close, no partnership fund is bought and sales go ahead. A list without an AMLP order can be right: the hedge trades only when more than the step from its aim [V]
+  - the condition of ten clean simulated sessions is dropped for paper by the team lead's words of 2026-12-29 (E-2026-12-29-01) [S]
+  - going back: close AMLP first, then delete the key; with the key gone and AMLP held, C4 refuses to decide [V]
+- source: `ops/specs/c4_families.frozen.json` @ `fe7b3a31` (before the change); the CIO's decisions of 2026-12-28 and 2026-12-29
+- supports: §5
+- status: current
+
+### E-2026-12-29-04 · Release record, fourth part of the night of 2026-12-29: one fund ex-date sleeve hedged with PCEF takes the place of two; not installed when written
+- kind: release
+- era: ALPACA
+- date: 2026-12-29
+- figures:
+  - `cef_exdate_after_cap` (33,000 USD) and `cef_exdate_before_after_cap` (24,250 USD) go off, and `cef_exdate_dear_pcef` comes on at 33,000 USD: it shorts only the dearest third of the funds and is hedged with one ETF, PCEF [V]
+  - why: the CIO's decision of 2026-12-28, to pay for one book instead of two that trade nearly the same funds [S]
+  - the PCEF order may not pass 16,500 USD, and the old sleeves' fund positions and hedges are closed in the same session [S]
+  - the old names must read "flatten" and the new one "decided" on the day, and again until the old ones are empty in the ledger; otherwise the events book is not sent [S]
+  - the condition of ten clean simulated sessions is dropped for paper by the team lead's words of 2026-12-29 (E-2026-12-29-01) [S]
+  - the crash budget's `other_loss_usd` goes from 3,000 to 1,900 USD with it, because one fund book loses less in the modelled fall than two [S]
+  - going back after it has traded is a new release with the switches reversed, never the old tag [S]
+- source: `ops/sleeves/events_sleeves.json` @ `fe7b3a31` (before the change); the CIO's decisions of 2026-12-28
+- supports: §5
+- status: current
+
+### E-2026-12-29-05 · Release record, fifth part of the night of 2026-12-29: special dividends moves to the version with a volume check, at the same $6,560; not installed when written
+- kind: release
+- era: ALPACA
+- date: 2026-12-29
+- figures:
+  - `specdiv_wait` goes off and `specdiv_wait_median` comes on, full 26,240 and capital 6,560 USD, both unchanged. It is the same rule with one more entry test: a name is refused when its volume on an ordinary session is too thin (`shadow/signals/specdiv_median.py`). `specdiv_wait_small` and every other sleeve are untouched [V]
+  - why: lower trading cost, not a better signal. No edge is proven for either version [S]
+  - the two are netted, so only holdings the check refuses are sold. On 300 made-up books no other sleeve's plan changes [V]
+  - its shadow book has no clean-session count: the team lead's words of 2026-12-29 drop it for paper (E-2026-12-29-01) [S]
+  - `specdiv_wait` must read "flatten", and `specdiv_wait_median` "decided" with nothing in `dropped`, on the day and again until the ledger shows the old one empty; otherwise the events book is not sent. The runner stops neither fault by itself [V]
+  - the crash budget's `other_loss_usd` stays 1,900 USD: the two versions lose the same in the modelled week, to within a few dollars [S]
+  - going back after it has traded is a new release with the two switches reversed, never the old tag [S]
+- source: `ops/sleeves/events_sleeves.json` @ `8d662024` (before the change); pull request 175 into `shadow`; the CIO's order of releases for 2026-12-29
+- supports: §5
+- status: current
+
+### E-2026-12-29-06 · Release record, sixth part of the night of 2026-12-29: one small units ex-date sleeve takes the place of two; not installed when written
+- kind: release
+- era: ALPACA
+- date: 2026-12-29
+- figures:
+  - `units_exdate_after_cap` (13,000 USD) and `units_exdate_before_after_cap` (9,000 USD) go off, and `units_exdate_before_after_few` comes on at 2,250 USD, full 9,000: the capped before-and-after rule in fewer, larger positions. The other 19,750 USD goes to no sleeve [V]
+  - why: the CIO's decision of 2026-12-28, because the two sleeves cost more in modelled commission than they earn; the small one keeps real fills and refused shorts on record [S]
+  - it adds the signal `shadow/signals/cef_exdate_few.py` and its three shadow books as pull request 173 has them at `f4b758bb`; only the units one is read by a live sleeve [V]
+  - the crash budget's `other_loss_usd` goes from 1,900 to 1,150 USD with it: the units part of the modelled fall goes from 852 to 98 USD [S]
+  - every old units sleeve that holds shares must read "flatten" and the new one "decided" on the day, and again until the old ones are empty in the ledger; otherwise the events book is not sent [S]
+  - the condition of ten clean simulated sessions is dropped for paper by the team lead's words of 2026-12-29 (E-2026-12-29-01) [S]
+  - `backtest_vol_annual` 0.0344 is the capped rule's on the 48 partnerships, 2013 to 2025, not measured on the smaller list [S]
+  - the enabled sleeves' capital becomes 107,560 of a stated 170,500 USD [V]
+  - going back after it has traded is a new release with the switches reversed, never the old tag [S]
+- source: `ops/sleeves/events_sleeves.json` @ `fe7b3a31` (before the change); the CIO's decisions of 2026-12-28
+- supports: §5
+- status: current
+
+### E-2026-12-30-01 · Team lead's ruling: the daily check refuses a paper list above 220 orders; not installed when written
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-30
+- figures:
+  - "Yes, 220", on a decision card at 22:54 New York. It covers the daily check of the paper twin when the machine sends on its own [V]
+  - the arithmetic: 990 seconds from 15:30:00 to the last placement at 15:46:30 [V], less about 40 to start, is 4.3 seconds for each of 220 orders; an order takes about 4 (measured 2026-12-28) [S]
+  - from the 15:34 start about 164 fit, and a longer list would go without its smallest orders [S]
+- source: `ops/twin/ask.json` and `ops/twin/judge_packet.py` @ `fb385b61`; `docs/SYSTEM.md` §5, 2026-12-30
+- supports: §5
+- status: current
+
+### E-2026-12-30-02 · Team lead's ruling: the daily check accepts an announced share payment not yet recorded; not installed when written
+- kind: ruling
+- era: ALPACA
+- date: 2026-12-30
+- figures:
+  - "Accept announced payments", on a decision card at 23:31 New York: "The daily check may accept a last session whose only difference from IBKR is a share payment the fund announced, in names nothing trades. Any unexplained difference still stops the day." [V]
+  - the fault: a session that holds a name back is booked and marked as failed, and the check refused every list after such a session. Found by the team lead's terminal [S]
+  - it covers announced payments only. An unexplained fraction, a quarantined name, a stopped or unfinished send, or a book the payment puts out by more than 0.25% of its equity still refuses [V]
+- source: `ops/twin/judge_packet.py` @ `65727fbd` (before the change); `docs/SYSTEM.md` §5, 2026-12-30
+- supports: §5
+- status: current

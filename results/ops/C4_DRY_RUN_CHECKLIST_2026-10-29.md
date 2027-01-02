@@ -4,7 +4,7 @@
 > C4 (CEF trial 52) was fast-tracked on 2026-10-28/29 with every gate kept (docs/SYSTEM.md §5,
 > 2026-10-29). **Updated 2026-11-02:** the integration (`c4-integrate`) is merged onto main's
 > release-20261102-1 on branch **`c4-rel`**. That branch carries C4's whole path, dark: spec
-> **`c4_families.v5.20261103`** (since 2026-11-03: v4.20261102 plus CEF trial 54's `level_signal`, PASSED,
+> **`c4_families.v6.20261229`** (v5 plus `partnership_hedge`; since 2026-11-03: v4.20261102 plus CEF trial 54's `level_signal`, PASSED,
 > which adds ` level z_share=0.5000 s_z=... s_L=...` to every weight reason; CEF trial 53 amendment 1's
 > `sizing_multiplier` **1.26**; the core's halve/kill
 > levels, report only; the corporate-action gate in `report`, as the core, by the team lead's
@@ -132,7 +132,7 @@ It prints the rule's cap, the spec's `max_gross_stress` and `same_as_spec`, and 
 - **exit 0, `SAME`**: the rule gives the spec's cap;
 - **exit 2, `OVERRIDE ON RECORD`**: the rule gives less, and a team-lead override on record names
   this exact w5 and both caps (`results/cef/c4/c4_cap_override_*.json`, matched on content; an
-  edited file is refused). It prints the ruling's citation. For `c4_families.v5.20261103` the rule
+  edited file is refused). It prints the ruling's citation. For v5 (2026-11-03) the rule
   gives 1.80 and the team lead kept 1.90 (`docs/SYSTEM.md` §5, "Team lead, 2026-11-03 — C4 v5's
   gross cap");
 - **exit 1, `STOP`**: any other mismatch. A new spec id (`/spec-change`) and a release, or a new

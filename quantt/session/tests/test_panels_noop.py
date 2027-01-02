@@ -100,6 +100,10 @@ each key absent, or `report` and `on`, the session is b912a56's byte for byte
 (test_rulings_20261124_noop.py, pinned on b912a56's code), and what each new value does
 is tested in test_nav_gate_wait.py and test_drawdown_freshest.py.
 
+THE BAD-PRICE GUARD'S KEY (2026-12-25) is the same case: `data.discount_jump_max`, which 862b1d0
+does not know. `_book` removes it (UNPINNED_DATA_KEYS) and every pin is unchanged, byte for byte.
+Its own no-op and behaviour are tested in test_discount_jump.py.
+
 THE BOOK'S PROSE IS NOT HASHED (release-check of 336df9d, QR3, 2026-11-03). `_runner_keys`
 drops the top-level `description` too (PROSE_KEYS): no code reads it, and the core's named
 v8 x1.13 after v9 x1.30 shipped. Correcting it changed only the six `book` hashes, which
@@ -155,6 +159,7 @@ MISSING_NAV_KEYS = ("missing_nav", "missing_nav_max_sessions", "_missing_nav_not
 # The runner keys the 2026-11-24 rulings moved, at the values these pins were made on
 # (module docstring, THE TEAM LEAD'S RULINGS OF 2026-11-24).
 PINNED_RUNNER_KEYS = {"stale_nav": "report"}
+UNPINNED_DATA_KEYS = ("discount_jump_max", "_discount_jump_max_note", "discount_jump_accepted")
 UNPINNED_RISK_KEYS = ("drawdown_read", "_drawdown_read_note")
 GATE_BLOCK = "corporate_actions"     # main's gate (module docstring); 5e627ff never reads it
 
@@ -194,7 +199,8 @@ def _book(work: Path, spec_path: Path, key: bool, *, released: bool = False) -> 
     book = json.loads(rn.BOOKS["cef"].book_path.read_text())
     book.pop("broker", None)       # the team lead's switch of 2026-11-30: these pins are the key ABSENT
     # The keys the 2026-11-24 rulings moved, put back to the values these pins were made on.
-    book["data"] = {**book["data"], **PINNED_RUNNER_KEYS}
+    book["data"] = {**{k: v for k, v in book["data"].items() if k not in UNPINNED_DATA_KEYS},
+                    **PINNED_RUNNER_KEYS}
     book["risk"] = {k: v for k, v in book["risk"].items() if k not in UNPINNED_RISK_KEYS}
     if released:
         assert key and (book.get("data") or {}).get("missing_nav") == HOLD, book.get("data")

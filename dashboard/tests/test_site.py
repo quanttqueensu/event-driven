@@ -12,10 +12,10 @@ import pytest
 
 from dashboard import build as B
 from dashboard import site as SITE
+from dashboard.fixtures import make_fixture
 from dashboard.tests import synth
 
 DASH = Path(__file__).resolve().parents[1]
-FIXTURE = DASH / "fixtures" / "sample_snapshot.json"
 LIB = {"entries": [
     {"topic": "Closed-end fund discounts", "kind": "paper", "authors": "Lee, Shleifer and Thaler", "year": 1991,
      "title": "Investor Sentiment and the Closed-End Fund Puzzle", "venue": "Journal of Finance 46(1), 75-109",
@@ -40,7 +40,7 @@ def record_from_the_fixtures_first_send(monkeypatch):
 
 @pytest.fixture
 def snap():
-    return synth.at_ibkr(json.loads(FIXTURE.read_text()))   # the record at IBKR (synth.at_ibkr)
+    return synth.at_ibkr(make_fixture.alpaca_era())   # the record at IBKR (synth.at_ibkr)
 
 
 def build(snap, root, content, when=dt.datetime(2026, 11, 23, 23, 20, tzinfo=dt.timezone.utc)):
@@ -300,7 +300,7 @@ def test_the_team_page_shows_the_people_then_the_pod_and_its_books(snap, tmp_pat
         assert title in pod, title
 
 
-def test_the_event_books_strategy_count_comes_from_its_record(snap, tmp_path, content):
+def test_the_event_books_strategy_count_is_never_written_into_the_text(snap, tmp_path, content):
     """Release-check review of b76a7f4: "Eight strategies" was written into the text."""
     n = SITE.event_strategies(snap)
     home = (build(snap, tmp_path / "site", content) / "index.html").read_text()
@@ -311,16 +311,16 @@ def test_the_event_books_strategy_count_comes_from_its_record(snap, tmp_path, co
     assert "Strategies around scheduled corporate events" in home
 
 
-def test_a_capped_strategy_and_the_one_it_replaces_count_once(snap):
-    """Release check, 2026-12-24: after the switch the record holds both slugs, and the page said ten."""
-    before = SITE.event_strategies(snap)
-    ev = next(b for b in snap["books"] if b["name"] == "events")
-    rows = ev["sleeves"]["value"]["rows"]
-    slug = next(r["slug"] for r in rows if r["slug"] != "_book")
-    rows.append({**next(r for r in rows if r["slug"] == slug), "slug": f"{slug}_cap"})
-    assert SITE.event_strategies(snap) == before
-    rows.append({**rows[-1], "slug": "a_new_strategy"})
-    assert SITE.event_strategies(snap) == before + 1
+def test_only_the_strategies_that_are_switched_on_are_counted(snap, tmp_path, monkeypatch):
+    """2026-12-24: the ledger keeps a stopped sleeve's rows, so counting them said ten while eight ran, and
+    would have said eight after four went back to simulation."""
+    settings = json.loads(SITE.EVENT_SLEEVES.read_text())
+    on = [s for s in settings["sleeves"] if s["enabled"]]
+    assert SITE.event_strategies(snap) == len(on)
+    on[0]["enabled"] = False
+    monkeypatch.setattr(SITE, "EVENT_SLEEVES", tmp_path / "sleeves.json")
+    SITE.EVENT_SLEEVES.write_text(json.dumps(settings))
+    assert SITE.event_strategies(snap) == len(on) - 1
 
 
 def test_the_research_page_is_under_construction(snap, tmp_path, content):

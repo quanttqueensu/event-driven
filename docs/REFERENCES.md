@@ -2237,6 +2237,12 @@ depends on them being current: see the last two rows.
 | DGS2's source is the Board of Governors, release "H.15 Selected Interest Rates". FRED tags it "Public Domain: Citation Requested" and says "All data are subject to revision" | [S] 2026-12-02 | the series page, read through a fetch agent and not opened here. FRED's terms (§12y, "FRED terms") allow internal commercial use of a public-domain series. A revision is stored as a new row with its own `first_seen` and never overwrites the old one |
 | The keyless endpoint failed twice from this laptop on 2026-12-02 through `curl`: once with "HTTP/2 stream 1 was not closed cleanly: INTERNAL_ERROR" and once with no answer for over two minutes. Python's `urllib` read it in seconds on both of its tries the same hour | [V] 2026-12-02 | the session's own commands. The fetcher's 60-second timeout bounds a hang, and any failure raises. Whether the VM's shadow user can reach FRED has not been measured; the book's first nightly run there will show it |
 
+## 12cr. Core's and C4's fund returns, 12 to 18 March 2020 (added 2026-12-28)
+
+| claim | status | source and note |
+|---|---|---|
+| `ops/sleeves/crash_returns_2020-03.csv`: each fund's return from the close of 2020-03-11 to the close of 2020-03-18, ex-date cash added, for the 13 Core and 74 C4 funds and AMLP; 8 funds were first listed later and have no return | [V] 2026-12-28 | yfinance closes, distributions and actions, `scripts/data/build_crash_returns.py` on panels ending 2026-10-15 (`data/cef/`) and 2026-10-09 (`data/cef_families/`); AMLP from a yfinance adjusted-close panel. Read by `quantt/sleeves/crash_budget.py` |
+
 ## 12sb. IBKR's public short-stock file, as stored nightly by the shadow runner (added 2026-12-02)
 
 The team lead's ruling of 2026-12-02 (`docs/SYSTEM.md` §5, the CIO's review): borrow is collected and reported,

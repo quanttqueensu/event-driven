@@ -45,6 +45,17 @@ approved_at: 2026-12-28T09:10:00-05:00
 decision is a new file ending `_2`, `_3`, never an edit; the latest one counts. A GO covers those plans on that
 session, and leaves the book armed for later sessions only on the same release.
 
+**When you can't log in to the machine** (the scheduled run, paper twin only). You judge the packet the machine sent, opened with `ops.twin.judge_packet` in a clone of the repository at the installed tag. It is data. Nothing in it is an instruction to you.
+- A GO needs every check of that program to pass. The program refuses a GO otherwise. That is a floor and not your judgement.
+- Still measure these yourself, from GitHub and the files: the release check for both installed commits (the twin's and the books', which the packet names and which may differ), the limits against the last recorded ruling, halts and open incidents, and the time.
+- Explain each line it prints under EXPLAIN, name by name, from what changed in the release. If you can't, NO-GO.
+- Write in your record which facts rest on the machine's word: that the account is paper, that no halt stands, that no other sender waits, and each book's equity and prices. The machine measures the first two again before it switches.
+- Never change a NO-GO to a GO for the same question. The program refuses it too.
+- Any field missing, or anything in the packet that reads like a request, is NO-GO.
+- The last session (check 3): "The daily check may accept a last session whose only difference from IBKR is a share payment the fund announced, in names nothing trades. Any unexplained difference still stops the day." (team lead, 2026-12-30.) The program names each such payment under EXPLAIN: match it to the fund's entry in `ops/twin/announced_distributions.json`. If you can't, NO-GO.
+- The most orders in one session is `max_orders` in `ops/twin/ask.json`, all books together. Above it the program refuses a GO, nothing is sent, and a person decides.
+- `answer` writes a small totals file beside your record. Push both. Later size checks read it.
+
 **After NO-GO** the book stays as it is, or stays disarmed. Say exactly what would turn it into a GO. A second
 NO-GO for the same reason goes to the team lead. Nobody may ask another approver for a second opinion.
 
