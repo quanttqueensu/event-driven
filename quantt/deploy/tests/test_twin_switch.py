@@ -64,7 +64,9 @@ class World:
         self.loaded = self.unit.read_text()
         self.reloads_work, self.dropins = True, ""
         self.list_sha, self.refusals, self.close, self.dry_exit = SHA, ["dry_run"], "16:00", 10
-        self.their_clock, self.approved, self.on_list = None, [], None
+        (tmp / "bin/ask.json").write_text(json.dumps({"max_orders": 220}))
+        self.orders = "2 MOC order(s), est. $4,321 traded\n"
+        self.their_clock, self.approved, self.on_list, self.on_approve, self.shown = None, [], None, None, lambda text: text
         self.head, self.tags, self.status = COMMIT, [TAG], ""
         self.approve(go())
         self.m = S.Machine(tree=tmp / "tree", python=tmp / "py", unit=self.unit, person_off=tmp / "PERSON_SAYS_OFF",
@@ -90,7 +92,7 @@ class World:
     def dry_text(self):
         t = (self.their_clock or self.time).astimezone(S.NY)
         return (f"twin dry {DAY} (as-of 2027-01-07), clock {t:%Y-%m-%d %H:%M:%S} ET, close {self.close}\n"
-                f"plan_sha {self.list_sha}\n" + "".join(f"  REFUSED [{g}] words\n" for g in self.refusals)
+                f"{self.orders}plan_sha {self.list_sha}\n" + "".join(f"  REFUSED [{g}] words\n" for g in self.refusals)
                 + "DRY (--dry): nothing was transmitted, and nothing can be from this mode\nexit 10 DRY\n")
 
     def run(self, cmd, capture_output, text, timeout):
@@ -99,12 +101,12 @@ class World:
         done = lambda out="", rc=0: subprocess.CompletedProcess(cmd, rc, out, "")   # noqa: E731
         if cmd[:2] == ["systemctl", "show"]:
             stale = self.loaded != self.unit.read_text()
-            return done(f"Environment={self.loaded_env()}\nDropInPaths={self.dropins}\nNeedDaemonReload="
+            return done(self.shown(f"Environment={self.loaded_env()}\nDropInPaths={self.dropins}\nNeedDaemonReload="
                         f"{'yes' if stale else 'no'}\nFragmentPath={self.unit}\nWorkingDirectory={self.dir}\nUser=quantt\n"
                         f"EnvironmentFiles={self.tmp}/ibkr.env (ignore_errors=no)\n"
                         f"ExecStart={{ path={self.tmp}/py ; argv[]={self.cmd} ; ignore_errors=no ; pid=0 }}\n{self.extra}"
                         + "".join(f"{ln.split('=', 1)[0]}={{ path=/x ; argv[]={ln.split('=', 1)[1]} ; }}\n"
-                                  for ln in self.loaded.splitlines() if ln.startswith("Exec")))
+                                  for ln in self.loaded.splitlines() if ln.startswith("Exec"))))
         if cmd == ["systemctl", "daemon-reload"]:
             if self.reloads_work:
                 self.loaded = self.unit.read_text()
@@ -118,6 +120,8 @@ class World:
             return done(self.dry_text(), self.dry_exit)
         if cmd[1].endswith("run_twin.sh") and "approve" in cmd:
             self.approved.append(cmd[-1])
+            if self.on_approve:
+                self.on_approve()
             return done()
         if cmd[1].endswith("twin_send_off.sh"):
             r = off(self, cmd[cmd.index("--why") + 1])
@@ -172,8 +176,10 @@ def test_every_check_passing_turns_sending_on_and_approves_that_list_first(w):
     assert w.go(14)["result"] == "ON" and w.go(15, 24)["result"] == "ON"
 
 
-def test_the_shipped_setting_is_record():
-    assert S.settings(REPO / "ops/twin/switch.json") == "record"
+def test_it_ships_acting_only_with_a_ruling_that_is_recorded():
+    d = json.loads((REPO / "ops/twin/switch.json").read_text())
+    assert S.settings(REPO / "ops/twin/switch.json") == "act"
+    assert f"### Team lead, {d['ruling']} — the machine switches paper sending on by itself" in (REPO / "docs/SYSTEM.md").read_text()
 
 
 def test_in_mode_record_it_only_writes_down_what_it_would_have_done(tmp_path):
@@ -240,6 +246,113 @@ def test_a_no_go_after_a_go_turns_it_off(w):
     w.go()
     w.approve(go("NO-GO", at="13:30:00"), 2)
     stays_off(w, w.go(14), "_twin_2.md says NO-GO")
+
+
+def test_one_no_go_ends_the_day_whoever_files_a_go_after_it(w):
+    """The team lead's terminal, 2027-01-02: a GO filed by hand after a NO-GO turned sending on."""
+    w.approve(go("NO-GO"))
+    w.approve(go(at="12:50:00"), 2)
+    stays_off(w, w.go(), "_twin.md says NO-GO")
+    assert w.approved == []
+
+
+def test_sending_that_is_on_goes_off_at_a_no_go_followed_by_a_go(w):
+    assert w.go()["result"] == "ON" and w.sending
+    w.approve(go("NO-GO", at="13:30:00"), 2)
+    w.approve(go(at="13:40:00"), 3)
+    stays_off(w, w.go(14), "_twin_2.md says NO-GO")
+
+
+def test_a_no_go_that_takes_an_earlier_files_place_while_the_job_runs(w):
+    """The latest file is still the GO that was judged, so its name alone does not show it."""
+    w.approve(go(at="12:50:00"), 2)
+    w.on_approve = lambda: w.approve(go("NO-GO"))
+    stays_off(w, w.go(), "_twin.md says NO-GO")
+    assert ["systemctl", "daemon-reload"] not in w.calls
+
+
+def test_the_limit_counts_for_a_go_filed_by_hand_too(w):
+    """The same terminal: a GO filed by hand for 261 orders turned sending on."""
+    w.orders = "220 MOC order(s), est. $1,234,567 traded\n"
+    line = w.go()
+    assert line["result"] == "ON" and line["orders"] == 220
+    w.orders = "221 MOC order(s), est. $1,234,567 traded\n"              # and sending that is on goes off
+    stays_off(w, w.go(14), "221 orders, more than the 220")
+
+
+@pytest.mark.parametrize("orders", ["", "about 2 MOC order(s), est. $1\n", "2 MOC order(s), est. $1\n2 MOC order(s), est. $1\n"])
+def test_a_count_that_cannot_be_read_means_off(w, orders):
+    w.orders = orders
+    stays_off(w, w.go(), "does not say once how many orders")
+
+
+@pytest.mark.parametrize("setting", [{}, {"max_orders": None}, {"max_orders": "220"}, {"max_orders": True}, {"max_orders": 0}, {"max_orders": 220.0}])
+def test_a_limit_that_cannot_be_read_means_off(w, setting):
+    (w.tmp / "bin/ask.json").write_text(json.dumps(setting))
+    stays_off(w, w.go(), "no max_orders")
+
+
+def test_no_limit_file_means_off(w):
+    (w.tmp / "bin/ask.json").unlink()
+    stays_off(w, w.go(), "FileNotFoundError")
+
+
+def test_the_count_is_the_line_the_dry_send_prints(w):
+    """Its real words, and each leg of a change of side is one."""
+    from quantt.twin.combine import TwinOrder, order_table
+    legs = [TwinOrder("PDI", "sell", 5, "a", 5, 0, 20.0, 1), TwinOrder("PDI", "sell", 7, "b", 0, -7, 20.0, 2)]
+    assert S.check_size(w.m, order_table(legs)) == 2 and S.check_size(w.m, order_table([])) == 0
+    assert json.loads((REPO / "ops/twin/ask.json").read_text())["max_orders"] == 220
+
+
+def test_the_install_gives_root_its_own_copy_of_the_limit_with_the_switch():
+    text = INSTALL.read_text()
+    on = text[text.index("install_on() {"):text.index("install_ask() {")]
+    assert '"${TREE}/ops/twin/ask.json" "${BIN}/ask.json"' in on
+
+
+# ---------------------------------------------------------------- every look that is taken again while turning on
+
+def test_a_stop_file_made_as_the_list_is_approved_is_read_before_sending_goes_on(w):
+    w.on_approve = lambda: w.m.person_off.write_text("")
+    stays_off(w, w.go(), "a person says off")
+    assert w.approved == [SHA] and ["systemctl", "daemon-reload"] not in w.calls
+
+
+def test_the_clock_is_read_again_after_the_approval(w):
+    def late():
+        w.time = ny(15, 28)
+    w.on_approve = late
+    stays_off(w, w.go(15, 24), "is not a time to turn sending on")
+    assert ["systemctl", "daemon-reload"] not in w.calls
+
+
+def test_a_unit_with_two_settings_is_not_rewritten(w):
+    w.on_approve = lambda: w.unit.write_text(w.unit.read_text() + "Environment=DRY_RUN=1\n")
+    stays_off(w, w.go(), "exactly one DRY_RUN=1")
+
+
+@pytest.mark.parametrize("edit,why", [
+    (lambda t: t.replace("DRY_RUN=0", "DRY_RUN=1"), "has not loaded DRY_RUN=0"),
+    (lambda t: t.replace("DropInPaths=", "DropInPaths=/etc/x.conf"), "not the installed file alone"),
+    (lambda t: t.replace("QUANTT_IBKR_PORT=4002", "QUANTT_IBKR_PORT=4001"), "paper port"),
+    (lambda t: t.replace("/ibkr.env (", "/other.env ("), "does not come from the one file")])
+def test_what_systemd_has_loaded_is_read_again_at_the_end(w, edit, why):
+    """Right before and wrong after the change: on a first look alone it would be reported ON."""
+    w.shown = lambda text: edit(text) if "DRY_RUN=0" in text else text
+    stays_off(w, w.go(), why)
+
+
+def test_another_account_file_refuses_at_the_first_look(w):
+    w.shown = lambda text: text.replace("/ibkr.env (", "/other.env (")
+    stays_off(w, w.go(), "does not come from the one file")
+    assert w.approved == []
+
+
+@pytest.mark.parametrize("result,code", [("NOT-SHOWN-OFF", 1), ("OFF", 0), ("ON", 0)])
+def test_the_job_fails_when_off_cannot_be_shown(monkeypatch, tmp_path, result, code):
+    monkeypatch.setattr(S, "switch", lambda m: {"result": result})
+    assert S.main(["--tree", str(tmp_path), "--python", str(tmp_path / "py")]) == code
 
 
 def test_two_gos_the_latest_counts_and_a_doubtful_order_refuses(w):

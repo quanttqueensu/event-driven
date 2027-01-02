@@ -2784,8 +2784,8 @@ and the command refuses (`the ledger may lack an execution`). A person settles t
 
 ### 9.11 The machine turns the twin's paper sending on and off (built 2026-12-29; NOT INSTALLED)
 
-**What it is.** Three jobs on the VM, so that a session needs no laptop. As shipped, the one that could turn sending
-on only writes down what it would have done (`ops/twin/switch.json`, mode `record`).
+**What it is.** Three jobs on the VM, so that a session needs no laptop. The one that can turn sending on
+acts since the ruling of 2026-12-29 (`ops/twin/switch.json`, mode `act`; mode `record` only writes down what it would do).
 
 | job | when, New York | what it does |
 |---|---|---|
@@ -2820,7 +2820,9 @@ each session has to be armed.** `on` refuses until `off` is in. A new release of
 the installer is run again: root runs its own copies in `/opt/quantt-twin-switch`, never a file quantt owns.
 
 **The approval reaches the machine as a file only root can write**, under the approver's own name for it, `_2` and
-later included. All of the session's files go, a NO-GO too: a gap in the numbers refuses.
+later included. All of the session's files go, a NO-GO too: a gap in the numbers refuses. **One NO-GO ends the day:** the switch
+turns sending off and no later GO turns it on again. It also refuses a list of more than `max_orders` orders (root's copy of
+`ops/twin/ask.json`), and one whose count it cannot read.
 ```bash
 sudo install -o root -g root -m 600 2027-01-08_twin.md /var/lib/quantt-twin-switch/approvals/2027-01-08_twin.md
 ```
@@ -2883,8 +2885,9 @@ see. **Paper only.** Real money needs another design.
 
 **While the switch acts, the way round it is a file, not `sed`.** At 13:00, 14:00 and 15:24 it turns sending off unless a
 GO for this very list is filed. So when no answer has come by 14:45, `order-approver` judges from the laptop as before, and
-its GO or NO-GO is filed by hand before 15:23 (the approvals command in §9.11); the switch at 15:24 still does the arming. Never
-after a NO-GO of the day, and nobody arms the send from the laptop. **To go back to the laptop for good:** `install_twin_switch.sh uninstall`.
+its GO or NO-GO is filed by hand before 15:23 (the approvals command in §9.11); the switch at 15:24 still does the arming. **The switch
+keeps sending off, whoever filed the GO,** when the list has more than `max_orders` orders (`ops/twin/ask.json`; above it a person
+decides) and when any NO-GO is filed for the day. Nobody arms the send from the laptop. **To go back to the laptop for good:** `install_twin_switch.sh uninstall`.
 
 **Every verdict of the day is in two places:** on `main` of `quantt-research`, the one shared record, and on the machine, a GO
 and a NO-GO alike. One made by hand is pushed there and filed here (§9.11's approvals command) under the same name.

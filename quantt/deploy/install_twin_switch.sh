@@ -252,7 +252,7 @@ install_off() {
 
 install_on() {
   check
-  check_tree quantt/deploy/vm/twin_switch.py quantt/deploy/vm/run_twin.sh ops/twin/switch.json quantt/twin/config.py
+  check_tree quantt/deploy/vm/twin_switch.py quantt/deploy/vm/run_twin.sh ops/twin/switch.json ops/twin/ask.json quantt/twin/config.py
   [ -x "${PY}" ] || die "--python <the twin's venv python> is required"
   [ -f "${BIN}/twin_send_off.sh" ] || die "the switch-off is not installed; run this script with 'off' first"
   for u in quantt-twin-switch-off.timer quantt-twin-switch-boot.service; do
@@ -264,6 +264,7 @@ install_on() {
   install -o root -g root -m 755 "${TREE}/quantt/deploy/vm/twin_switch.py" "${BIN}/twin_switch.py"
   install -o root -g root -m 755 "${TREE}/quantt/deploy/vm/run_twin.sh" "${BIN}/run_twin.sh"
   install -o root -g root -m 644 "${TREE}/ops/twin/switch.json" "${BIN}/switch.json"
+  install -o root -g root -m 644 "${TREE}/ops/twin/ask.json" "${BIN}/ask.json"     # the most orders a list may have
   mode="$(/usr/bin/python3 -I -B "${BIN}/twin_switch.py" --print-mode)" || die "ops/twin/switch.json is refused"
   write_on_units "${mode}"
   systemctl daemon-reload
