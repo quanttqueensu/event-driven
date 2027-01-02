@@ -11,7 +11,8 @@ off. `order-approver` still decides: this job only finds out whether its GO is f
                taken for a person's stop too.
   2. clock     a weekday, New York time, 12:55 to 15:28; the broker data's clock agrees within CLOCK_MAX_S; a
                16:00 close. A day that closes at 13:00 sends at 12:30 and is not covered: sending stays off.
-  3. approval  the latest file for this session in APPROVALS, in the approver's own form, says GO for the twin.
+  3. approval  the latest file for this session in APPROVALS, in the approver's own form, says GO for the twin, and
+               none of the session says NO-GO: one NO-GO ends the day, whoever files a GO after it.
                Files count by number (none, _2, _3 ...); a gap, a time out of order or an odd name refuses. One that
                twin_ask.py filed counts only while the answers were read in full a few minutes ago.
   4. code      the twin's clone is clean, at the GO's commit, and carries the GO's tag.
@@ -19,7 +20,8 @@ off. `order-approver` still decides: this job only finds out whether its GO is f
   5. paper     the send's unit, as systemd has it loaded, connects to PAPER_PORT on this machine, and the account
                id it is given is a paper one. Any other value refuses: no list of forbidden values is kept.
   6. list      the order list rebuilt now, by the twin's own dry send, has the GO's fingerprint, and that dry send
-               names no refusal but DRY_RUN and arming. It is the send's own code, so its halts, ledger, buying
+               names no refusal but DRY_RUN and arming. It has at most `max_orders` orders (ask.json, root's copy), each
+               leg counted: the daily check refuses more, and a GO filed by hand never passed that check. It is the send's own code, so its halts, ledger, buying
                power, open orders and logged-in account are the send's own checks.
 Turning on also records the approval of that exact list (`run_twin.sh approve`). The send then refuses any other
 list, AUTO_ARMED or not (quantt/session/gate.py gate_arming), so a list that changes after 15:24 is not sent.
@@ -246,7 +248,12 @@ def check_code(m: Machine, a: dict) -> None:
 
 
 def rebuilt(m: Machine, session: dt.date) -> str:
-    """The fingerprint of the order list the send would make now. Read from the dry send's own output, never
+    """The fingerprint of the order list the send would make now."""
+    return dry_list(m, session)[0]
+
+
+def dry_list(m: Machine, session: dt.date) -> tuple:
+    """(fingerprint, text) of the order list the send would make now. Read from the dry send's own output, never
     from a file it left: a file could be an earlier run's."""
     cmd = ["/bin/sh", str(m.bin / "run_twin.sh"), "--tree", str(m.tree), "--python", str(m.python), "send", "--dry"]
     began = m.now()
@@ -267,7 +274,30 @@ def rebuilt(m: Machine, session: dt.date) -> str:
     other = sorted(set(re.findall(r"(?m)^  REFUSED \[([^\]]+)\]", text)) - EXPECTED_REFUSALS)
     if other:
         raise Refused(f"the send itself would refuse: {', '.join(other)}")
-    return sha[0]
+    return sha[0], text
+
+
+def check_size(m: Machine, text: str) -> int:
+    """How many orders the list has, each leg of a change of side counted, and never above the limit the team lead set
+    (docs/SYSTEM.md section 5, 2026-12-30). The check at the other end refuses a longer list, but a GO filed by hand did
+    not pass through it (the team lead's terminal, 2027-01-02: one for 261 orders turned sending on). Above the limit a
+    person decides. Read from root's copy; a count or a limit that cannot be read means off."""
+    n = re.findall(r"(?m)^(\d+) MOC order\(s\), est\. ", text)
+    if len(n) != 1:
+        raise Refused("the dry send does not say once how many orders it has")
+    most = json.loads((m.bin / "ask.json").read_text()).get("max_orders")
+    if type(most) is not int or most <= 0:
+        raise Refused("ask.json has no max_orders that is a whole number above zero")
+    if int(n[0]) > most:
+        raise Refused(f"{n[0]} orders, more than the {most} that one session may send: a person decides")
+    return int(n[0])
+
+
+def check_no_go(seq: list) -> None:
+    """One NO-GO ends the day, as it does for an answer to the machine's own question (twin_ask.py, docs/RUNBOOK.md 9.12)."""
+    no = [name for name, a in seq if a["verdict"] != "GO"]
+    if no:
+        raise Refused(f"{', '.join(no)} says NO-GO, and that ends the day")
 
 
 def check_looked(m: Machine, session: dt.date, name: str) -> None:
@@ -329,12 +359,13 @@ def judge(m: Machine) -> dict:
     if got:
         name, a = got
         out.update(approval=name, verdict=a["verdict"], tag=a["tag"])
-        if a["verdict"] != "GO":
-            why.append(f"{name} says NO-GO")
+        attempt(why, lambda: check_no_go(read_approvals(m.state / "approvals", session, now, m.owner)))
         attempt(why, check_code, m, a)
         attempt(why, check_looked, m, session, name)
-    sha = attempt(why, rebuilt, m, session)
+    sha, text = attempt(why, dry_list, m, session) or (None, None)
     out["plan_sha"] = sha
+    if sha:
+        out["orders"] = attempt(why, check_size, m, text)
     if got and sha and sha not in got[1]["plan_sha"]:
         why.append("the order list rebuilt now is not the approved one")
     return out
@@ -367,6 +398,7 @@ def turn_on(m: Machine, got: dict) -> None:
     check_person(m)
     if read_approval(m.state / "approvals", session, m.now(), m.owner)[0] != got["approval"]:
         raise Refused("a newer decision arrived while this ran")
+    check_no_go(read_approvals(m.state / "approvals", session, m.now(), m.owner))
     # Noted even when a person had it on already: off again later today is then somebody's stop.
     write_new(m.state / "on.json", json.dumps({"session": got["session"], "at": m.now().isoformat()}) + "\n", 0o644)
     if got["send_was"] != "0":

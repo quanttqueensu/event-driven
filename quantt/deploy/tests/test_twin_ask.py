@@ -67,7 +67,7 @@ class Desk(World):
             p.unlink()
         os.chmod(tmp / "state", 0o755)
         (tmp / "state/questions").mkdir(mode=0o700)
-        (tmp / "bin/ask.json").write_text(json.dumps({"mode": mode, "ruling": "2027-01-06" if mode == "call" else None,
+        (tmp / "bin/ask.json").write_text(json.dumps({"mode": mode, "ruling": "2027-01-06" if mode == "call" else None, "max_orders": 220,
                                                      "mailbox": str(tmp / "switch-mail.git")}))
         self.repo = tmp / "switch-mail.git"
         subprocess.run(["git", "init", "-q", "--bare", self.repo], check=True)
@@ -406,6 +406,12 @@ def test_a_packet_cannot_state_its_own_limit(tag):
     p = list_of(221)
     p["day"]["max_orders"] = 500
     assert J.checks(p, "q", ny(13, 20), REPO)[0] == ["the packet lacks a field or has one too many"]
+
+
+def test_a_go_filed_by_hand_for_the_switch_is_under_the_same_limit():
+    """The approver's rules say it, and the switch itself refuses (test_twin_switch.py)."""
+    assert "is never for more than `max_orders`" in " ".join((REPO / ".claude/agents/order-approver.md").read_text().split())
+    assert "no program refuses it" not in (REPO / "docs/RUNBOOK.md").read_text()
 
 
 def test_the_approver_reads_the_same_number():
